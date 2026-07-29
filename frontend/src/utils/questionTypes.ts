@@ -21,6 +21,9 @@ export const questionTypes = [
   { value: "emoji-star-feedback", label: "Star Rating Feedback" },
   { value: "emoji-reaction-feedback", label: "Emoji Reaction Feedback" },
   { value: "productNPSTGWBuckets", label: "Product NPS TGW Buckets" },
+  { value: "productNPSTGRBuckets", label: "Product NPS TGR Buckets" },
+  { value: "serviceNPSTGRBuckets", label: "Service NPS TGR Buckets" },
+  { value: "serviceNPSTGWBuckets", label: "Service NPS TGW Buckets" },
 ] as const;
 
 export type QuestionType = (typeof questionTypes)[number]["value"];

@@ -22,4 +22,7 @@ export type QuestionType =
   | "emoji-reaction-feedback"
   | "rating-number"
   | "satisfaction-rating"
-  | "productNPSTGWBuckets";
+  | "productNPSTGWBuckets"
+  | "productNPSTGRBuckets"
+  | "serviceNPSTGRBuckets"
+  | "serviceNPSTGWBuckets";

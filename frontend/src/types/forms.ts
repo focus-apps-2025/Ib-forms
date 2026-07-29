@@ -46,6 +46,8 @@ export interface FollowUpQuestion {
   sectionId?: string;
   subParam1?: string;
   subParam2?: string;
+  selectedHierarchyValues?: any;
+  customHierarchy?: any;
   followUpQuestions?: FollowUpQuestion[]; // Support nested follow-ups
   branchingRules?: Array<{
     optionLabel: string;

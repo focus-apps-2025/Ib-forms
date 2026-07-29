@@ -38,6 +38,7 @@ import {
   getLevel5Options,
   getLevel6Options,
 } from "../config/npsHierarchy";
+import HierarchyEditorModal from "./forms/HierarchyEditorModal";
 import ChildFormsManager from "./forms/ChildFormsManager";
 import { SectionBranchingConfig } from "./forms/SectionBranchingConfig";
 import { FormRoutingConfig } from "./forms/FormRoutingConfig";
@@ -106,6 +107,7 @@ interface Question {
     level5?: string;
     level6?: string;
   };
+  customHierarchy?: any;
 }
 
 interface ShowWhen {
@@ -207,6 +209,8 @@ export default function FormCreator() {
   const [parameters, setParameters] = useState<any[]>([]);
   const [tempParameters, setTempParameters] = useState<any[]>([]);
   const { showSuccess, showError, showConfirm } = useNotification();
+  const [isHierarchyModalOpen, setIsHierarchyModalOpen] = useState(false);
+  const [activeHierarchyQuestion, setActiveHierarchyQuestion] = useState<{ sectionId: string; questionId: string; type: "productNPSTGWBuckets" | "productNPSTGRBuckets" | "serviceNPSTGRBuckets" | "serviceNPSTGWBuckets"; text: string; customHierarchy: any } | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -3535,6 +3539,21 @@ export default function FormCreator() {
       label: "Product NPS TGW Buckets",
       description: "6-level hierarchical complaint categorization: L1 (Groups) → L2 (Sub-issues) → L3 (Questions) → L4 (Answers) → L5 (Details) → L6 (Final Options)",
     },
+    {
+      value: "productNPSTGRBuckets",
+      label: "Product NPS TGR Buckets",
+      description: "6-level hierarchical positive driver categorization",
+    },
+    {
+      value: "serviceNPSTGRBuckets",
+      label: "Service NPS TGR Buckets",
+      description: "6-level hierarchical driver categorization: L1 (Positive driver groups) → L2 (Sub drivers) → L3 (Probing Questions) → L4 (Answers) → L5 (Details) → L6 (Final Options)",
+    },
+    {
+      value: "serviceNPSTGWBuckets",
+      label: "Service NPS TGW Buckets",
+      description: "6-level hierarchical complaint categorization: L1 (Complaint groups) → L2 (Sub complaints) → L3 (Probing Questions) → L4 (Answers) → L5 (Details) → L6 (Final Options)",
+    },
   ];
 
   const fileTypeOptions = [
@@ -4477,144 +4496,173 @@ export default function FormCreator() {
                                   </div>
                                 </div>
 
-                                {(question.type === "productNPSTGWBuckets") && (
-                                  <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900 border border-blue-200 dark:border-blue-700 rounded-lg">
-                                    <div className="flex items-center justify-between mb-3">
-                                      <h4 className="font-semibold text-blue-900 dark:text-blue-100">Hierarchy Levels (Cascading)</h4>
-                                      <span className="text-xs font-medium text-blue-700 dark:text-blue-300">Up to 6 levels</span>
-                                    </div>
-                                    <div className="space-y-3">
-                                      {(() => {
-                                        const level1Options = getLevel1Options();
-                                        let selectedValues = question.selectedHierarchyValues || {};
-                                        
-                                        if (!selectedValues.level1 && level1Options.length > 0) {
-                                          const defaultLevel1 = level1Options[0];
-                                          const level2Options = getLevel2Options(defaultLevel1);
-                                          selectedValues = {
-                                            level1: defaultLevel1,
-                                            level2: level2Options.length > 0 ? level2Options[0] : undefined,
-                                          };
-                                        }
-                                        
-                                        const defaultLabels = [
-                                          "Complaint Groups",
-                                          "Sub-complaints",
-                                          "Probing Questions",
-                                          "Initial Answers",
-                                          "Secondary Details",
-                                          "Final Options"
-                                        ];
+                                {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets") && (
+                                   <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900 border border-blue-200 dark:border-blue-700 rounded-lg">
+                                     <div className="flex items-center justify-between mb-3">
+                                       <div>
+                                         <h4 className="font-semibold text-blue-900 dark:text-blue-100">Hierarchy Levels (Cascading)</h4>
+                                         <span className="text-xs font-medium text-blue-700 dark:text-blue-300">Up to 6 levels</span>
+                                       </div>
+                                       <button
+                                         type="button"
+                                         onClick={() => {
+                                           setActiveHierarchyQuestion({
+                                             sectionId: section.id,
+                                             questionId: question.id,
+                                             type: question.type as any,
+                                             text: question.text,
+                                             customHierarchy: question.customHierarchy
+                                           });
+                                           setIsHierarchyModalOpen(true);
+                                         }}
+                                         className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-colors shadow-sm flex items-center gap-1"
+                                       >
+                                         <Edit2 className="w-3 h-3" />
+                                         Edit Options Tree
+                                       </button>
+                                     </div>
+                                     <div className="space-y-3">
+                                       {(() => {
+                                         const customH = question.customHierarchy;
+                                         const level1Options = getLevel1Options(customH, question.type);
+                                         let selectedValues = question.selectedHierarchyValues || {};
+                                         
+                                         if (!selectedValues.level1 && level1Options.length > 0) {
+                                           const defaultLevel1 = level1Options[0];
+                                           const level2Options = getLevel2Options(defaultLevel1, customH, question.type);
+                                           selectedValues = {
+                                             level1: defaultLevel1,
+                                             level2: level2Options.length > 0 ? level2Options[0] : undefined,
+                                           };
+                                         }
+                                         
+                                         const defaultLabels = question.type === "serviceNPSTGRBuckets"
+                                           ? [
+                                               "Positive Driver Groups",
+                                               "Sub Drivers",
+                                               "Probing Questions",
+                                               "Answers",
+                                               "Details",
+                                               "Final Options"
+                                             ]
+                                           : [
+                                               "Complaint Groups",
+                                               "Sub-complaints",
+                                               "Probing Questions",
+                                               "Initial Answers",
+                                               "Secondary Details",
+                                               "Final Options"
+                                             ];
 
-                                        const handleLevelChange = (levelNum: number, value: string) => {
-                                          const newValues = { ...selectedValues };
-                                          newValues[`level${levelNum}` as keyof typeof selectedValues] = value;
-                                          
-                                          for (let i = levelNum + 1; i <= 6; i++) {
-                                            newValues[`level${i}` as keyof typeof selectedValues] = undefined;
-                                          }
-                                          
-                                          updateQuestion(section.id, question.id, { selectedHierarchyValues: newValues });
-                                        };
+                                         const handleLevelChange = (levelNum: number, value: string) => {
+                                           const newValues = { ...selectedValues };
+                                           newValues[`level${levelNum}` as keyof typeof selectedValues] = value;
+                                           
+                                           for (let i = levelNum + 1; i <= 6; i++) {
+                                             newValues[`level${i}` as keyof typeof selectedValues] = undefined;
+                                           }
+                                           
+                                           updateQuestion(section.id, question.id, { selectedHierarchyValues: newValues });
+                                         };
 
-                                        return (
-                                          <>
-                                            {/* Level 1 */}
-                                            <div>
-                                              <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L1: {defaultLabels[0]}</label>
-                                              <select
-                                                value={selectedValues.level1 || ""}
-                                                onChange={(e) => handleLevelChange(1, e.target.value)}
-                                                className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
-                                              >
-                                                <option value="">Select Level 1</option>
-                                                {getLevel1Options().map((opt: string) => (
-                                                  <option key={opt} value={opt}>{opt}</option>
-                                                ))}
-                                              </select>
-                                            </div>
+                                         return (
+                                           <>
+                                             {/* Level 1 */}
+                                             <div>
+                                               <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L1: {defaultLabels[0]}</label>
+                                               <select
+                                                 value={selectedValues.level1 || ""}
+                                                 onChange={(e) => handleLevelChange(1, e.target.value)}
+                                                 className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
+                                               >
+                                                 <option value="">Select Level 1</option>
+                                                 {getLevel1Options(customH, question.type).map((opt: string) => (
+                                                   <option key={opt} value={opt}>{opt}</option>
+                                                 ))}
+                                               </select>
+                                             </div>
 
-                                            {/* Level 2 */}
-                                            <div>
-                                              <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L2: {defaultLabels[1]}</label>
-                                              <select
-                                                value={selectedValues.level2 || ""}
-                                                onChange={(e) => handleLevelChange(2, e.target.value)}
-                                                className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
-                                              >
-                                                <option value="">Select Level 2</option>
-                                                {getLevel2Options(selectedValues.level1 || "").map((opt: string) => (
-                                                  <option key={opt} value={opt}>{opt}</option>
-                                                ))}
-                                              </select>
-                                            </div>
+                                             {/* Level 2 */}
+                                             <div>
+                                               <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L2: {defaultLabels[1]}</label>
+                                               <select
+                                                 value={selectedValues.level2 || ""}
+                                                 onChange={(e) => handleLevelChange(2, e.target.value)}
+                                                 className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
+                                               >
+                                                 <option value="">Select Level 2</option>
+                                                 {getLevel2Options(selectedValues.level1 || "", customH, question.type).map((opt: string) => (
+                                                   <option key={opt} value={opt}>{opt}</option>
+                                                 ))}
+                                               </select>
+                                             </div>
 
-                                            {/* Level 3 */}
-                                            <div>
-                                              <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L3: {defaultLabels[2]}</label>
-                                              <select
-                                                value={selectedValues.level3 || ""}
-                                                onChange={(e) => handleLevelChange(3, e.target.value)}
-                                                className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
-                                              >
-                                                <option value="">Select Level 3</option>
-                                                {getLevel3Options(selectedValues.level1 || "", selectedValues.level2 || "").map((opt: string) => (
-                                                  <option key={opt} value={opt}>{opt}</option>
-                                                ))}
-                                              </select>
-                                            </div>
+                                             {/* Level 3 */}
+                                             <div>
+                                               <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L3: {defaultLabels[2]}</label>
+                                               <select
+                                                 value={selectedValues.level3 || ""}
+                                                 onChange={(e) => handleLevelChange(3, e.target.value)}
+                                                 className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
+                                               >
+                                                 <option value="">Select Level 3</option>
+                                                 {getLevel3Options(selectedValues.level1 || "", selectedValues.level2 || "", customH, question.type).map((opt: string) => (
+                                                   <option key={opt} value={opt}>{opt}</option>
+                                                 ))}
+                                               </select>
+                                             </div>
 
-                                            {/* Level 4 */}
-                                            <div>
-                                              <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L4: {defaultLabels[3]}</label>
-                                              <select
-                                                value={selectedValues.level4 || ""}
-                                                onChange={(e) => handleLevelChange(4, e.target.value)}
-                                                className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
-                                              >
-                                                <option value="">Select Level 4</option>
-                                                {getLevel4Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "").map((opt: string) => (
-                                                  <option key={opt} value={opt}>{opt}</option>
-                                                ))}
-                                              </select>
-                                            </div>
+                                             {/* Level 4 */}
+                                             <div>
+                                               <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L4: {defaultLabels[3]}</label>
+                                               <select
+                                                 value={selectedValues.level4 || ""}
+                                                 onChange={(e) => handleLevelChange(4, e.target.value)}
+                                                 className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
+                                               >
+                                                 <option value="">Select Level 4</option>
+                                                 {getLevel4Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", customH, question.type).map((opt: string) => (
+                                                   <option key={opt} value={opt}>{opt}</option>
+                                                 ))}
+                                               </select>
+                                             </div>
 
-                                            {/* Level 5 */}
-                                            <div>
-                                              <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L5: {defaultLabels[4]}</label>
-                                              <select
-                                                value={selectedValues.level5 || ""}
-                                                onChange={(e) => handleLevelChange(5, e.target.value)}
-                                                className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
-                                              >
-                                                <option value="">Select Level 5</option>
-                                                {getLevel5Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4 || "").map((opt: string) => (
-                                                  <option key={opt} value={opt}>{opt}</option>
-                                                ))}
-                                              </select>
-                                            </div>
+                                             {/* Level 5 */}
+                                             <div>
+                                               <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L5: {defaultLabels[4]}</label>
+                                               <select
+                                                 value={selectedValues.level5 || ""}
+                                                 onChange={(e) => handleLevelChange(5, e.target.value)}
+                                                 className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
+                                               >
+                                                 <option value="">Select Level 5</option>
+                                                 {getLevel5Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4 || "", customH, question.type).map((opt: string) => (
+                                                   <option key={opt} value={opt}>{opt}</option>
+                                                 ))}
+                                               </select>
+                                             </div>
 
-                                            {/* Level 6 */}
-                                            <div>
-                                              <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L6: {defaultLabels[5]}</label>
-                                              <select
-                                                value={selectedValues.level6 || ""}
-                                                onChange={(e) => handleLevelChange(6, e.target.value)}
-                                                className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
-                                              >
-                                                <option value="">Select Level 6</option>
-                                                {getLevel6Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4 || "", selectedValues.level5 || "").map((opt: string) => (
-                                                  <option key={opt} value={opt}>{opt}</option>
-                                                ))}
-                                              </select>
-                                            </div>
-                                          </>
-                                        );
-                                      })()}
-                                    </div>
-                                    <p className="text-xs text-blue-700 dark:text-blue-300 mt-3 italic">Select Level 1 first, then each subsequent level will show only available options based on your selection.</p>
-                                  </div>
-                                )}
+                                             {/* Level 6 */}
+                                             <div>
+                                               <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L6: {defaultLabels[5]}</label>
+                                               <select
+                                                 value={selectedValues.level6 || ""}
+                                                 onChange={(e) => handleLevelChange(6, e.target.value)}
+                                                 className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
+                                               >
+                                                 <option value="">Select Level 6</option>
+                                                 {getLevel6Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4 || "", selectedValues.level5 || "", customH, question.type).map((opt: string) => (
+                                                   <option key={opt} value={opt}>{opt}</option>
+                                                 ))}
+                                               </select>
+                                             </div>
+                                           </>
+                                         );
+                                       })()}
+                                     </div>
+                                     <p className="text-xs text-blue-700 dark:text-blue-300 mt-3 italic">Select Level 1 first, then each subsequent level will show only available options based on your selection.</p>
+                                   </div>
+                                  )}
 
                                 {question.type === "file" ? (
                                   <div className="mt-4">
@@ -5664,6 +5712,25 @@ export default function FormCreator() {
             setShowFormRoutingConfig(false);
             setFormRoutingConfigQuestion(null);
           }}
+        />
+      )}
+      {isHierarchyModalOpen && activeHierarchyQuestion && (
+        <HierarchyEditorModal
+          isOpen={isHierarchyModalOpen}
+          onClose={() => {
+            setIsHierarchyModalOpen(false);
+            setActiveHierarchyQuestion(null);
+          }}
+          hierarchy={activeHierarchyQuestion.customHierarchy}
+          onSave={(newHierarchy) => {
+            updateQuestion(
+              activeHierarchyQuestion.sectionId,
+              activeHierarchyQuestion.questionId,
+              { customHierarchy: newHierarchy }
+            );
+          }}
+          questionType={activeHierarchyQuestion.type}
+          questionText={activeHierarchyQuestion.text}
         />
       )}
     </div>

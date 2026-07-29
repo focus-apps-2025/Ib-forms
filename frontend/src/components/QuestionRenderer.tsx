@@ -689,6 +689,9 @@ export default function QuestionRenderer({
         );
 
       case "productNPSTGWBuckets":
+      case "productNPSTGRBuckets":
+      case "serviceNPSTGRBuckets":
+      case "serviceNPSTGWBuckets":
         return (
           <div className="space-y-1">
             <ProductNPSBuckets
@@ -696,6 +699,8 @@ export default function QuestionRenderer({
               onChange={onChange || (() => {})}
               disabled={readOnly}
               error={!!error}
+              questionType={question.type as any}
+              customHierarchy={question.customHierarchy}
             />
             {renderLoadingIndicator()}
             {renderNoMatchIndicator()}

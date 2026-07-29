@@ -8,6 +8,8 @@ import {
   AlertCircle,
   CheckCircle,
   MoreVertical,
+  Edit2,
+  Layers,
 } from "lucide-react";
 import {
   getLevel1Options,
@@ -17,6 +19,7 @@ import {
   getLevel5Options,
   getLevel6Options,
 } from "../../config/npsHierarchy";
+import HierarchyEditorModal from "./HierarchyEditorModal";
 
 interface FormSection {
   id: string;
@@ -38,16 +41,20 @@ interface FollowUpQuestion {
     questionId: string;
     value: string;
   };
+  selectedHierarchyValues?: any;
+  customHierarchy?: any;
 }
 
 interface FormQuestion {
   id: string;
   text: string;
-  type: "text" | "radio" | "paragraph" | "checkbox" | "select" | "search-select" | "yesNoNA" | "productNPSTGWBuckets";
+  type: "text" | "radio" | "paragraph" | "checkbox" | "select" | "search-select" | "yesNoNA" | "productNPSTGWBuckets" | "productNPSTGRBuckets" | "serviceNPSTGRBuckets" | "serviceNPSTGWBuckets";
   required: boolean;
   trackResponseRank?: boolean;
   options?: string[];
   followUpQuestions?: FollowUpQuestion[];
+  selectedHierarchyValues?: any;
+  customHierarchy?: any;
   followUpConfig?: Record<
     string,
     {
@@ -479,6 +486,8 @@ export const MultipleChoiceFormBuilder: React.FC<
     option: string;
   } | null>(null);
   const [openOptionMenu, setOpenOptionMenu] = useState<string | null>(null);
+  const [isHierarchyModalOpen, setIsHierarchyModalOpen] = useState(false);
+  const [activeHierarchyQuestion, setActiveHierarchyQuestion] = useState<{ sectionIndex: number; questionIndex: number; type: "productNPSTGWBuckets" | "productNPSTGRBuckets" | "serviceNPSTGRBuckets" | "serviceNPSTGWBuckets"; text: string; customHierarchy: any } | null>(null);
   const sectionRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [activeSectionIndex, setActiveSectionIndex] = useState(0);
 
@@ -1570,7 +1579,10 @@ export const MultipleChoiceFormBuilder: React.FC<
                                     | "select"
                                     | "search-select"
                                     | "yesNoNA"
-                                    | "productNPSTGWBuckets";
+                                    | "productNPSTGWBuckets"
+                                    | "productNPSTGRBuckets"
+                                    | "serviceNPSTGRBuckets"
+                                    | "serviceNPSTGWBuckets";
                                   const updatedQuestion = {
                                     ...question,
                                     type: newType,
@@ -1583,6 +1595,9 @@ export const MultipleChoiceFormBuilder: React.FC<
                                     "search-select",
                                     "yesNoNA",
                                     "productNPSTGWBuckets",
+                                    "productNPSTGRBuckets",
+                                    "serviceNPSTGRBuckets",
+                                    "serviceNPSTGWBuckets",
                                   ].includes(newType);
 
                                   if (needsOptions && !question.options) {
@@ -1609,6 +1624,14 @@ export const MultipleChoiceFormBuilder: React.FC<
                                     "type",
                                     newType
                                   );
+
+                                  const isHierarchyType = ["productNPSTGWBuckets", "productNPSTGRBuckets", "serviceNPSTGRBuckets", "serviceNPSTGWBuckets"].includes(newType);
+                                  if (isHierarchyType) {
+                                    const existingQuestion = formData.sections.flatMap(s => s.questions).find(q => q.type === newType && q.customHierarchy);
+                                    if (existingQuestion) {
+                                      handleQuestionChange(sectionIndex, questionIndex, "customHierarchy", existingQuestion.customHierarchy);
+                                    }
+                                  }
                                   if (needsOptions && !question.options) {
                                     handleQuestionChange(
                                       sectionIndex,
@@ -1656,38 +1679,73 @@ export const MultipleChoiceFormBuilder: React.FC<
                                 <option value="productNPSTGWBuckets">
                                   Product NPS TGW Buckets
                                 </option>
+                                <option value="productNPSTGRBuckets">
+                                  Product NPS TGR Buckets
+                                </option>
+                                <option value="serviceNPSTGRBuckets">
+                                  Service NPS TGR Buckets
+                                </option>
                               </select>
                             </div>
                           </div>
 
-                          {(question.type === "productNPSTGWBuckets") && (
+                          {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets") && (
                             <div className="mb-4 p-3 bg-blue-50 dark:bg-blue-900 border border-blue-200 dark:border-blue-700 rounded-lg">
                               <div className="flex items-center justify-between mb-2">
-                                <h4 className="font-semibold text-blue-900 dark:text-blue-100">Hierarchy Levels (Cascading)</h4>
-                                <span className="text-xs font-medium text-blue-700 dark:text-blue-300">Up to 6 levels</span>
+                                <div>
+                                  <h4 className="font-semibold text-blue-900 dark:text-blue-100">Hierarchy Levels (Cascading)</h4>
+                                  <span className="text-xs font-medium text-blue-700 dark:text-blue-300">Up to 6 levels</span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveHierarchyQuestion({
+                                      sectionIndex,
+                                      questionIndex,
+                                      type: question.type as any,
+                                      text: question.text,
+                                      customHierarchy: question.customHierarchy
+                                    });
+                                    setIsHierarchyModalOpen(true);
+                                  }}
+                                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-colors shadow-sm flex items-center gap-1"
+                                >
+                                  <Edit2 className="w-3 h-3" />
+                                  Edit Options Tree
+                                </button>
                               </div>
                               <div className="space-y-2">
                                 {(() => {
-                                  const level1Options = getLevel1Options();
+                                  const customH = question.customHierarchy;
+                                  const level1Options = getLevel1Options(customH, question.type);
                                   let selectedValues = question.selectedHierarchyValues || {};
                                   
                                   if (!selectedValues.level1 && level1Options.length > 0) {
                                     const defaultLevel1 = level1Options[0];
-                                    const level2Options = getLevel2Options(defaultLevel1);
+                                    const level2Options = getLevel2Options(defaultLevel1, customH, question.type);
                                     selectedValues = {
                                       level1: defaultLevel1,
                                       level2: level2Options.length > 0 ? level2Options[0] : undefined,
                                     };
                                   }
                                   
-                                  const defaultLabels = [
-                                    "Complaint Groups",
-                                    "Sub-complaints",
-                                    "Probing Questions",
-                                    "Initial Answers",
-                                    "Secondary Details",
-                                    "Final Options"
-                                  ];
+                                  const defaultLabels = question.type === "serviceNPSTGRBuckets"
+                                    ? [
+                                        "Positive Driver Groups",
+                                        "Sub Drivers",
+                                        "Probing Questions",
+                                        "Answers",
+                                        "Details",
+                                        "Final Options"
+                                      ]
+                                    : [
+                                        "Complaint Groups",
+                                        "Sub-complaints",
+                                        "Probing Questions",
+                                        "Initial Answers",
+                                        "Secondary Details",
+                                        "Final Options"
+                                      ];
 
                                   const handleLevelChange = (levelNum: number, value: string) => {
                                     const newValues = { ...selectedValues };
@@ -1710,14 +1768,14 @@ export const MultipleChoiceFormBuilder: React.FC<
                                           className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
                                         >
                                           <option value="">Select Level 1</option>
-                                          {getLevel1Options().map((opt: string) => (
+                                          {getLevel1Options(customH, question.type).map((opt: string) => (
                                             <option key={opt} value={opt}>{opt}</option>
                                           ))}
                                         </select>
                                       </div>
 
                                       {/* Level 2 */}
-                                      {selectedValues.level1 && getLevel2Options(selectedValues.level1).length > 0 && (
+                                      {selectedValues.level1 && getLevel2Options(selectedValues.level1, customH, question.type).length > 0 && (
                                         <div>
                                           <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L2: {defaultLabels[1]}</label>
                                           <select
@@ -1726,7 +1784,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                                             className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
                                           >
                                             <option value="">Select Level 2</option>
-                                            {getLevel2Options(selectedValues.level1).map((opt: string) => (
+                                            {getLevel2Options(selectedValues.level1, customH, question.type).map((opt: string) => (
                                               <option key={opt} value={opt}>{opt}</option>
                                             ))}
                                           </select>
@@ -1734,7 +1792,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                                       )}
 
                                       {/* Level 3 */}
-                                      {selectedValues.level2 && getLevel3Options(selectedValues.level1 || "", selectedValues.level2).length > 0 && (
+                                      {selectedValues.level2 && getLevel3Options(selectedValues.level1 || "", selectedValues.level2, customH, question.type).length > 0 && (
                                         <div>
                                           <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L3: {defaultLabels[2]}</label>
                                           <select
@@ -1743,7 +1801,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                                             className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
                                           >
                                             <option value="">Select Level 3</option>
-                                            {getLevel3Options(selectedValues.level1 || "", selectedValues.level2).map((opt: string) => (
+                                            {getLevel3Options(selectedValues.level1 || "", selectedValues.level2, customH, question.type).map((opt: string) => (
                                               <option key={opt} value={opt}>{opt}</option>
                                             ))}
                                           </select>
@@ -1751,7 +1809,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                                       )}
 
                                       {/* Level 4 */}
-                                      {selectedValues.level3 && getLevel4Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3).length > 0 && (
+                                      {selectedValues.level3 && getLevel4Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3, customH, question.type).length > 0 && (
                                         <div>
                                           <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L4: {defaultLabels[3]}</label>
                                           <select
@@ -1760,7 +1818,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                                             className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
                                           >
                                             <option value="">Select Level 4</option>
-                                            {getLevel4Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3).map((opt: string) => (
+                                            {getLevel4Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3, customH, question.type).map((opt: string) => (
                                               <option key={opt} value={opt}>{opt}</option>
                                             ))}
                                           </select>
@@ -1768,7 +1826,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                                       )}
 
                                       {/* Level 5 */}
-                                      {selectedValues.level4 && getLevel5Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4).length > 0 && (
+                                      {selectedValues.level4 && getLevel5Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4, customH, question.type).length > 0 && (
                                         <div>
                                           <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L5: {defaultLabels[4]}</label>
                                           <select
@@ -1777,7 +1835,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                                             className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
                                           >
                                             <option value="">Select Level 5</option>
-                                            {getLevel5Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4).map((opt: string) => (
+                                            {getLevel5Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4, customH, question.type).map((opt: string) => (
                                               <option key={opt} value={opt}>{opt}</option>
                                             ))}
                                           </select>
@@ -1785,7 +1843,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                                       )}
 
                                       {/* Level 6 */}
-                                      {selectedValues.level5 && getLevel6Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4 || "", selectedValues.level5).length > 0 && (
+                                      {selectedValues.level5 && getLevel6Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4 || "", selectedValues.level5, customH, question.type).length > 0 && (
                                         <div>
                                           <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L6: {defaultLabels[5]}</label>
                                           <select
@@ -1794,7 +1852,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                                             className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
                                           >
                                             <option value="">Select Level 6</option>
-                                            {getLevel6Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4 || "", selectedValues.level5).map((opt: string) => (
+                                            {getLevel6Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4 || "", selectedValues.level5, customH, question.type).map((opt: string) => (
                                               <option key={opt} value={opt}>{opt}</option>
                                             ))}
                                           </select>
@@ -2211,6 +2269,12 @@ export const MultipleChoiceFormBuilder: React.FC<
                                                   <option value="productNPSTGWBuckets">
                                                     Product NPS TGW Buckets
                                                   </option>
+                                                  <option value="productNPSTGRBuckets">
+                                                    Product NPS TGR Buckets
+                                                  </option>
+                                                  <option value="serviceNPSTGWBuckets">
+                                                    Service NPS TGW Buckets
+                                                  </option>
                                                 </select>
 
                                                 <label className="flex items-center space-x-2 p-2">
@@ -2445,6 +2509,33 @@ export const MultipleChoiceFormBuilder: React.FC<
           </div>
         </div>
       </div>
+      {isHierarchyModalOpen && activeHierarchyQuestion && (
+        <HierarchyEditorModal
+          isOpen={isHierarchyModalOpen}
+          onClose={() => {
+            setIsHierarchyModalOpen(false);
+            setActiveHierarchyQuestion(null);
+          }}
+          hierarchy={activeHierarchyQuestion.customHierarchy}
+          onSave={(newHierarchy) => {
+            setFormData((prev) => {
+              const newData = { ...prev };
+              newData.sections = newData.sections.map((section) => ({
+                ...section,
+                questions: section.questions.map((q) => {
+                  if (q.type === activeHierarchyQuestion.type) {
+                    return { ...q, customHierarchy: newHierarchy };
+                  }
+                  return q;
+                }),
+              }));
+              return newData;
+            });
+          }}
+          questionType={activeHierarchyQuestion.type}
+          questionText={activeHierarchyQuestion.text}
+        />
+      )}
     </div>
   );
 };

@@ -8,18 +8,22 @@ import {
   getLevel6Options,
 } from "../../config/npsHierarchy";
 import SearchSelect from "../QuestionTypes/SearchSelect";
-import { Layers, ChevronRight, HelpCircle } from "lucide-react";
+import { Layers } from "lucide-react";
 
 interface ProductNPSBucketsProps {
   value: any;
   onChange: (value: any) => void;
   disabled?: boolean;
+  questionType?: "productNPSTGWBuckets" | "productNPSTGRBuckets" | "serviceNPSTGRBuckets" | "serviceNPSTGWBuckets";
+  customHierarchy?: any;
 }
 
 const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
   value,
   onChange,
   disabled,
+  questionType = "productNPSTGWBuckets",
+  customHierarchy,
 }) => {
   const [selections, setSelections] = useState({
     level1: value?.level1 || "",
@@ -76,15 +80,15 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
 
   const mapToOptions = (opts: string[]) => opts.map(opt => ({ value: opt, label: opt }));
 
-  const level1Options = mapToOptions(getLevel1Options());
-  const level2Options = selections.level1 ? mapToOptions(getLevel2Options(selections.level1)) : [];
+  const level1Options = mapToOptions(getLevel1Options(customHierarchy, questionType));
+  const level2Options = selections.level1 ? mapToOptions(getLevel2Options(selections.level1, customHierarchy, questionType)) : [];
   const level3Options =
     selections.level1 && selections.level2
-      ? mapToOptions(getLevel3Options(selections.level1, selections.level2))
+      ? mapToOptions(getLevel3Options(selections.level1, selections.level2, customHierarchy, questionType))
       : [];
   const level4Options =
     selections.level1 && selections.level2 && selections.level3
-      ? mapToOptions(getLevel4Options(selections.level1, selections.level2, selections.level3))
+      ? mapToOptions(getLevel4Options(selections.level1, selections.level2, selections.level3, customHierarchy, questionType))
       : [];
   const level5Options =
     selections.level1 &&
@@ -95,7 +99,9 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
           selections.level1,
           selections.level2,
           selections.level3,
-          selections.level4
+          selections.level4,
+          customHierarchy,
+          questionType
         ))
       : [];
   const level6Options =
@@ -109,9 +115,31 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
           selections.level2,
           selections.level3,
           selections.level4,
-          selections.level5
+          selections.level5,
+          customHierarchy,
+          questionType
         ))
       : [];
+
+  const isService = questionType?.startsWith("service");
+
+  const defaultLabels = questionType === "serviceNPSTGRBuckets"
+    ? [
+        "Positive Driver Groups",
+        "Sub Drivers",
+        "Probing Questions",
+        "Answers",
+        "Details",
+        "Final Options"
+      ]
+    : [
+        "Complaint Groups",
+        "Sub-complaints",
+        "Probing Questions",
+        "Initial Answers",
+        "Secondary Details",
+        "Final Options"
+      ];
 
   const renderLevel = (
     num: number,
@@ -125,7 +153,6 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
     if (!isVisible) return null;
     
     const isSelected = !!currentValue;
-    const hasOptions = options.length > 0;
 
     return (
       <div 
@@ -181,7 +208,7 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
             <Layers className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
           </div>
           <h3 className="text-xs font-bold text-gray-900 dark:text-white leading-none">
-            Product Hierarchy
+            {isService ? "Service Hierarchy" : "Product Hierarchy"}
           </h3>
         </div>
       </div>
@@ -189,12 +216,12 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
       {/* Main Content */}
       <div className="p-4">
         <div className="space-y-1">
-          {renderLevel(1, "Complaint Groups", level1Options, selections.level1, "level1", true, "Search Primary Group...")}
-          {renderLevel(2, "Sub-complaints", level2Options, selections.level2, "level2", !!selections.level1 && level2Options.length > 0, "Define Sub-complaint...")}
-          {renderLevel(3, "Probing Questions", level3Options, selections.level3, "level3", !!selections.level2 && level3Options.length > 0, "Select Probing Question...")}
-          {renderLevel(4, "Initial Answers", level4Options, selections.level4, "level4", !!selections.level3 && level4Options.length > 0, "Provide Initial Answer...")}
-          {renderLevel(5, "Secondary Details", level5Options, selections.level5, "level5", !!selections.level4 && level5Options.length > 0, "Add Secondary Detail...")}
-          {renderLevel(6, "Final Options", level6Options, selections.level6, "level6", !!selections.level5 && level6Options.length > 0, "Choose Final Selection...")}
+          {renderLevel(1, defaultLabels[0], level1Options, selections.level1, "level1", true, isService ? "Search Primary Driver..." : "Search Primary Group...")}
+          {renderLevel(2, defaultLabels[1], level2Options, selections.level2, "level2", !!selections.level1 && level2Options.length > 0, isService ? "Define Sub-driver..." : "Define Sub-complaint...")}
+          {renderLevel(3, defaultLabels[2], level3Options, selections.level3, "level3", !!selections.level2 && level3Options.length > 0, "Select Probing Question...")}
+          {renderLevel(4, defaultLabels[3], level4Options, selections.level4, "level4", !!selections.level3 && level4Options.length > 0, isService ? "Provide Answer..." : "Provide Initial Answer...")}
+          {renderLevel(5, defaultLabels[4], level5Options, selections.level5, "level5", !!selections.level4 && level5Options.length > 0, "Add Secondary Detail...")}
+          {renderLevel(6, defaultLabels[5], level6Options, selections.level6, "level6", !!selections.level5 && level6Options.length > 0, "Choose Final Selection...")}
         </div>
       </div>
     </div>

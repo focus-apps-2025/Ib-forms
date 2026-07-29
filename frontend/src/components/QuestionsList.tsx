@@ -66,6 +66,9 @@ export default function QuestionsList({
     { value: "scale", label: "Linear Scale" },
     { value: "radio-image", label: "Image Choice" },
     { value: "productNPSTGWBuckets", label: "Product NPS TGW Buckets" },
+    { value: "productNPSTGRBuckets", label: "Product NPS TGR Buckets" },
+    { value: "serviceNPSTGRBuckets", label: "Service NPS TGR Buckets" },
+    { value: "serviceNPSTGWBuckets", label: "Service NPS TGW Buckets" },
   ];
 
   const fileTypeOptions = [
@@ -321,6 +324,9 @@ export default function QuestionsList({
       "radio-image",
       "search-select",
       "productNPSTGWBuckets",
+      "productNPSTGRBuckets",
+      "serviceNPSTGRBuckets",
+      "serviceNPSTGWBuckets",
     ].includes(type);
   };
 
