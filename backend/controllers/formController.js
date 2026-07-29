@@ -213,9 +213,14 @@ export const createForm = async (req, res) => {
         'number': 'number', 'location': 'location',
         'boolean': 'boolean', 'textarea': 'textarea', 
         'text': 'text', 'radio': 'radio', 'paragraph': 'paragraph', 
-        'select': 'select', 'checkbox': 'checkbox', 'productnpstgwbuckets': 'productNPSTGWBuckets',
+        'select': 'select', 'checkbox': 'checkbox', 'productnpstgwbuckets': 'productNPSTGWBuckets', 'productnpstgrbuckets': 'productNPSTGRBuckets',
         'yesnona': 'yesNoNA',
-        'productnpstgwbuckets': 'productNPSTGWBuckets'
+        'productnpstgwbuckets': 'productNPSTGWBuckets',
+        'productnpstgrbuckets': 'productNPSTGRBuckets',
+        'servicenpstgrbuckets': 'serviceNPSTGRBuckets',
+        'service-nps-tgr-buckets': 'serviceNPSTGRBuckets',
+        'servicenpstgwbuckets': 'serviceNPSTGWBuckets',
+        'service-nps-tgw-buckets': 'serviceNPSTGWBuckets'
       };
       
       if (question?.type) {
@@ -741,7 +746,11 @@ export const updateForm = async (req, res) => {
         'number': 'number', 'location': 'location',
         'boolean': 'boolean', 'textarea': 'textarea', 
         'text': 'text', 'radio': 'radio', 'paragraph': 'paragraph', 
-        'select': 'select', 'checkbox': 'checkbox', 'productnpstgwbuckets': 'productNPSTGWBuckets'
+        'select': 'select', 'checkbox': 'checkbox', 'productnpstgwbuckets': 'productNPSTGWBuckets', 'productnpstgrbuckets': 'productNPSTGRBuckets',
+        'servicenpstgrbuckets': 'serviceNPSTGRBuckets',
+        'service-nps-tgr-buckets': 'serviceNPSTGRBuckets',
+        'servicenpstgwbuckets': 'serviceNPSTGWBuckets',
+        'service-nps-tgw-buckets': 'serviceNPSTGWBuckets'
       };
       
       if (question?.type) {
@@ -2031,7 +2040,11 @@ export const importFormFromCSV = async (req, res) => {
         'number': 'number', 'location': 'location',
         'boolean': 'boolean', 'textarea': 'textarea', 
         'text': 'text', 'radio': 'radio', 'paragraph': 'paragraph', 
-        'select': 'select', 'checkbox': 'checkbox', 'productnpstgwbuckets': 'productNPSTGWBuckets'
+        'select': 'select', 'checkbox': 'checkbox', 'productnpstgwbuckets': 'productNPSTGWBuckets', 'productnpstgrbuckets': 'productNPSTGRBuckets',
+        'servicenpstgrbuckets': 'serviceNPSTGRBuckets',
+        'service-nps-tgr-buckets': 'serviceNPSTGRBuckets',
+        'servicenpstgwbuckets': 'serviceNPSTGWBuckets',
+        'service-nps-tgw-buckets': 'serviceNPSTGWBuckets'
       };
       
       if (question?.type) {

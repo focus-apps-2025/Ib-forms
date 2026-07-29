@@ -1049,6 +1049,16 @@ export default function FormCreator() {
       label: "Product NPS TGW Buckets",
       description: "6-level hierarchical complaint categorization: L1 (Groups) → L2 (Sub-issues) → L3 (Questions) → L4 (Answers) → L5 (Details) → L6 (Final Options)",
     },
+    {
+      value: "productNPSTGRBuckets",
+      label: "Product NPS TGR Buckets",
+      description: "6-level hierarchical positive driver categorization",
+    },
+    {
+      value: "serviceNPSTGRBuckets",
+      label: "Service NPS TGR Buckets",
+      description: "6-level hierarchical driver categorization: L1 (Positive driver groups) → L2 (Sub drivers) → L3 (Probing Questions) → L4 (Answers) → L5 (Details) → L6 (Final Options)",
+    },
   ];
 
   if (mode === "list") {
@@ -1448,7 +1458,7 @@ export default function FormCreator() {
                       </div>
                     </div>
 
-                    {(question.type === "productNPSTGWBuckets") && (
+                    {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets") && (
                       <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                         <div className="flex items-center justify-between mb-2">
                           <h4 className="font-semibold text-blue-900 text-xs">Hierarchy Levels (Editable)</h4>
@@ -1456,14 +1466,23 @@ export default function FormCreator() {
                         </div>
                         <div className="space-y-1">
                           {[1, 2, 3, 4, 5, 6].map((levelNum) => {
-                            const defaultLabels = [
-                              "Complaint Groups",
-                              "Sub-complaints",
-                              "Probing Questions",
-                              "Initial Answers",
-                              "Secondary Details",
-                              "Final Options"
-                            ];
+                            const defaultLabels = question.type === "serviceNPSTGRBuckets"
+                              ? [
+                                  "Positive Driver Groups",
+                                  "Sub Drivers",
+                                  "Probing Questions",
+                                  "Answers",
+                                  "Details",
+                                  "Final Options"
+                                ]
+                              : [
+                                  "Complaint Groups",
+                                  "Sub-complaints",
+                                  "Probing Questions",
+                                  "Initial Answers",
+                                  "Secondary Details",
+                                  "Final Options"
+                                ];
                             const levelData = (question.hierarchyLevels || []).find(l => l.levelNumber === levelNum) || {
                               levelNumber: levelNum,
                               name: defaultLabels[levelNum - 1],

@@ -314,6 +314,8 @@ function normalizeQuestionType(type: string): string {
     searchableselect: "search-select",
     "product nps buckets": "productNPSTGWBuckets",
     productnpstgwbuckets: "productNPSTGWBuckets",
+    "product nps tgr buckets": "productNPSTGRBuckets",
+    productnpstgrbuckets: "productNPSTGRBuckets",
     hierarchy: "productNPSTGWBuckets",
     yesno: "yesNoNA",
     "yes/no": "yesNoNA",

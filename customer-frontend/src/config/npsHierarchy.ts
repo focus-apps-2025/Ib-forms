@@ -110,19 +110,380 @@ export const PRODUCT_NPS_HIERARCHY = {
     "Plug issue": {
         level2: ["Manual Entry Required"],
     },
+    "Accident vehicle": {
+        level2: ["Towing required", "Towing not required"],
+    },
+    "Body parts": {
+        level2: [
+            "Panel gap",
+            "Squeaking noise",
+            "Broken parts",
+            "Paint peel",
+            "Vibration noise",
+        ],
+    },
+    "Chassis related": {
+        level2: ["Handle shake", "Pulling one side", "Frame bend"],
+    },
+    "Chain / Sprocket": {
+        level2: ["Chain noise", "Chain dry", "Sprocket wear"],
+    },
+    "Display / Speedometer": {
+        level2: [
+            "Speedometer not working",
+            "Display blank",
+            "Incorrect reading",
+            "Buttons not working",
+        ],
+    },
+    "Electrical / Wiring": {
+        level2: [
+            "Horn not working",
+            "Light not working",
+            "Indicator not working",
+            "Wiring cut",
+            "Fuse blown",
+            "Sensor issue",
+        ],
+    },
+    "Key / Lock": {
+        level2: ["Key not turning", "Lock broken", "Remote not working"],
+    },
+    "Suspension": {
+        level2: [
+            "Front fork leak",
+            "Rear shocker leak",
+            "Hard suspension",
+            "Soft suspension",
+            "Noise from suspension",
+        ],
+    },
+    "Tire / Wheel": {
+        level2: ["Puncture", "Tire wear", "Wheel bend", "Air pressure drop"],
+    },
+    "Vehicle not starting": {
+        level2: [
+            "Self start not working",
+            "Kick start not working",
+            "Dead battery",
+            "No spark",
+        ],
+    },
+    "Vibration": {
+        level2: [
+            "Handlebar vibration",
+            "Footrest vibration",
+            "Seat vibration",
+            "Overall vehicle vibration",
+        ],
+    },
+    "Water wash": {
+        level2: ["Not clean", "Water entered display", "Water entered engine"],
+    },
+    "Wheel lock": {
+        level2: ["Front wheel lock", "Rear wheel lock"],
+    },
 };
 
-export const getLevel1Options = (): string[] => {
-    return Object.keys(PRODUCT_NPS_HIERARCHY);
+export const SERVICE_NPS_TGR_HIERARCHY: Record<string, any> = {
+    "Resolution of Problem": {
+        level2: ["Resolving the reported issues in First Time Right", "Faster Resolution of issues", "Based on Past Experience"]
+    },
+    "Parts availability": {
+        level2: ["Parts availability"]
+    },
+    "Skilled Manpower": {
+        level2: ["Works Manager", "Service Advisors", "Technicians", "Customer Care Executive"]
+    },
+    "Washing Quality": {
+        level2: ["Proper Washing Done", "Proper Polishing Done", "Satisfied with Dry Wash"]
+    },
+    "Service Adviser Behavior": {
+        level2: ["Well , Behaved", "Listened Attentively", "Politeness", "Groomed , Dressed Well"]
+    },
+    "Cost & Explanation": {
+        level2: ["Reasonable Cost", "Jobs are explained", "Invoice Given & Explained"]
+    },
+    "Warranty Policy": {
+        level2: ["Beyond Period Warranty Given", "Ease of Warranty Process", "Battery Warranty Given", "Tyre Warranty Given"]
+    },
+    "Waiting Time": {
+        level2: ["Quick Job Card Opening", "Quick Delivery Process", "Quick Billing Process", "Delivered on Promised Time", "Quick Service Done"]
+    },
+    "Customer Lounge Amenities": {
+        level2: ["Tea , Coffee Vending Machine", "AC", "TV", "WIFI", "Magazines , Newspaper", "Comfortable Seating"]
+    },
+    "Operating Hours": {
+        level2: ["Sunday Opening", "After 7.00 PM Availability", "Before 09:00 AM Workshop Opening"]
+    },
+    "Workshop Facilities": {
+        level2: ["Pick up & Drop", "Express Service", "AMC", "RSA", "Live Streaming", "Paper Less Workshop", "Work in Progress Updates", "Refreshment at Lounge", "What's App Updates", "Clear Communication"]
+    }
 };
 
-export const getLevel2Options = (level1: string): string[] => {
-    const category = PRODUCT_NPS_HIERARCHY[level1 as keyof typeof PRODUCT_NPS_HIERARCHY];
+export const SERVICE_NPS_TGW_HIERARCHY: Record<string, any> = {
+    "Resolution of Problem": {
+        level2: [
+            "Repetition of Issues since Last Service",
+            "Repetition of issues since Purchase",
+            "Facing New issues post Service",
+            "Not resolving the said issues",
+            "Based on Past Experience"
+        ]
+    },
+    "Parts availability": {
+        level2: [
+            "Please ask the specific Part Name!",
+            "1.",
+            "2.",
+            "3."
+        ]
+    },
+    "Skilled Manpower": {
+        level2: [
+            "Works Manager",
+            "Service Advisors",
+            "Technicians",
+            "Customer Care Executive"
+        ]
+    },
+    "Washing Quality": {
+        level2: [
+            "Polishing not done",
+            "Not washed properly",
+            "Not at all washed",
+            "Not satisfied with Dry Wash"
+        ]
+    },
+    "Service Adviser Behavior": {
+        level2: [
+            "Behaving Rudely",
+            "Not Listening",
+            "Not giving proper Justification",
+            "Not Groomed , Dressed Well"
+        ]
+    },
+    "Cost & Explanation": {
+        level2: [
+            "Over Charging",
+            "More Additional Jobs Done",
+            "Parts Costs are High",
+            "Invoice Not Explained",
+            "Invoice Not Given"
+        ]
+    },
+    "Warranty Policy": {
+        level2: [
+            "Warranty Not given in Warranty Period",
+            "Asked Money for Warranty Replacement",
+            "Battery Warranty Denied",
+            "Tyre Warranty Denied"
+        ]
+    },
+    "Waiting Time": {
+        level2: [
+            "More waiting at Job Card opening",
+            "More Waiting for Delivery Process",
+            "More Waiting at Billing Process",
+            "Not delivered on Promised Time",
+            "High Time took for Service"
+        ]
+    },
+    "Customer Lounge Amenities": {
+        level2: [
+            "Tea , Coffee Vending Machine",
+            "AC",
+            "TV",
+            "WIFI",
+            "Magazines , Newspaper",
+            "Comfortable Seating"
+        ]
+    },
+    "Operating Hours": {
+        level2: [
+            "Sunday Opening",
+            "After 7.00 PM Availability",
+            "Before 09:00 AM Workshop Opening"
+        ]
+    },
+    "Workshop Facilities": {
+        level2: [
+            "Pick up & Drop",
+            "Express Service",
+            "AMC",
+            "RSA",
+            "Live Streaming",
+            "Paper Less Workshop",
+            "Work in Progress Updates",
+            "Refreshment at Lounge",
+            "What's App Updates",
+            "Clear Communication"
+        ]
+    },
+    "Location": {
+        level2: [
+            "Can you explain in detail ?"
+        ]
+    }
+};
+
+export const PRODUCT_NPS_TGR_HIERARCHY: Record<string, any> = {
+    "Brake": {
+        level2: [
+            "Good Braking performance",
+            "Disc brake is good (applicable for Apache, Raider, Ntorq, Jupiter)",
+            "ABS is good (applicable for Apache, Raider, Ntorq)"
+        ]
+    },
+    "Electrical": {
+        level2: [
+            "Headlight Power is good",
+            "Headlight brightness is good",
+            "Battery life is more",
+            "Connected cluster (applicable only for Apache, Ntorq)",
+            "Speedometer features"
+        ]
+    },
+    "Engine": {
+        level2: [
+            "Good Engine",
+            "Durable Engine",
+            "Good Engine power"
+        ]
+    },
+    "Load": {
+        level2: [
+            "Good to carry more pillions",
+            "Good to carry heavy load"
+        ]
+    },
+    "Maintenance": {
+        level2: [
+            "Easy maintenance"
+        ]
+    },
+    "Mileage": {
+        level2: [
+            "Good mileage"
+        ]
+    },
+    "Mirror": {
+        level2: [
+            "Big, widder mirror"
+        ]
+    },
+    "Vehicle": {
+        level2: [
+            "Strong chassis",
+            "Durable vehicle",
+            "Good speed",
+            "Good built quality",
+            "Good performance",
+            "Good control , Stability",
+            "Good pickup , torque",
+            "Acceleration",
+            "Smooth riding"
+        ]
+    },
+    "Seat": {
+        level2: [
+            "Comfortable Seat",
+            "Bigger & widder seat"
+        ]
+    },
+    "Roof top (soft top) (applicable only for 3wheeler-King)": {
+        level2: [
+            "Good soft top",
+            "Stylish soft top",
+            "Soft top life is more"
+        ]
+    },
+    "Sound": {
+        level2: [
+            "Engine sound is good",
+            "Exhaust sound is good"
+        ]
+    },
+    "Spare parts": {
+        level2: [
+            "Spare parts available",
+            "Spare parts are cheaper"
+        ]
+    },
+    "Style": {
+        level2: [
+            "Good look , style",
+            "Stylish Headlight",
+            "Stylish fuel tank",
+            "Stylish Seat",
+            "Stylish alloy wheel",
+            "Stylish mirror",
+            "Stylish visor"
+        ]
+    },
+    "Suspension": {
+        level2: [
+            "Good suspension",
+            "Good shock absorbor",
+            "Strong shock absorbor"
+        ]
+    },
+    "Tyre": {
+        level2: [
+            "Good Grip",
+            "Widder tyre",
+            "Tyre life is more"
+        ]
+    },
+    "Vehicle price": {
+        level2: [
+            "Affordable vechicle price"
+        ]
+    },
+    "Income": {
+        level2: [
+            "Source of Income",
+            "Good for business"
+        ]
+    },
+    "Windshield (applicable only for 3wheeler-King)": {
+        level2: [
+            "Good visibility"
+        ]
+    },
+    "Brand image": {
+        level2: [
+            "Trusted brand",
+            "More visible brand in market",
+            "Highly recommended brand",
+            "Brand value is more",
+            "Resale value is more"
+        ]
+    }
+};
+
+const getActiveHierarchy = (customHierarchy?: any, questionType?: string): Record<string, any> => {
+    if (customHierarchy) return customHierarchy;
+    if (questionType === "productNPSTGRBuckets") return PRODUCT_NPS_TGR_HIERARCHY;
+    if (questionType === "serviceNPSTGRBuckets") return SERVICE_NPS_TGR_HIERARCHY;
+    if (questionType === "serviceNPSTGWBuckets") return SERVICE_NPS_TGW_HIERARCHY;
+    return PRODUCT_NPS_HIERARCHY;
+};
+
+export const getLevel1Options = (customHierarchy?: any, questionType?: string): string[] => {
+    const hierarchy = getActiveHierarchy(customHierarchy, questionType);
+    return Object.keys(hierarchy);
+};
+
+export const getLevel2Options = (level1: string, customHierarchy?: any, questionType?: string): string[] => {
+    const hierarchy = getActiveHierarchy(customHierarchy, questionType);
+    const category = hierarchy[level1];
     return category?.level2 || [];
 };
 
-export const getLevel3Options = (level1: string, level2: string): string[] => {
-    const category = PRODUCT_NPS_HIERARCHY[level1 as keyof typeof PRODUCT_NPS_HIERARCHY];
+export const getLevel3Options = (level1: string, level2: string, customHierarchy?: any, questionType?: string): string[] => {
+    const hierarchy = getActiveHierarchy(customHierarchy, questionType);
+    const category = hierarchy[level1];
     if (!category?.level3) return [];
     return (category.level3 as any)[level2] || [];
 };
@@ -130,9 +491,12 @@ export const getLevel3Options = (level1: string, level2: string): string[] => {
 export const getLevel4Options = (
     level1: string,
     level2: string,
-    level3: string
+    level3: string,
+    customHierarchy?: any,
+    questionType?: string
 ): string[] => {
-    const category = PRODUCT_NPS_HIERARCHY[level1 as keyof typeof PRODUCT_NPS_HIERARCHY];
+    const hierarchy = getActiveHierarchy(customHierarchy, questionType);
+    const category = hierarchy[level1];
     if (!category?.level4) return [];
     const level4Data = (category.level4 as any)[level2];
     if (!level4Data) return [];
@@ -143,9 +507,12 @@ export const getLevel5Options = (
     level1: string,
     level2: string,
     level3: string,
-    level4: string
+    level4: string,
+    customHierarchy?: any,
+    questionType?: string
 ): string[] => {
-    const category = PRODUCT_NPS_HIERARCHY[level1 as keyof typeof PRODUCT_NPS_HIERARCHY];
+    const hierarchy = getActiveHierarchy(customHierarchy, questionType);
+    const category = hierarchy[level1];
     if (!category?.level5) return [];
     const level5Data = (category.level5 as any)[level2];
     if (!level5Data) return [];
@@ -159,9 +526,12 @@ export const getLevel6Options = (
     level2: string,
     level3: string,
     level4: string,
-    level5: string
+    level5: string,
+    customHierarchy?: any,
+    questionType?: string
 ): string[] => {
-    const category = PRODUCT_NPS_HIERARCHY[level1 as keyof typeof PRODUCT_NPS_HIERARCHY];
+    const hierarchy = getActiveHierarchy(customHierarchy, questionType);
+    const category = hierarchy[level1];
     if (!category?.level6) return [];
     const level6Data = (category.level6 as any)[level2];
     if (!level6Data) return [];

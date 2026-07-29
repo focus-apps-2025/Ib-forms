@@ -539,7 +539,9 @@ export const MultipleChoiceFormBuilder: React.FC<
                               | "text"
                               | "radio"
                               | "paragraph"
-                              | "productNPSTGWBuckets";
+                              | "productNPSTGWBuckets"
+                              | "productNPSTGRBuckets"
+                              | "serviceNPSTGRBuckets";
                             const updatedQuestion = {
                               ...question,
                               type: newType,
@@ -548,6 +550,8 @@ export const MultipleChoiceFormBuilder: React.FC<
                             const needsOptions = [
                               "radio",
                               "productNPSTGWBuckets",
+                              "productNPSTGRBuckets",
+                              "serviceNPSTGRBuckets",
                             ].includes(newType);
 
                             if (needsOptions && !question.options) {
@@ -603,11 +607,17 @@ export const MultipleChoiceFormBuilder: React.FC<
                           <option value="productNPSTGWBuckets">
                             Product NPS TGW Buckets
                           </option>
+                          <option value="productNPSTGRBuckets">
+                            Product NPS TGR Buckets
+                          </option>
+                          <option value="serviceNPSTGRBuckets">
+                            Service NPS TGR Buckets
+                          </option>
                         </select>
                       </div>
                     </div>
 
-                    {(question.type === "productNPSTGWBuckets") && (
+                    {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets") && (
                       <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                         <div className="flex items-center justify-between mb-2">
                           <h4 className="font-semibold text-blue-900">Hierarchy Levels (Editable)</h4>
@@ -615,14 +625,23 @@ export const MultipleChoiceFormBuilder: React.FC<
                         </div>
                         <div className="space-y-1">
                           {[1, 2, 3, 4, 5, 6].map((levelNum) => {
-                            const defaultLabels = [
-                              "Complaint Groups",
-                              "Sub-complaints",
-                              "Probing Questions",
-                              "Initial Answers",
-                              "Secondary Details",
-                              "Final Options"
-                            ];
+                            const defaultLabels = question.type === "serviceNPSTGRBuckets"
+                              ? [
+                                  "Positive Driver Groups",
+                                  "Sub Drivers",
+                                  "Probing Questions",
+                                  "Answers",
+                                  "Details",
+                                  "Final Options"
+                                ]
+                              : [
+                                  "Complaint Groups",
+                                  "Sub-complaints",
+                                  "Probing Questions",
+                                  "Initial Answers",
+                                  "Secondary Details",
+                                  "Final Options"
+                                ];
                             const levelData = (question.hierarchyLevels || []).find(l => l.levelNumber === levelNum) || {
                               levelNumber: levelNum,
                               name: defaultLabels[levelNum - 1],

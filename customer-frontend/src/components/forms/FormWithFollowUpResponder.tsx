@@ -462,10 +462,12 @@ export const FormWithFollowUpResponder: React.FC<
           />
         )}
 
-        {(question.type === "productNPSTGWBuckets") && (
+        {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets") && (
           <ProductNPSBuckets
             value={value}
             onChange={(newValue) => handleInputChange(question.id, newValue)}
+            questionType={question.type as any}
+            customHierarchy={question.customHierarchy}
           />
         )}
 

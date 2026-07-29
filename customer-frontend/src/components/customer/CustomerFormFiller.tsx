@@ -102,16 +102,18 @@ export default function CustomerFormFiller({
     if (q.type === "file") {
       return isValidFileInput(answer);
     }
-    if (q.type === "productNPSTGWBuckets") {
+    if (q.type === "productNPSTGWBuckets" || q.type === "productNPSTGRBuckets" || q.type === "serviceNPSTGRBuckets" || q.type === "serviceNPSTGWBuckets") {
       if (!answer || typeof answer !== "object" || !answer.level1) return false;
 
+      const customH = q.customHierarchy;
+
       // Level 2
-      const l2Opts = getLevel2Options(answer.level1);
+      const l2Opts = getLevel2Options(answer.level1, customH, q.type);
       if (l2Opts.length > 0 && !answer.level2) return false;
 
       // Level 3
       if (answer.level2) {
-        const l3Opts = getLevel3Options(answer.level1, answer.level2);
+        const l3Opts = getLevel3Options(answer.level1, answer.level2, customH, q.type);
         if (l3Opts.length > 0 && !answer.level3) return false;
       }
 
@@ -121,6 +123,8 @@ export default function CustomerFormFiller({
           answer.level1,
           answer.level2,
           answer.level3,
+          customH,
+          q.type
         );
         if (l4Opts.length > 0 && !answer.level4) return false;
       }
@@ -132,6 +136,8 @@ export default function CustomerFormFiller({
           answer.level2,
           answer.level3,
           answer.level4,
+          customH,
+          q.type
         );
         if (l5Opts.length > 0 && !answer.level5) return false;
       }
@@ -144,6 +150,8 @@ export default function CustomerFormFiller({
           answer.level3,
           answer.level4,
           answer.level5,
+          customH,
+          q.type
         );
         if (l6Opts.length > 0 && !answer.level6) return false;
       }

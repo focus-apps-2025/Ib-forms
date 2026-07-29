@@ -42,6 +42,8 @@ export default function QuestionsList({
     { value: "emoji-star-feedback", label: "Star Rating Feedback" },
     { value: "emoji-reaction-feedback", label: "Emoji Reaction Feedback" },
     { value: "productNPSTGWBuckets", label: "Product NPS TGW Buckets" },
+    { value: "productNPSTGRBuckets", label: "Product NPS TGR Buckets" },
+    { value: "serviceNPSTGRBuckets", label: "Service NPS TGR Buckets" },
   ];
 
   const fileTypeOptions = [
@@ -283,6 +285,8 @@ export default function QuestionsList({
       "radio-image",
       "search-select",
       "productNPSTGWBuckets",
+      "productNPSTGRBuckets",
+      "serviceNPSTGRBuckets",
     ].includes(type);
   };
 

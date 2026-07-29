@@ -62,7 +62,7 @@ const FollowUpQuestionSchema = new mongoose.Schema({
       'radio-image', 'paragraph', 'search-select', 'number', 'location', 
       'yesNoNA',
       // Hierarchy types
-      'productNPSTGWBuckets',
+      'productNPSTGWBuckets', 'productNPSTGRBuckets', 'serviceNPSTGRBuckets', 'serviceNPSTGWBuckets',
       // Feedback types
       'slider-feedback', 'emoji-star-feedback', 'emoji-reaction-feedback', 'rating-number', 'satisfaction-rating',
       // Legacy types for backward compatibility (will be migrated)
@@ -114,6 +114,8 @@ const FollowUpQuestionSchema = new mongoose.Schema({
   subParam1: String,
   subParam2: String,
   sectionId: String,
+  selectedHierarchyValues: mongoose.Schema.Types.Mixed,
+  customHierarchy: mongoose.Schema.Types.Mixed,
   followUpQuestions: [mongoose.Schema.Types.Mixed], // Support nested follow-up questions
   followUpConfig: mongoose.Schema.Types.Mixed, // Configuration for option-based section branching
   goToSection: String // Target section ID for conditional branching
@@ -291,7 +293,13 @@ const normalizeQuestionType = (type) => {
     'satisfaction-rating': 'satisfaction-rating',
     'satisfactionrating': 'satisfaction-rating',
     'productnpstgwbuckets': 'productNPSTGWBuckets',
-    'product-nps-tgw-buckets': 'productNPSTGWBuckets'
+    'product-nps-tgw-buckets': 'productNPSTGWBuckets',
+    'productnpstgrbuckets': 'productNPSTGRBuckets',
+    'product-nps-tgr-buckets': 'productNPSTGRBuckets',
+    'servicenpstgrbuckets': 'serviceNPSTGRBuckets',
+    'service-nps-tgr-buckets': 'serviceNPSTGRBuckets',
+    'servicenpstgwbuckets': 'serviceNPSTGWBuckets',
+    'service-nps-tgw-buckets': 'serviceNPSTGWBuckets'
   };
   
   // First try exact match after normalization
