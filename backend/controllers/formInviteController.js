@@ -747,7 +747,7 @@ export const getInviteStats = async (req, res) => {
 
     // Check permissions
     if (req.user.role !== 'superadmin' &&
-      form.tenantId.toString() !== req.user.tenantId.toString()) {
+      form.tenantId?.toString() !== req.user.tenantId?.toString()) {
       return res.status(403).json({
         success: false,
         message: 'Access denied'
