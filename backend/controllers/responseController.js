@@ -37,6 +37,7 @@ export const createResponse = async (req, res) => {
     console.log(`[CREATE RESPONSE] FormID: ${questionId}, TenantSlug: ${tenantSlug || 'N/A'}`);
     
     let form;
+    let targetTenantId = null;
 
     if (tenantSlug) {
       const tenant = await Tenant.findOne({ slug: tenantSlug, isActive: true });
@@ -47,8 +48,17 @@ export const createResponse = async (req, res) => {
           message: 'Business not found or inactive'
         });
       }
+      
+      targetTenantId = tenant._id;
 
-      form = await Form.findOne({ id: questionId, tenantId: tenant._id, isVisible: true });
+      form = await Form.findOne({ 
+        id: questionId, 
+        $or: [
+          { tenantId: tenant._id },
+          { isGlobal: true }
+        ],
+        isVisible: true 
+      });
 
       if (!form) {
         return res.status(404).json({
@@ -57,7 +67,16 @@ export const createResponse = async (req, res) => {
         });
       }
     } else {
-      form = await Form.findOne({ id: questionId, ...req.tenantFilter });
+      // For preview or authenticated submission without slug
+      targetTenantId = req.user?.tenantId;
+      
+      form = await Form.findOne({ 
+        id: questionId, 
+        $or: [
+          req.tenantFilter || {},
+          { isGlobal: true }
+        ]
+      });
 
       if (!form) {
         return res.status(404).json({
@@ -355,9 +374,9 @@ try {
   );
 
   console.log('[IMAGE PROCESS] Processing complete:', {
-    totalImages: processingResult.stats.totalImages,
-    driveBackups: processingResult.stats.successfulDriveBackups,
-    folderPath: processingResult.folderStructure?.fullPath,
+    totalImages: processingResult?.stats?.totalImages || 0,
+    driveBackups: processingResult?.stats?.successfulDriveBackups || 0,
+    folderPath: processingResult?.folderStructure?.fullPath,
     storageType: 'Google Drive (OAuth 2.0)'
   });
 
@@ -373,22 +392,27 @@ try {
     console.error('[IMAGE PROCESS] ℹ️ Continuing without Google Drive backup...');
   }
 }
+    // Safely extract processed answers
+    const finalAnswers = (processingResult && processingResult.processedAnswers) 
+                          ? processingResult.processedAnswers 
+                          : (answers || {});
+
     // Create response with both URLs
     const responseData = {
       id: uuidv4(),
       questionId,
-      answers: new Map(Object.entries(processingResult.processedAnswers)),
-      responseRanks: new Map(Object.entries(responseRanks)),
+      answers: new Map(Object.entries(finalAnswers)),
+      responseRanks: new Map(Object.entries(responseRanks || {})),
       // NEW: Store Google Drive backup URLs
-      driveBackupUrls: processingResult.driveBackupUrls || {},
+      driveBackupUrls: processingResult?.driveBackupUrls || {},
       // NEW: Store image processing metadata
       imageProcessing: {
-        totalImages: processingResult.stats.totalImages || 0,
-        processedImages: processingResult.stats.processedImages || 0,
-        driveBackups: processingResult.stats.successfulDriveBackups || 0,
-        folderStructure: processingResult.folderStructure || null,
-        processingTime: Date.now() - (processingResult.stats.startTime || Date.now()),
-        status: processingResult.error ? 'partial' : 'completed'
+        totalImages: processingResult?.stats?.totalImages || 0,
+        processedImages: processingResult?.stats?.processedImages || 0,
+        driveBackups: processingResult?.stats?.successfulDriveBackups || 0,
+        folderStructure: processingResult?.folderStructure || null,
+        processingTime: Date.now() - (processingResult?.stats?.startTime || Date.now()),
+        status: processingResult?.error ? 'partial' : 'completed'
       },
       parentResponseId,
       submittedBy,
@@ -397,7 +421,7 @@ try {
       status: 'pending',
       isSectionSubmit: !!isSectionSubmit,
       sectionIndex: sectionIndex || null,
-      tenantId: form.tenantId,
+      tenantId: targetTenantId || form.tenantId,
       score: { correct, total },
       inviteId: inviteId || null
     };

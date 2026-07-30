@@ -1889,11 +1889,13 @@ export const getSectionBranching = async (req, res) => {
     }
 
     // Validate tenant access (allow superadmin access to all)
-    if (req.user.role !== 'superadmin' && form.tenantId.toString() !== req.user.tenantId.toString()) {
-      return res.status(403).json({
-        success: false,
-        message: 'Access denied'
-      });
+    if (req.user.role !== 'superadmin' && !form.isGlobal) {
+      if (!form.tenantId || form.tenantId.toString() !== req.user.tenantId.toString()) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied'
+        });
+      }
     }
 
     res.status(200).json({
