@@ -89,6 +89,7 @@ interface Response {
     };
   };
   responseRanks?: Record<string, number>;
+  tenantId?: any;
 }
 
 // Helper function to get the timestamp from response (handles both timestamp and createdAt)
@@ -127,6 +128,7 @@ interface Form {
   followUpQuestions?: FollowUpQuestion[];
   parentFormId?: string;
   parentFormTitle?: string;
+  isGlobal?: boolean;
 }
 
 type SectionPerformanceStat = {
@@ -3778,6 +3780,7 @@ export default function FormAnalyticsDashboard() {
                         <tr className="bg-indigo-50 dark:bg-indigo-900/20">
                           <td className="px-3 py-3 border border-indigo-200 dark:border-indigo-700"></td>
                           <td className="px-6 py-3 border border-indigo-200 dark:border-indigo-700"></td>
+                          {form?.isGlobal && <td className="px-6 py-3 border border-indigo-200 dark:border-indigo-700"></td>}
                           <td className="px-6 py-3 border border-indigo-200 dark:border-indigo-700"></td>
                           <td colSpan={2} className="px-6 py-3 text-center font-bold text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700">Performance</td>
                           {form?.sections?.map((section: Section) => {
@@ -3808,6 +3811,7 @@ export default function FormAnalyticsDashboard() {
                             />
                           </th>
                           <th className="sticky left-12 z-20 text-left px-6 py-3 font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider border border-gray-200 dark:border-gray-700 min-w-32 whitespace-nowrap bg-gray-100 dark:bg-gray-800">Actions</th>
+                          {form?.isGlobal && <th className="text-left px-6 py-3 font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider border border-gray-200 dark:border-gray-700 min-w-40 whitespace-nowrap">Tenant</th>}
                           <th className="text-left px-6 py-3 font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider border border-gray-200 dark:border-gray-700 min-w-40 whitespace-nowrap">Timestamp</th>
                           <th className="text-center px-4 py-3 font-semibold text-green-600 dark:text-green-400 uppercase tracking-wider border border-gray-200 dark:border-gray-700 whitespace-nowrap bg-gray-50 dark:bg-gray-800/50">Correct</th>
                           <th className="text-center px-4 py-3 font-semibold text-red-600 dark:text-red-400 uppercase tracking-wider border border-gray-200 dark:border-gray-700 whitespace-nowrap bg-gray-50 dark:bg-gray-800/50">Wrong</th>
@@ -3845,6 +3849,7 @@ export default function FormAnalyticsDashboard() {
                         <tr className="bg-amber-50 dark:bg-amber-900/20 border-b-2 border-amber-200 dark:border-amber-800">
                           <td className="px-3 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>
                           <td className="px-6 py-3 border border-gray-200 dark:border-gray-700 sticky left-12 z-20 bg-amber-50 dark:bg-amber-900/20 font-bold text-amber-800 dark:text-amber-200 text-xs uppercase">Correct Answer</td>
+                          {form?.isGlobal && <td className="px-6 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>}
                           <td className="px-6 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>
                           <td className="px-4 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>
                           <td className="px-4 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>
@@ -3944,6 +3949,11 @@ export default function FormAnalyticsDashboard() {
                                   )}
                                 </div>
                               </td>
+                              {form?.isGlobal && (
+                                <td className="px-6 py-3 text-sm text-gray-600 dark:text-gray-400 font-medium border border-gray-200 dark:border-gray-700 min-w-40 whitespace-nowrap">
+                                  {response.tenantId ? (response.tenantId.companyName || response.tenantId.name || "Unknown Tenant") : "-"}
+                                </td>
+                              )}
                               <td className="px-6 py-3 text-sm text-gray-600 dark:text-gray-400 font-medium border border-gray-200 dark:border-gray-700 min-w-40 whitespace-nowrap">
                                 {getResponseTimestamp(response) ? new Date(getResponseTimestamp(response)!).toLocaleString() : "-"}
                               </td>

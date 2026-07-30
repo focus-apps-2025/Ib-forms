@@ -232,6 +232,13 @@ export default function GlobalFormManagement() {
                     Assign Tenants
                   </button>
                   <Link
+                    to={`/forms/${form.id}/analytics`}
+                    className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-purple-50 text-purple-600 hover:bg-purple-100 rounded-lg text-sm font-semibold transition-colors"
+                  >
+                    <BarChart3 className="w-4 h-4" />
+                    Analytics
+                  </Link>
+                  <Link
                     to={`/forms/${form.id}/edit`}
                     className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2 bg-gray-50 text-gray-600 hover:bg-gray-100 rounded-lg text-sm font-semibold transition-colors"
                   >
