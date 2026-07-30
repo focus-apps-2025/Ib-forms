@@ -102,7 +102,7 @@ export default function PreviewFormWrapper() {
       // Show success message and redirect to responses page
       // This ensures the user sees their submission in the list immediately
       showSuccess("Response submitted successfully!");
-      navigate("/responses/all");
+      navigate(`/forms/${id}/analytics`);
     } catch (err) {
       console.error("Error submitting response:", err);
       showError("Failed to submit response. Please try again.");

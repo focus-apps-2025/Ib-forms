@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Search, ChevronDown, X } from "lucide-react";
 
 interface Option {
@@ -34,6 +35,8 @@ export default function SearchSelect({
 
   const isSmall = size === "sm";
 
+  const [dropdownStyles, setDropdownStyles] = useState<React.CSSProperties>({});
+
   useEffect(() => {
     if (isOpen && dropdownRef.current) {
       const rect = dropdownRef.current.getBoundingClientRect();
@@ -41,19 +44,42 @@ export default function SearchSelect({
       const dropdownHeight = isSmall ? 300 : 450; // Estimated height
       const spaceBelow = windowHeight - rect.bottom;
       
-      if (spaceBelow < dropdownHeight && rect.top > dropdownHeight) {
-        setOpenUpward(true);
-      } else {
-        setOpenUpward(false);
-      }
+      const up = spaceBelow < dropdownHeight && rect.top > dropdownHeight;
+      setOpenUpward(up);
+      
+      setDropdownStyles({
+        position: 'fixed',
+        left: rect.left,
+        width: rect.width,
+        ...(up ? { bottom: windowHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+        zIndex: 99999
+      });
     }
-  }, [isOpen, isSmall]);
+  }, [isOpen, isSmall, searchTerm]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    
+    const handleScroll = (e: Event) => {
+      // Close dropdown if scrolling outside of it to prevent detachment
+      const isDropdownScroll = (e.target as HTMLElement)?.closest?.('.search-select-dropdown');
+      if (!isDropdownScroll) {
+        setIsOpen(false);
+      }
+    };
+    
+    window.addEventListener('scroll', handleScroll, true);
+    return () => window.removeEventListener('scroll', handleScroll, true);
+  }, [isOpen]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
+      const isDropdownClick = (event.target as HTMLElement)?.closest?.('.search-select-dropdown');
+      
       if (
         dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
+        !dropdownRef.current.contains(event.target as Node) &&
+        !isDropdownClick
       ) {
         setIsOpen(false);
       }
@@ -151,12 +177,15 @@ export default function SearchSelect({
         </div>
       </div>
 
-      {isOpen && (
-        <div className={`absolute z-[100] w-full bg-white dark:bg-gray-900 border border-primary-100 dark:border-primary-900 shadow-2xl overflow-hidden animate-in fade-in duration-200 ${
+      {isOpen && typeof document !== 'undefined' && createPortal(
+        <div 
+          className={`search-select-dropdown fixed bg-white dark:bg-gray-900 border border-primary-100 dark:border-primary-900 shadow-2xl overflow-hidden animate-in fade-in duration-200 ${
           openUpward 
-            ? `bottom-full slide-in-from-bottom-2 ${isSmall ? "rounded-xl mb-1" : "rounded-3xl mb-3 border-2"}` 
-            : `top-full slide-in-from-top-2 ${isSmall ? "rounded-xl mt-1" : "rounded-3xl mt-3 border-2"}`
-        }`}>
+            ? `${isSmall ? "rounded-xl mb-1" : "rounded-3xl mb-3 border-2"}` 
+            : `${isSmall ? "rounded-xl mt-1" : "rounded-3xl mt-3 border-2"}`
+        }`}
+        style={dropdownStyles}
+        >
           <div className={`${isSmall ? "p-2" : "p-4"} bg-gray-50/50 dark:bg-gray-800/30 border-b border-gray-100 dark:border-gray-800`}>
             <div className="relative">
               <Search className={`absolute transform -translate-y-1/2 text-primary-500 ${
@@ -213,7 +242,8 @@ export default function SearchSelect({
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {required && (

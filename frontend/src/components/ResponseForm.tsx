@@ -538,7 +538,7 @@ export default function ResponseForm({
             answers: submitData.answers,
             location: submitData.location
           });
-          setSubmitted(true);
+          navigate(`/forms/${question.id}/analytics`);
         } catch (err: any) {
           console.error("Error submitting response:", err);
           if (err.response?.message === 'ALREADY_SUBMITTED' || err.message?.includes('already been used')) {
@@ -566,7 +566,9 @@ export default function ResponseForm({
         if (onSubmit) {
           onSubmit(response);
         }
-        setSubmitted(true);
+        
+        // Directly redirect to analytics page instead of showing Thank You
+        navigate(`/forms/${question.id}/analytics`);
       }
     } catch (err: any) {
       console.error("Error submitting response:", err);

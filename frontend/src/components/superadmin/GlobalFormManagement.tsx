@@ -334,7 +334,7 @@ export default function GlobalFormManagement() {
                 >
                   <span className="relative z-10 flex items-center gap-2">
                     <Save className="w-4 h-4" />
-                    Deploy Changes
+                    Save Assignments
                   </span>
                   <div className="absolute inset-0 bg-primary-700 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
                 </button>

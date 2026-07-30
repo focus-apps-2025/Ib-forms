@@ -442,10 +442,25 @@ class ApiClient {
     });
   }
 
-  async submitResponse(formId: string, responseData: any) {
-    return this.request<{ response: any }>(`/responses/${formId}`, {
+  async submitResponse(formId: string, tenantSlugOrData: any, responseData?: any) {
+    let tenantSlug = '';
+    let data = responseData;
+    
+    if (typeof responseData !== 'undefined') {
+      tenantSlug = tenantSlugOrData;
+    } else {
+      data = tenantSlugOrData;
+    }
+
+    const url = tenantSlug 
+      ? `/responses/${tenantSlug}/forms/${formId}/responses`
+      : `/responses`;
+    
+    const body = tenantSlug ? data : { ...data, questionId: formId };
+
+    return this.request<{ response: any }>(url, {
       method: "POST",
-      body: JSON.stringify(responseData),
+      body: JSON.stringify(body),
     });
   }
 
@@ -551,28 +566,6 @@ class ApiClient {
     return this.request<any>("/analytics/users");
   }
 
-  async getResponseRank(
-    formId: string,
-    questionId: string,
-    answer: any,
-    tenantSlug?: string
-  ) {
-    let endpoint = tenantSlug
-      ? `/responses/${tenantSlug}/forms/${formId}/rank`
-      : `/responses/rank`;
-
-    // Handle array answers (checkboxes) by converting to string if needed
-    // The backend expects a single value for matching
-    const answerParam = Array.isArray(answer) ? JSON.stringify(answer) : answer;
-
-    const queryParams = new URLSearchParams({
-      formId,
-      questionId,
-      answer: String(answerParam),
-    });
-
-    return this.request<{ rank: number }>(`${endpoint}?${queryParams.toString()}`);
-  }
 
   async getQuestionPreviousAnswers(
     formId: string,

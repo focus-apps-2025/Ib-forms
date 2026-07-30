@@ -706,7 +706,6 @@ export default function PreviewForm({
           updatedAt: new Date().toISOString(),
         } as any);
         showSuccess("Preview submission successful!");
-        setSubmitted(true);
         return;
       }
 
