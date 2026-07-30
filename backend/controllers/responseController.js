@@ -1830,6 +1830,7 @@ export const getResponsesByForm = async (req, res) => {
     };
 
     const responses = await Response.find(query)
+      .populate('tenantId', 'name companyName')
       .populate('assignedTo', 'username firstName lastName email')
       .populate('verifiedBy', 'username firstName lastName email')
       .sort(options.sort)
