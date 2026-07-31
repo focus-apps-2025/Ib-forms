@@ -23,7 +23,7 @@ router.post("/", (req, res) => {
   res.status(200).send({ success: true, message: "Deployment triggered" });
 
   // Async deploy
-  exec("cd /var/www/focusforms && git fetch origin main && git reset --hard origin/main && cd backend && npm ci --omit=dev && pm2 restart focusforms-backend",
+  exec("cd /var/www/focusforms && git fetch origin && git reset --hard origin/main && cd backend && npm install && pm2 restart focusforms-backend",
     (err, stdout, stderr) => {
       if (err) return console.error("❌ Deployment failed:", err);
       console.log("✅ Deployment complete:\n", stdout);
