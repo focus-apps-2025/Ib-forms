@@ -145,3 +145,65 @@ export const collectSubmissionMetadata = async (req, { includeLocation = true } 
     submittedAt: new Date()
   };
 };
+
+/**
+ * Reverse geocode coordinates to place name on backend
+ */
+export const reverseGeocodeCoords = async (latitude, longitude) => {
+  if (latitude == null || longitude == null) return null;
+  try {
+    const res = await axios.get(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`,
+      { timeout: 4000 }
+    );
+    if (res.data) {
+      const city = res.data.locality || res.data.city || '';
+      const region = res.data.principalSubdivision || '';
+      const country = res.data.countryName || '';
+      const parts = Array.from(new Set([city, region, country].filter(Boolean)));
+      return {
+        city: city || null,
+        region: region || null,
+        country: country || null,
+        displayName: parts.length > 0 ? parts.join(', ') : null
+      };
+    }
+  } catch (err) {
+    console.warn('Backend reverse geocode error:', err.message);
+  }
+  return null;
+};
+
+/**
+ * Helper to format location object into a clean readable string displaying Place Name (Lat, Long)
+ */
+export const formatLocationString = (location, capturedLocation) => {
+  const cap = capturedLocation;
+  const loc = location;
+
+  const lat = cap?.latitude != null ? cap.latitude : loc?.latitude != null ? loc.latitude : null;
+  const lng = cap?.longitude != null ? cap.longitude : loc?.longitude != null ? loc.longitude : null;
+
+  const city = cap?.city || loc?.city || '';
+  const region = cap?.region || loc?.region || '';
+  const country = cap?.country || loc?.country || '';
+  const dispName = cap?.displayName || loc?.displayName || '';
+
+  let placeName = dispName;
+  if (!placeName) {
+    const parts = Array.from(new Set([city, region, country].filter(p => p && p !== 'Unknown' && p !== 'N/A')));
+    placeName = parts.join(', ');
+  }
+
+  const coordsStr = (lat != null && lng != null) ? `${Number(lat).toFixed(4)}, ${Number(lng).toFixed(4)}` : '';
+
+  if (placeName && coordsStr) {
+    return `${placeName} (${coordsStr})`;
+  } else if (placeName) {
+    return placeName;
+  } else if (coordsStr) {
+    return `Lat/Long: ${coordsStr}`;
+  }
+
+  return 'Location Recorded';
+};

@@ -3,7 +3,7 @@ import Response from '../models/Response.js';
 import Form from '../models/Form.js';
 import Tenant from '../models/Tenant.js';
 import { v4 as uuidv4 } from 'uuid';
-import { collectSubmissionMetadata } from '../services/locationService.js';
+import { collectSubmissionMetadata, reverseGeocodeCoords } from '../services/locationService.js';
 import { emitResponseCreated, emitResponseUpdated, emitResponseDeleted, emitImageProgress } from '../socket/socketHandler.js';
 import { processResponseImages } from '../services/googleDriveService.js';
 import { isGoogleDriveUrl } from '../services/googleDriveService.js';
@@ -152,19 +152,49 @@ export const createResponse = async (req, res) => {
       }
     }
 
-    if (form.locationEnabled !== false && req.body.location && typeof req.body.location === 'object') {
-      const { latitude, longitude, accuracy, source, capturedAt, city, region, country } = req.body.location;
+    const incomingLoc = req.body.location || req.body.capturedLocation;
+    if (form.locationEnabled !== false && incomingLoc && typeof incomingLoc === 'object') {
+      const { latitude, longitude, accuracy, source, capturedAt, city, region, country, displayName } = incomingLoc;
+      
+      let resolvedCity = typeof city === 'string' ? city : null;
+      let resolvedRegion = typeof region === 'string' ? region : null;
+      let resolvedCountry = typeof country === 'string' ? country : null;
+      let resolvedDisplayName = typeof displayName === 'string' ? displayName : null;
+
+      if (typeof latitude === 'number' && typeof longitude === 'number' && (!resolvedCity || !resolvedCountry || !resolvedDisplayName)) {
+        const geocoded = await reverseGeocodeCoords(latitude, longitude);
+        if (geocoded) {
+          resolvedCity = resolvedCity || geocoded.city;
+          resolvedRegion = resolvedRegion || geocoded.region;
+          resolvedCountry = resolvedCountry || geocoded.country;
+          resolvedDisplayName = resolvedDisplayName || geocoded.displayName;
+        }
+      }
+
       submissionMetadata.capturedLocation = {
         latitude: typeof latitude === 'number' ? latitude : null,
         longitude: typeof longitude === 'number' ? longitude : null,
         accuracy: typeof accuracy === 'number' ? accuracy : null,
         source: typeof source === 'string' ? source : 'browser',
-        city: typeof city === 'string' ? city : null,
-        region: typeof region === 'string' ? region : null,
-        country: typeof country === 'string' ? country : null,
+        city: resolvedCity,
+        region: resolvedRegion,
+        country: resolvedCountry,
+        displayName: resolvedDisplayName,
         capturedAt: capturedAt ? new Date(capturedAt) : new Date()
       };
-      console.log('[DEBUG] Captured location stored:', submissionMetadata.capturedLocation);
+
+      if (latitude && longitude) {
+        submissionMetadata.location = {
+          ...submissionMetadata.location,
+          latitude,
+          longitude,
+          city: resolvedCity || submissionMetadata.location?.city,
+          region: resolvedRegion || submissionMetadata.location?.region,
+          country: resolvedCountry || submissionMetadata.location?.country,
+          displayName: resolvedDisplayName
+        };
+      }
+      console.log('[DEBUG] Captured location stored with place name:', submissionMetadata.capturedLocation);
     }
 
     // Helper function to recursively collect all questions

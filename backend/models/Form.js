@@ -217,6 +217,11 @@ const FormSchema = new mongoose.Schema({
     canEdit: [String],
     canAddFollowUp: [String],
     canDelete: [String]
+  },
+  tenantHierarchyOverrides: {
+    type: Map,
+    of: mongoose.Schema.Types.Mixed,
+    default: {}
   }
 }, {
   timestamps: true

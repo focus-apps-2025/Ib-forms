@@ -533,6 +533,60 @@ export const getPublicForms = async (req, res) => {
   }
 };
 
+const extractHierarchyOverridesFromSections = (sections) => {
+  const overrides = {};
+  if (!Array.isArray(sections)) return overrides;
+
+  sections.forEach(section => {
+    if (Array.isArray(section.questions)) {
+      section.questions.forEach(q => {
+        if (q.customHierarchy || q.selectedHierarchyValues) {
+          overrides[q.id] = {
+            customHierarchy: q.customHierarchy,
+            selectedHierarchyValues: q.selectedHierarchyValues
+          };
+        }
+      });
+    }
+  });
+  return overrides;
+};
+
+const applyTenantHierarchyOverrides = (form, targetTenantId) => {
+  if (!form || !form.isGlobal || !targetTenantId || !form.tenantHierarchyOverrides) {
+    return form;
+  }
+
+  const tidStr = targetTenantId.toString();
+  let overrides = null;
+
+  if (form.tenantHierarchyOverrides instanceof Map) {
+    overrides = form.tenantHierarchyOverrides.get(tidStr);
+  } else if (typeof form.tenantHierarchyOverrides === 'object') {
+    overrides = form.tenantHierarchyOverrides[tidStr];
+  }
+
+  if (!overrides || typeof overrides !== 'object') return form;
+
+  if (Array.isArray(form.sections)) {
+    form.sections.forEach(section => {
+      if (Array.isArray(section.questions)) {
+        section.questions.forEach(q => {
+          if (overrides[q.id]) {
+            if (overrides[q.id].customHierarchy) {
+              q.customHierarchy = overrides[q.id].customHierarchy;
+            }
+            if (overrides[q.id].selectedHierarchyValues) {
+              q.selectedHierarchyValues = overrides[q.id].selectedHierarchyValues;
+            }
+          }
+        });
+      }
+    });
+  }
+  return form;
+};
+
 export const getFormById = async (req, res) => {
   try {
     const { id, tenantSlug } = req.params;
@@ -699,6 +753,14 @@ export const updateForm = async (req, res) => {
       });
     }
 
+    // Only superadmin can edit global forms at all
+    if (form.isGlobal && req.user.role !== 'superadmin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied. Only Superadmin can edit global forms.'
+      });
+    }
+
     // Update form
     const updateData = { ...req.body };
     
@@ -854,6 +916,14 @@ export const deleteForm = async (req, res) => {
       return res.status(403).json({
         success: false,
         message: 'Access denied. You can only delete forms in your organization.'
+      });
+    }
+
+    // Only superadmin can delete global forms
+    if (form.isGlobal && req.user.role !== 'superadmin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied. Only Superadmin can delete global forms.'
       });
     }
 
@@ -1165,6 +1235,18 @@ export const duplicateForm = async (req, res) => {
       });
     }
 
+    // Access check for non-superadmins
+    if (req.user.role !== 'superadmin' && !originalForm.isGlobal) {
+      const isOwned = originalForm.tenantId && originalForm.tenantId.toString() === req.user.tenantId?.toString();
+      const isShared = originalForm.sharedWithTenants && originalForm.sharedWithTenants.some(tId => tId && tId.toString() === req.user.tenantId?.toString());
+      if (!isOwned && !isShared) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied to duplicate this form'
+        });
+      }
+    }
+
     // Create duplicate
     const duplicateData = originalForm.toObject();
     delete duplicateData._id;
@@ -1174,10 +1256,21 @@ export const duplicateForm = async (req, res) => {
     duplicateData.title = `${duplicateData.title} (Copy)`;
     duplicateData.isVisible = false;
     duplicateData.createdBy = req.user._id;
-    // Keep the same tenantId as the original form (admin can only duplicate their own tenant's forms)
-    duplicateData.tenantId = originalForm.tenantId;
     duplicateData.createdAt = new Date();
     duplicateData.updatedAt = new Date();
+
+    if (req.user.role === 'superadmin') {
+      // Superadmin duplicating a form retains its global status and assigned tenants
+      duplicateData.isGlobal = originalForm.isGlobal || false;
+      duplicateData.tenantId = originalForm.tenantId || req.user.tenantId;
+      duplicateData.sharedWithTenants = originalForm.sharedWithTenants ? [...originalForm.sharedWithTenants] : [];
+    } else {
+      // Tenant user duplicating ANY form (including global forms):
+      // Converts it into a normal non-global form owned by the tenant
+      duplicateData.isGlobal = false;
+      duplicateData.tenantId = req.user.tenantId || originalForm.tenantId;
+      duplicateData.sharedWithTenants = [];
+    }
 
     const duplicateForm = new Form(duplicateData);
     await duplicateForm.save();
@@ -1876,6 +1969,34 @@ export const setSectionBranching = async (req, res) => {
   }
 };
 
+const extractBranchingRulesFromForm = (form) => {
+  const rules = [...(form.sectionBranching || [])];
+  if (form.sections && Array.isArray(form.sections)) {
+    const extractFromQuestions = (questions, sectionId) => {
+      (questions || []).forEach(q => {
+        if (q.branchingRules && Array.isArray(q.branchingRules)) {
+          q.branchingRules.forEach(r => {
+            if (!rules.some(existing => existing.questionId === q.id && existing.optionLabel === r.optionLabel)) {
+              rules.push({
+                questionId: q.id,
+                sectionId: sectionId,
+                optionLabel: r.optionLabel,
+                targetSectionId: r.targetSectionId,
+                isOtherOption: r.isOtherOption || false
+              });
+            }
+          });
+        }
+        if (q.followUpQuestions && Array.isArray(q.followUpQuestions)) {
+          extractFromQuestions(q.followUpQuestions, sectionId);
+        }
+      });
+    };
+    form.sections.forEach(sec => extractFromQuestions(sec.questions, sec.id || sec._id));
+  }
+  return rules;
+};
+
 export const getSectionBranching = async (req, res) => {
   try {
     const { id } = req.params;
@@ -1890,7 +2011,9 @@ export const getSectionBranching = async (req, res) => {
 
     // Validate tenant access (allow superadmin access to all)
     if (req.user.role !== 'superadmin' && !form.isGlobal) {
-      if (!form.tenantId || form.tenantId.toString() !== req.user.tenantId.toString()) {
+      const isOwned = form.tenantId && form.tenantId.toString() === req.user.tenantId.toString();
+      const isShared = form.sharedWithTenants && form.sharedWithTenants.some(tId => tId && tId.toString() === req.user.tenantId.toString());
+      if (!isOwned && !isShared) {
         return res.status(403).json({
           success: false,
           message: 'Access denied'
@@ -1900,7 +2023,7 @@ export const getSectionBranching = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      data: { sectionBranching: form.sectionBranching || [] }
+      data: { sectionBranching: extractBranchingRulesFromForm(form) }
     });
   } catch (error) {
     console.error('Get section branching error:', error);
@@ -1933,8 +2056,11 @@ export const getSectionBranchingPublic = async (req, res) => {
       });
     }
 
-    // Check if form is visible and belongs to correct tenant
-    if (!form.isVisible || form.tenantId.toString() !== tenant._id.toString()) {
+    // Check if form is visible and belongs to or is shared with correct tenant
+    const isOwnedByTenant = form.tenantId && form.tenantId.toString() === tenant._id.toString();
+    const isSharedWithTenant = form.sharedWithTenants && form.sharedWithTenants.some(tId => tId && tId.toString() === tenant._id.toString());
+    
+    if (!form.isVisible || (!isOwnedByTenant && !isSharedWithTenant)) {
       return res.status(403).json({
         success: false,
         message: 'Form not accessible'
@@ -1943,7 +2069,7 @@ export const getSectionBranchingPublic = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      data: { sectionBranching: form.sectionBranching || [] }
+      data: { sectionBranching: extractBranchingRulesFromForm(form) }
     });
   } catch (error) {
     console.error('Get section branching public error:', error);
@@ -2180,43 +2306,81 @@ export const getGlobalFormStats = async (req, res) => {
 
     console.log('[DEBUG] getGlobalFormStats - matchOrConditions:', JSON.stringify(matchOrConditions));
 
-    const stats = await Response.aggregate([
-      { 
-        $match: { 
-          $or: matchOrConditions,
-          isSectionSubmit: { $ne: true }
-        } 
-      },
-      {
-        $group: {
-          _id: "$tenantId",
-          responseCount: { $sum: 1 },
-          lastResponse: { $max: "$createdAt" }
-        }
-      },
-      {
-        $lookup: {
-          from: "tenants",
-          localField: "_id",
-          foreignField: "_id",
-          as: "tenantInfo"
-        }
-      },
-      { $unwind: { path: "$tenantInfo", preserveNullAndEmptyArrays: true } },
-      {
-        $project: {
-          tenantId: "$_id",
-          tenantName: { $ifNull: ["$tenantInfo.name", "Unknown"] },
-          companyName: { $ifNull: ["$tenantInfo.companyName", "Unknown"] },
-          responseCount: 1,
-          lastResponse: 1,
-          _id: 0
-        }
-      },
-      { $sort: { responseCount: -1 } }
-    ]);
+    // Fetch all non-partial responses for this form with populated tenantId
+    const allResponses = await Response.find({
+      $or: matchOrConditions,
+      isSectionSubmit: { $ne: true }
+    }).populate('tenantId', 'name companyName').lean();
 
-    console.log(`[DEBUG] getGlobalFormStats - Aggregation complete, found ${stats.length} stats`);
+    console.log(`[DEBUG] getGlobalFormStats - Found ${allResponses.length} total responses for form`);
+
+    const statsMap = new Map();
+
+    // Process actual responses
+    for (const resp of allResponses) {
+      let tidStr = 'unassigned';
+      let tName = 'General / Direct';
+      let cName = 'General / Direct';
+
+      if (resp.tenantId) {
+        if (typeof resp.tenantId === 'object' && resp.tenantId._id) {
+          tidStr = resp.tenantId._id.toString();
+          tName = resp.tenantId.name || tName;
+          cName = resp.tenantId.companyName || resp.tenantId.name || cName;
+        } else {
+          tidStr = resp.tenantId.toString();
+        }
+      }
+
+      if (!statsMap.has(tidStr)) {
+        statsMap.set(tidStr, {
+          tenantId: tidStr === 'unassigned' ? null : tidStr,
+          tenantName: tName,
+          companyName: cName,
+          responseCount: 0,
+          lastResponse: null
+        });
+      }
+
+      const item = statsMap.get(tidStr);
+      item.responseCount += 1;
+      const respDate = resp.createdAt ? new Date(resp.createdAt) : new Date();
+      if (!item.lastResponse || respDate > new Date(item.lastResponse)) {
+        item.lastResponse = respDate;
+      }
+    }
+
+    // Also fetch all tenants assigned to this global form (sharedWithTenants)
+    const assignedTenantIds = (form.sharedWithTenants || []).map(id => id.toString());
+
+    if (assignedTenantIds.length > 0) {
+      const assignedTenants = await Tenant.find({
+        _id: { $in: assignedTenantIds }
+      }).select('_id name companyName').lean();
+
+      assignedTenants.forEach(tenant => {
+        const tidStr = tenant._id.toString();
+        if (!statsMap.has(tidStr)) {
+          statsMap.set(tidStr, {
+            tenantId: tenant._id,
+            tenantName: tenant.name || 'Unknown',
+            companyName: tenant.companyName || tenant.name || 'Unknown',
+            responseCount: 0,
+            lastResponse: null
+          });
+        } else {
+          const item = statsMap.get(tidStr);
+          if (item.tenantName === 'Unknown' || item.companyName === 'Unknown' || item.companyName === 'General / Direct') {
+            item.tenantName = tenant.name || item.tenantName;
+            item.companyName = tenant.companyName || tenant.name || item.companyName;
+          }
+        }
+      });
+    }
+
+    const stats = Array.from(statsMap.values()).sort((a, b) => b.responseCount - a.responseCount);
+
+    console.log(`[DEBUG] getGlobalFormStats - Complete, total stats entries: ${stats.length}`);
 
     res.json({
       success: true,
@@ -2334,6 +2498,30 @@ export const submitPublicResponse = async (req, res) => {
       submissionMetadata.source = 'sms'; // Default if phone exists but no channel recorded
     } else {
       submissionMetadata.source = 'email'; // Default fallback
+    }
+
+    if (location && typeof location === 'object') {
+      const { latitude, longitude, accuracy, source, capturedAt, city, region, country } = location;
+      submissionMetadata.capturedLocation = {
+        latitude: typeof latitude === 'number' ? latitude : null,
+        longitude: typeof longitude === 'number' ? longitude : null,
+        accuracy: typeof accuracy === 'number' ? accuracy : null,
+        source: typeof source === 'string' ? source : 'browser',
+        city: typeof city === 'string' ? city : null,
+        region: typeof region === 'string' ? region : null,
+        country: typeof country === 'string' ? country : null,
+        capturedAt: capturedAt ? new Date(capturedAt) : new Date()
+      };
+      if (latitude && longitude) {
+        submissionMetadata.location = {
+          ...submissionMetadata.location,
+          latitude,
+          longitude,
+          city: city || submissionMetadata.location?.city,
+          region: region || submissionMetadata.location?.region,
+          country: country || submissionMetadata.location?.country
+        };
+      }
     }
 
     // Create the response
