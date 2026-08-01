@@ -18,8 +18,8 @@ import {
   Trash2,
   Eye,
   X,
-
-
+  Building2,
+  MapPin,
 } from "lucide-react";
 import { Pie, Doughnut, Radar } from "react-chartjs-2";
 import {
@@ -47,6 +47,7 @@ import ImageLink from "../ImageLink";
 import FilePreview from "../FilePreview";
 import TableColumnFilter from "./TableColumnFilter";
 import { useTheme } from "../../context/ThemeContext";
+import { formatFullLocationDisplay } from "../../utils/locationUtils";
 
 
 ChartJS.register(
@@ -732,6 +733,7 @@ export default function FormAnalyticsDashboard() {
   const [selectedFormForModal, setSelectedFormForModal] = useState<Form | null>(null);
   const [formLoading, setFormLoading] = useState(false);
   const [comparisonViewMode, setComparisonViewMode] = useState<"dashboard" | "responses">("dashboard");
+  const [globalStats, setGlobalStats] = useState<any[]>([]);
 
   const complianceLabels = useMemo(() => {
     const defaultLabels = { yes: "Yes", no: "No", na: "N/A" };
@@ -788,6 +790,17 @@ export default function FormAnalyticsDashboard() {
         // Fetch responses for this form
         const responsesData = await apiClient.getFormResponses(id);
         setResponses(responsesData.responses || []);
+
+        if (formData.form?.isGlobal) {
+          try {
+            const statsRes = await apiClient.getGlobalFormStats(formData.form._id || formData.form.id || id);
+            if (statsRes && statsRes.stats) {
+              setGlobalStats(statsRes.stats);
+            }
+          } catch (statErr) {
+            console.warn("Failed to load global form stats:", statErr);
+          }
+        }
       } catch (err) {
         console.error("Error fetching analytics data:", err);
         setError(
@@ -860,6 +873,63 @@ export default function FormAnalyticsDashboard() {
     });
     return allQs;
   }, [form]);
+
+  const effectiveGlobalStats = useMemo(() => {
+    const map = new Map<string, any>();
+
+    // 1. Initialize from API globalStats
+    (globalStats || []).forEach((s) => {
+      const key = s.tenantId ? String(s.tenantId) : "unassigned";
+      map.set(key, { ...s, responseCount: s.responseCount || 0 });
+    });
+
+    // 2. Count loaded responses dynamically
+    (responses || []).forEach((r) => {
+      let tidStr = "unassigned";
+      let cName = "General / Direct";
+      let tName = "General / Direct";
+
+      if (r.tenantId) {
+        if (typeof r.tenantId === "object" && r.tenantId._id) {
+          tidStr = String(r.tenantId._id);
+          cName = r.tenantId.companyName || r.tenantId.name || cName;
+          tName = r.tenantId.name || tName;
+        } else {
+          tidStr = String(r.tenantId);
+        }
+      }
+
+      if (!map.has(tidStr)) {
+        map.set(tidStr, {
+          tenantId: tidStr === "unassigned" ? null : tidStr,
+          tenantName: tName,
+          companyName: cName,
+          responseCount: 0,
+          lastResponse: r.createdAt,
+        });
+      }
+
+      const item = map.get(tidStr);
+
+      const countInArray = responses.filter((resp) => {
+        const respTid = resp.tenantId
+          ? typeof resp.tenantId === "object"
+            ? String(resp.tenantId._id)
+            : String(resp.tenantId)
+          : "unassigned";
+        return respTid === tidStr;
+      }).length;
+
+      if (item.responseCount < countInArray) {
+        item.responseCount = countInArray;
+      }
+      if (!item.lastResponse && r.createdAt) {
+        item.lastResponse = r.createdAt;
+      }
+    });
+
+    return Array.from(map.values()).sort((a, b) => b.responseCount - a.responseCount);
+  }, [globalStats, responses]);
 
   const calculateScores = (response: Response) => {
     let correct = 0;
@@ -3610,6 +3680,62 @@ export default function FormAnalyticsDashboard() {
           {/* Responses as Table */}
           {analyticsView === "responses" && (
             <div className="space-y-6">
+              {form?.isGlobal && effectiveGlobalStats && effectiveGlobalStats.length > 0 && (
+                <div className="bg-gradient-to-br from-indigo-50/80 via-white to-blue-50/50 dark:from-gray-800 dark:to-indigo-950/30 rounded-2xl border border-indigo-200 dark:border-indigo-800 p-6 shadow-lg mb-6">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4 pb-4 border-b border-indigo-100 dark:border-indigo-900/50">
+                    <div className="flex items-center gap-3">
+                      <div className="p-3 bg-indigo-600 rounded-xl text-white shadow-md">
+                        <Building2 className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <h3 className="text-xl font-black text-gray-900 dark:text-white tracking-tight">
+                          Outer Assigned Tenants Submission Breakdown
+                        </h3>
+                        <p className="text-sm text-gray-500 dark:text-gray-400 font-medium">
+                          {effectiveGlobalStats.length} Assigned {effectiveGlobalStats.length === 1 ? 'Tenant' : 'Tenants'} Tracking Active Submissions
+                        </p>
+                      </div>
+                    </div>
+                    <div className="px-4 py-2 bg-indigo-100 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-200 rounded-xl text-sm font-black border border-indigo-200 dark:border-indigo-800 flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 bg-green-500 rounded-full animate-pulse" />
+                      Total Global Submissions: {effectiveGlobalStats.reduce((sum, s) => sum + (s.responseCount || 0), 0)}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {effectiveGlobalStats.map((stat, idx) => (
+                      <div
+                        key={stat.tenantId || idx}
+                        className="p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/80 flex items-center justify-between shadow-sm hover:shadow-md transition-all duration-200"
+                      >
+                        <div className="min-w-0 flex-1 mr-3">
+                          <p className="font-bold text-gray-900 dark:text-white text-sm truncate">
+                            {stat.companyName || stat.tenantName}
+                          </p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 font-medium truncate">
+                            {stat.tenantName}
+                          </p>
+                          {stat.lastResponse && (
+                            <p className="text-[10px] text-gray-400 mt-1">
+                              Last: {new Date(stat.lastResponse).toLocaleDateString()}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex-shrink-0">
+                          <span className={`px-3 py-1.5 rounded-full text-xs font-black inline-block ${
+                            stat.responseCount > 0 
+                              ? "bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300 border border-green-300 dark:border-green-700"
+                              : "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400"
+                          }`}>
+                            {stat.responseCount} {stat.responseCount === 1 ? 'sub' : 'subs'}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="card p-6">
                 <div className="mb-4 flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -3727,7 +3853,7 @@ export default function FormAnalyticsDashboard() {
                 
                 {selectedResponsesSectionIds.length > 0 ? (
                   <>
-                    {/* Overall Quiz Statistics Summary Bar */}
+                    {/* Overall Quiz / Form Performance Summary Bar */}
                     <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 mb-4 shadow-sm">
                       <div className="flex flex-wrap items-center justify-between gap-6">
                         <div className="flex items-center gap-3">
@@ -3735,42 +3861,71 @@ export default function FormAnalyticsDashboard() {
                             <BarChart3 className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
                           </div>
                           <div>
-                            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Overall Quiz Statistics</p>
+                            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                              {overallStats.totalQuizQuestions > 0 ? "Overall Quiz Statistics" : "Form Submissions Overview"}
+                            </p>
                             <p className="text-lg font-bold text-gray-900 dark:text-white">Form Performance</p>
                           </div>
                         </div>
                         
-                        <div className="flex flex-wrap items-center gap-8">
-                          <div className="flex flex-col">
-                            <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Quiz Questions</span>
-                            <span className="text-xl font-bold text-indigo-600 dark:text-indigo-400">{overallStats.totalQuizQuestions}</span>
-                          </div>
-                          
-                          <div className="h-10 w-px bg-gray-200 dark:bg-gray-700 hidden sm:block"></div>
-                          
-                          <div className="flex flex-col">
-                            <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Total Correct</span>
-                            <div className="flex items-baseline gap-1">
-                              <span className="text-xl font-bold text-green-600 dark:text-green-400">{overallStats.totalCorrect}</span>
-                              <CheckCircle className="w-3.5 h-3.5 text-green-500" />
+                        {overallStats.totalQuizQuestions > 0 ? (
+                          <div className="flex flex-wrap items-center gap-8">
+                            <div className="flex flex-col">
+                              <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Quiz Questions</span>
+                              <span className="text-xl font-bold text-indigo-600 dark:text-indigo-400">{overallStats.totalQuizQuestions}</span>
+                            </div>
+                            
+                            <div className="h-10 w-px bg-gray-200 dark:bg-gray-700 hidden sm:block"></div>
+                            
+                            <div className="flex flex-col">
+                              <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Total Correct</span>
+                              <div className="flex items-baseline gap-1">
+                                <span className="text-xl font-bold text-green-600 dark:text-green-400">{overallStats.totalCorrect}</span>
+                                <CheckCircle className="w-3.5 h-3.5 text-green-500" />
+                              </div>
+                            </div>
+                            
+                            <div className="flex flex-col">
+                              <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Total Wrong</span>
+                              <div className="flex items-baseline gap-1">
+                                <span className="text-xl font-bold text-red-600 dark:text-red-400">{overallStats.totalWrong}</span>
+                                <XCircle className="w-3.5 h-3.5 text-red-500" />
+                              </div>
+                            </div>
+                            
+                            <div className="h-10 w-px bg-gray-200 dark:bg-gray-700 hidden sm:block"></div>
+                            
+                            <div className="flex flex-col bg-indigo-50 dark:bg-indigo-900/20 px-4 py-2 rounded-lg border border-indigo-100 dark:border-indigo-800">
+                              <span className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold uppercase">Average Accuracy</span>
+                              <span className="text-2xl font-black text-indigo-700 dark:text-indigo-300">{overallStats.averageAccuracy}%</span>
                             </div>
                           </div>
-                          
-                          <div className="flex flex-col">
-                            <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Total Wrong</span>
-                            <div className="flex items-baseline gap-1">
-                              <span className="text-xl font-bold text-red-600 dark:text-red-400">{overallStats.totalWrong}</span>
-                              <XCircle className="w-3.5 h-3.5 text-red-500" />
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-8">
+                            <div className="flex flex-col">
+                              <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Total Submissions</span>
+                              <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400">{filteredResponses.length}</span>
+                            </div>
+                            
+                            <div className="h-10 w-px bg-gray-200 dark:bg-gray-700 hidden sm:block"></div>
+                            
+                            <div className="flex flex-col">
+                              <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Active Tenants</span>
+                              <span className="text-2xl font-black text-green-600 dark:text-green-400">
+                                {effectiveGlobalStats.filter(s => s.responseCount > 0).length}
+                              </span>
+                            </div>
+                            
+                            <div className="h-10 w-px bg-gray-200 dark:bg-gray-700 hidden sm:block"></div>
+                            
+                            <div className="flex flex-col bg-blue-50 dark:bg-blue-900/20 px-4 py-2 rounded-lg border border-blue-100 dark:border-blue-800">
+                              <span className="text-xs text-blue-600 dark:text-blue-400 font-semibold uppercase">Locations Recorded</span>
+                              <span className="text-2xl font-black text-blue-700 dark:text-blue-300">
+                                {filteredResponses.filter(r => r.submissionMetadata?.capturedLocation?.latitude != null || r.submissionMetadata?.location?.city).length}
+                              </span>
                             </div>
                           </div>
-                          
-                          <div className="h-10 w-px bg-gray-200 dark:bg-gray-700 hidden sm:block"></div>
-                          
-                          <div className="flex flex-col bg-indigo-50 dark:bg-indigo-900/20 px-4 py-2 rounded-lg border border-indigo-100 dark:border-indigo-800">
-                            <span className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold uppercase">Average Accuracy</span>
-                            <span className="text-2xl font-black text-indigo-700 dark:text-indigo-300">{overallStats.averageAccuracy}%</span>
-                          </div>
-                        </div>
+                        )}
                       </div>
                     </div>
 
@@ -3781,6 +3936,7 @@ export default function FormAnalyticsDashboard() {
                           <td className="px-3 py-3 border border-indigo-200 dark:border-indigo-700"></td>
                           <td className="px-6 py-3 border border-indigo-200 dark:border-indigo-700"></td>
                           {form?.isGlobal && <td className="px-6 py-3 border border-indigo-200 dark:border-indigo-700"></td>}
+                          <td className="px-6 py-3 border border-indigo-200 dark:border-indigo-700"></td>
                           <td className="px-6 py-3 border border-indigo-200 dark:border-indigo-700"></td>
                           <td colSpan={2} className="px-6 py-3 text-center font-bold text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700">Performance</td>
                           {form?.sections?.map((section: Section) => {
@@ -3813,6 +3969,7 @@ export default function FormAnalyticsDashboard() {
                           <th className="sticky left-12 z-20 text-left px-6 py-3 font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider border border-gray-200 dark:border-gray-700 min-w-32 whitespace-nowrap bg-gray-100 dark:bg-gray-800">Actions</th>
                           {form?.isGlobal && <th className="text-left px-6 py-3 font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider border border-gray-200 dark:border-gray-700 min-w-40 whitespace-nowrap">Tenant</th>}
                           <th className="text-left px-6 py-3 font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider border border-gray-200 dark:border-gray-700 min-w-40 whitespace-nowrap">Timestamp</th>
+                          <th className="text-left px-6 py-3 font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider border border-gray-200 dark:border-gray-700 min-w-44 whitespace-nowrap">Location</th>
                           <th className="text-center px-4 py-3 font-semibold text-green-600 dark:text-green-400 uppercase tracking-wider border border-gray-200 dark:border-gray-700 whitespace-nowrap bg-gray-50 dark:bg-gray-800/50">Correct</th>
                           <th className="text-center px-4 py-3 font-semibold text-red-600 dark:text-red-400 uppercase tracking-wider border border-gray-200 dark:border-gray-700 whitespace-nowrap bg-gray-50 dark:bg-gray-800/50">Wrong</th>
                           {form?.sections?.map((section: Section) => (
@@ -3850,6 +4007,7 @@ export default function FormAnalyticsDashboard() {
                           <td className="px-3 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>
                           <td className="px-6 py-3 border border-gray-200 dark:border-gray-700 sticky left-12 z-20 bg-amber-50 dark:bg-amber-900/20 font-bold text-amber-800 dark:text-amber-200 text-xs uppercase">Correct Answer</td>
                           {form?.isGlobal && <td className="px-6 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>}
+                          <td className="px-6 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>
                           <td className="px-6 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>
                           <td className="px-4 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>
                           <td className="px-4 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>
@@ -3956,6 +4114,9 @@ export default function FormAnalyticsDashboard() {
                               )}
                               <td className="px-6 py-3 text-sm text-gray-600 dark:text-gray-400 font-medium border border-gray-200 dark:border-gray-700 min-w-40 whitespace-nowrap">
                                 {getResponseTimestamp(response) ? new Date(getResponseTimestamp(response)!).toLocaleString() : "-"}
+                              </td>
+                              <td className="px-6 py-3 text-sm font-semibold text-blue-700 dark:text-blue-300 border border-gray-200 dark:border-gray-700 min-w-44 whitespace-nowrap">
+                                {formatFullLocationDisplay(response.submissionMetadata?.capturedLocation, response.submissionMetadata?.location)}
                               </td>
                               <td className="px-6 py-3 text-sm text-center font-bold text-green-600 dark:text-green-400 border border-gray-200 dark:border-gray-700">
                                 {(() => {

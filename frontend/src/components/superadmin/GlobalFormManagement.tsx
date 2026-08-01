@@ -294,25 +294,25 @@ export default function GlobalFormManagement() {
                         : "border-gray-100 dark:border-gray-800 hover:border-primary-200 dark:hover:border-primary-800 bg-white dark:bg-gray-800/40"
                     }`}
                   >
-                    <div className="flex items-center gap-4">
-                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all duration-300 ${
+                    <div className="flex items-center gap-4 min-w-0 flex-1">
+                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all duration-300 flex-shrink-0 ${
                         selectedTenants.includes(tenant._id)
                           ? "bg-primary-600 text-white scale-110 shadow-lg"
                           : "bg-gray-100 dark:bg-gray-700 text-gray-400 group-hover:scale-105"
                       }`}>
                         <Building2 className="w-6 h-6" />
                       </div>
-                      <div className="text-left">
-                        <p className={`font-black tracking-tight ${
+                      <div className="text-left min-w-0 flex-1">
+                        <p className={`font-black tracking-tight truncate ${
                           selectedTenants.includes(tenant._id) ? "text-primary-900 dark:text-primary-100" : "text-gray-700 dark:text-gray-300"
                         }`}>
-                          {tenant.companyName}
+                          {tenant.companyName || tenant.name}
                         </p>
-                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{tenant.name}</p>
+                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider truncate">{tenant.name}</p>
                       </div>
                     </div>
                     {selectedTenants.includes(tenant._id) && (
-                      <div className="bg-primary-500 rounded-full p-1 shadow-lg">
+                      <div className="bg-primary-500 rounded-full p-1 shadow-lg ml-2 flex-shrink-0">
                         <CheckCircle2 className="w-5 h-5 text-white" />
                       </div>
                     )}
@@ -414,7 +414,10 @@ export default function GlobalFormManagement() {
                         <span className="text-[10px] font-black uppercase tracking-wider">Recent</span>
                       </div>
                       <p className="text-xs font-bold text-emerald-900 dark:text-emerald-100 leading-tight">
-                        {new Date(Math.max(...formStats.map(s => new Date(s.lastResponse).getTime()))).toLocaleDateString()}
+                        {(() => {
+                          const dates = formStats.filter(s => s.lastResponse).map(s => new Date(s.lastResponse).getTime());
+                          return dates.length > 0 ? new Date(Math.max(...dates)).toLocaleDateString() : "No responses";
+                        })()}
                       </p>
                     </div>
                   </div>
@@ -426,11 +429,11 @@ export default function GlobalFormManagement() {
                     </h3>
                     {formStats.map((stat, idx) => {
                       const totalResponses = formStats.reduce((acc, curr) => acc + curr.responseCount, 0);
-                      const percentage = (stat.responseCount / totalResponses) * 100;
+                      const percentage = totalResponses > 0 ? (stat.responseCount / totalResponses) * 100 : 0;
                       
                       return (
                         <div
-                          key={stat.tenantId}
+                          key={stat.tenantId || idx}
                           className="group relative flex flex-col p-5 bg-white dark:bg-gray-800/40 rounded-[1.5rem] border border-gray-100 dark:border-gray-700/50 hover:border-primary-200 dark:hover:border-primary-800 transition-all duration-300 hover:shadow-xl hover:-translate-y-1"
                         >
                           <div className="flex items-center justify-between mb-4">
@@ -448,7 +451,7 @@ export default function GlobalFormManagement() {
                                   </span>
                                   <span className="text-[10px] text-gray-400 flex items-center gap-1 font-medium">
                                     <Clock className="w-3 h-3" />
-                                    {new Date(stat.lastResponse).toLocaleDateString()}
+                                    {stat.lastResponse ? new Date(stat.lastResponse).toLocaleDateString() : "No submissions"}
                                   </span>
                                 </div>
                               </div>

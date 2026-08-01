@@ -155,6 +155,7 @@ export default function FormCreator() {
   const [isGlobal, setIsGlobal] = useState<boolean>(
     new URLSearchParams(location.search).get("isGlobal") === "true"
   );
+  const isGlobalReadOnly = isGlobal && user?.role !== "superadmin";
   const [sharedWithTenants, setSharedWithTenants] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState<number>(0); // For multi-page navigation
   const [pageWindowStart, setPageWindowStart] = useState<number>(0);
@@ -3732,24 +3733,28 @@ export default function FormCreator() {
                   <Download className="w-4 h-4" />
                   Export
                 </button>
-                <div className="w-px h-4 bg-gray-300 dark:bg-gray-600 mx-1" />
-                <button
-                  onClick={(e) => {
-                    const input = e.currentTarget
-                      .nextElementSibling as HTMLInputElement;
-                    input?.click();
-                  }}
-                  className="px-4 py-2 text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-white dark:hover:bg-gray-700 rounded-lg transition-all flex items-center gap-2"
-                >
-                  <Upload className="w-4 h-4" />
-                  Import
-                </button>
-                <input
-                  type="file"
-                  accept=".xlsx,.xls"
-                  onChange={handleImportTemplate}
-                  className="hidden"
-                />
+                {!isGlobalReadOnly && (
+                  <>
+                    <div className="w-px h-4 bg-gray-300 dark:bg-gray-600 mx-1" />
+                    <button
+                      onClick={(e) => {
+                        const input = e.currentTarget
+                          .nextElementSibling as HTMLInputElement;
+                        input?.click();
+                      }}
+                      className="px-4 py-2 text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-white dark:hover:bg-gray-700 rounded-lg transition-all flex items-center gap-2"
+                    >
+                      <Upload className="w-4 h-4" />
+                      Import
+                    </button>
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls"
+                      onChange={handleImportTemplate}
+                      className="hidden"
+                    />
+                  </>
+                )}
               </div>
 
               <button
@@ -3953,19 +3958,21 @@ export default function FormCreator() {
                 </div>
 
                 {/* Load Demo Data Button */}
-                <div className="pt-4 border-t border-neutral-200 dark:border-gray-700">
-                  <button
-                    type="button"
-                    onClick={loadDemoData}
-                    className="w-full px-4 py-2 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg hover:from-blue-600 hover:to-blue-700 transition-all duration-200 flex items-center justify-center gap-2 shadow-md hover:shadow-lg"
-                  >
-                    <FileText className="w-4 h-4" />
-                    Load Demo Data (For Testing)
-                  </button>
-                  <p className="mt-2 text-xs text-center text-primary-500">
-                    Loads a complete form with follow-up questions for testing
-                  </p>
-                </div>
+                {!isGlobalReadOnly && (
+                  <div className="pt-4 border-t border-neutral-200 dark:border-gray-700">
+                    <button
+                      type="button"
+                      onClick={loadDemoData}
+                      className="w-full px-4 py-2 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg hover:from-blue-600 hover:to-blue-700 transition-all duration-200 flex items-center justify-center gap-2 shadow-md hover:shadow-lg"
+                    >
+                      <FileText className="w-4 h-4" />
+                      Load Demo Data (For Testing)
+                    </button>
+                    <p className="mt-2 text-xs text-center text-primary-500">
+                      Loads a complete form with follow-up questions for testing
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -4137,38 +4144,41 @@ export default function FormCreator() {
                             </p>
                           )}
                         </div>
-                        <div className="flex items-center gap-2">
-                          {!section.isSubsection && (
+                        {!isGlobalReadOnly && (
+                          <div className="flex items-center gap-2">
+                            {!section.isSubsection && (
+                              <button
+                                onClick={() => addSubsection(section.id)}
+                                className="p-2 text-green-600 hover:text-green-700 hover:bg-green-50 rounded-lg transition-colors"
+                                title="Add subsection"
+                              >
+                                <Plus className="w-5 h-5" />
+                              </button>
+                            )}
                             <button
-                              onClick={() => addSubsection(section.id)}
-                              className="p-2 text-green-600 hover:text-green-700 hover:bg-green-50 rounded-lg transition-colors"
-                              title="Add subsection"
+                              onClick={() => duplicateSection(section.id)}
+                              className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors"
+                              title="Duplicate section"
                             >
-                              <Plus className="w-5 h-5" />
+                              <Copy className="w-5 h-5" />
                             </button>
-                          )}
-                          <button
-                            onClick={() => duplicateSection(section.id)}
-                            className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors"
-                            title="Duplicate section"
-                          >
-                            <Copy className="w-5 h-5" />
-                          </button>
-                          {form.sections.filter((s) => !s.isSubsection).length >
-                            1 && (
-                            <button
-                              onClick={() => deleteSection(section.id)}
-                              className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
-                              title="Delete section"
-                            >
-                              <Trash2 className="w-5 h-5" />
-                            </button>
-                          )}
-                        </div>
+                            {form.sections.filter((s) => !s.isSubsection).length >
+                              1 && (
+                              <button
+                                onClick={() => deleteSection(section.id)}
+                                className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+                                title="Delete section"
+                              >
+                                <Trash2 className="w-5 h-5" />
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
 
                     {/* Section Details (Optional) */}
+                    <fieldset disabled={isGlobalReadOnly} className={isGlobalReadOnly ? "opacity-75 pointer-events-none" : ""}>
                     <div className="px-6 py-4 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
                       <div className="space-y-3">
                         <div>
@@ -4252,11 +4262,29 @@ export default function FormCreator() {
                         )}
                       </div>
                     </div>
+                    </fieldset>
 
                     {/* Questions Container */}
                     <div className="p-6 space-y-5">
+                      {/* Global Form Read-Only Notice */}
+                      {isGlobalReadOnly && (
+                        <div className="p-4 bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-300 dark:border-amber-700/60 rounded-xl flex items-center gap-3.5 shadow-sm mb-4">
+                          <div className="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/60 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0 font-bold text-lg shadow-inner">
+                            🔒
+                          </div>
+                          <div>
+                            <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                              Global Form Structure is Read-Only
+                            </h4>
+                            <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5">
+                              This form was created by Superadmin as a Global Form. Questions, question types, and structure cannot be modified.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
                       {/* Insert button at the beginning */}
-                      {section.questions.length > 0 && (
+                      {!isGlobalReadOnly && section.questions.length > 0 && (
                         <div className="flex justify-center -mb-3 relative z-10">
                           <button
                             onClick={() => insertQuestionAt(section.id, 0)}
@@ -4278,7 +4306,7 @@ export default function FormCreator() {
                         return (
                           <React.Fragment key={question.id}>
                             {/* Insert button between questions */}
-                            {questionIndex > 0 && (
+                            {!isGlobalReadOnly && questionIndex > 0 && (
                               <div className="flex justify-center -my-3 relative z-10">
                                 <button
                                   onClick={() =>
@@ -4307,10 +4335,11 @@ export default function FormCreator() {
 
                                 {/* Action Buttons */}
                                 <div className="flex items-center gap-1">
-                                  <label className="flex items-center space-x-1.5 cursor-pointer px-3 py-1 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg hover:border-blue-400 transition-all shadow-sm mr-2" title="Track Response Rank">
+                                  <label className={`flex items-center space-x-1.5 px-3 py-1 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg transition-all shadow-sm mr-2 ${isGlobalReadOnly ? "cursor-not-allowed opacity-75" : "cursor-pointer hover:border-blue-400"}`} title="Track Response Rank">
                                     <input
                                       type="checkbox"
                                       checked={question.trackResponseRank || false}
+                                      disabled={isGlobalReadOnly}
                                       onChange={(e) =>
                                         updateQuestion(
                                           section.id,
@@ -4320,71 +4349,76 @@ export default function FormCreator() {
                                           }
                                         )
                                       }
-                                      className="w-4 h-4 text-blue-600 focus:ring-2 focus:ring-blue-500 border-gray-300 dark:border-gray-600 rounded transition-all"
+                                      className="w-4 h-4 text-blue-600 focus:ring-2 focus:ring-blue-500 border-gray-300 dark:border-gray-600 rounded transition-all disabled:opacity-75 disabled:cursor-not-allowed"
                                     />
                                     <span className="text-xs font-bold text-blue-700 dark:text-blue-300 whitespace-nowrap">Track Rank</span>
                                   </label>
-                                  {/* Move Up */}
-                                  <button
-                                    onClick={() =>
-                                      moveQuestionUp(section.id, question.id)
-                                    }
-                                    disabled={questionIndex === 0}
-                                    className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                                    title="Move up"
-                                  >
-                                    <ChevronUp className="w-5 h-5" />
-                                  </button>
-                                  {/* Move Down */}
-                                  <button
-                                    onClick={() =>
-                                      moveQuestionDown(section.id, question.id)
-                                    }
-                                    disabled={
-                                      questionIndex ===
-                                      section.questions.length - 1
-                                    }
-                                    className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                                    title="Move down"
-                                  >
-                                    <ChevronDown className="w-5 h-5" />
-                                  </button>
-                                  {/* Duplicate */}
-                                  <button
-                                    onClick={() =>
-                                      duplicateQuestion(section.id, question.id)
-                                    }
-                                    className="p-2 text-green-600 hover:text-green-800 hover:bg-green-50 rounded-lg transition-colors"
-                                    title="Duplicate question"
-                                  >
-                                    <Copy className="w-5 h-5" />
-                                  </button>
-                                  {/* Split into New Section */}
-                                  <button
-                                    onClick={() =>
-                                      splitSectionAtQuestion(section.id, question.id)
-                                    }
-                                    disabled={questionIndex === 0}
-                                    className="p-2 text-purple-600 hover:text-purple-800 hover:bg-purple-50 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                                    title="Split into new section starting from this question"
-                                  >
-                                    <Scissors className="w-5 h-5" />
-                                  </button>
-                                  {/* Delete */}
-                                  <button
-                                    onClick={() =>
-                                      deleteQuestion(section.id, question.id)
-                                    }
-                                    className="p-2 text-red-600 hover:text-red-800 hover:bg-red-50 rounded-lg transition-colors"
-                                    title="Delete question"
-                                  >
-                                    <Trash2 className="w-5 h-5" />
-                                  </button>
+                                  {!isGlobalReadOnly && (
+                                    <>
+                                      {/* Move Up */}
+                                      <button
+                                        onClick={() =>
+                                          moveQuestionUp(section.id, question.id)
+                                        }
+                                        disabled={questionIndex === 0}
+                                        className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                                        title="Move up"
+                                      >
+                                        <ChevronUp className="w-5 h-5" />
+                                      </button>
+                                      {/* Move Down */}
+                                      <button
+                                        onClick={() =>
+                                          moveQuestionDown(section.id, question.id)
+                                        }
+                                        disabled={
+                                          questionIndex ===
+                                          section.questions.length - 1
+                                        }
+                                        className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                                        title="Move down"
+                                      >
+                                        <ChevronDown className="w-5 h-5" />
+                                      </button>
+                                      {/* Duplicate */}
+                                      <button
+                                        onClick={() =>
+                                          duplicateQuestion(section.id, question.id)
+                                        }
+                                        className="p-2 text-green-600 hover:text-green-800 hover:bg-green-50 rounded-lg transition-colors"
+                                        title="Duplicate question"
+                                      >
+                                        <Copy className="w-5 h-5" />
+                                      </button>
+                                      {/* Split into New Section */}
+                                      <button
+                                        onClick={() =>
+                                          splitSectionAtQuestion(section.id, question.id)
+                                        }
+                                        disabled={questionIndex === 0}
+                                        className="p-2 text-purple-600 hover:text-purple-800 hover:bg-purple-50 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                                        title="Split into new section starting from this question"
+                                      >
+                                        <Scissors className="w-5 h-5" />
+                                      </button>
+                                      {/* Delete */}
+                                      <button
+                                        onClick={() =>
+                                          deleteQuestion(section.id, question.id)
+                                        }
+                                        className="p-2 text-red-600 hover:text-red-800 hover:bg-red-50 rounded-lg transition-colors"
+                                        title="Delete question"
+                                      >
+                                        <Trash2 className="w-5 h-5" />
+                                      </button>
+                                    </>
+                                  )}
                                 </div>
                               </div>
 
                               {/* Question Body */}
                               <div className="p-5">
+                                <fieldset disabled={isGlobalReadOnly} className={isGlobalReadOnly ? "opacity-90" : ""}>
                                 {/* Parameter Display */}
                                 {question.subParam1 && (
                                   <div className="mb-4">
@@ -4427,44 +4461,48 @@ export default function FormCreator() {
                                             } image`}
                                             className="h-20 w-20 object-contain rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"
                                           />
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              clearQuestionImage(
-                                                section.id,
-                                                question.id
-                                              )
-                                            }
-                                            className="px-3 py-2 text-sm font-semibold text-red-600 hover:text-white hover:bg-red-500 border border-red-200 rounded-lg transition-colors"
-                                          >
-                                            Remove Image
-                                          </button>
+                                          {!isGlobalReadOnly && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                clearQuestionImage(
+                                                  section.id,
+                                                  question.id
+                                                )
+                                              }
+                                              className="px-3 py-2 text-sm font-semibold text-red-600 hover:text-white hover:bg-red-500 border border-red-200 rounded-lg transition-colors"
+                                            >
+                                              Remove Image
+                                            </button>
+                                          )}
                                         </div>
                                       ) : null}
-                                      <div className="flex flex-col gap-2">
-                                        <label className="inline-flex items-center justify-center px-3 py-2 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg cursor-pointer text-sm font-medium text-blue-600 hover:border-blue-400 hover:text-blue-700 transition-colors">
-                                          <input
-                                            type="file"
-                                            accept="image/*"
-                                            className="hidden"
-                                            onChange={(e) => {
-                                              const file = e.target.files?.[0];
-                                              if (file) {
-                                                void handleQuestionImageUpload(
-                                                  section.id,
-                                                  question.id,
-                                                  file
-                                                );
-                                                e.target.value = "";
-                                              }
-                                            }}
-                                          />
-                                          Upload Image
-                                        </label>
-                                        <p className="text-xs text-gray-500 dark:text-gray-500">
-                                          JPEG or PNG up to 50KB.
-                                        </p>
-                                      </div>
+                                      {!isGlobalReadOnly && (
+                                        <div className="flex flex-col gap-2">
+                                          <label className="inline-flex items-center justify-center px-3 py-2 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg cursor-pointer text-sm font-medium text-blue-600 hover:border-blue-400 hover:text-blue-700 transition-colors">
+                                            <input
+                                              type="file"
+                                              accept="image/*"
+                                              className="hidden"
+                                              onChange={(e) => {
+                                                const file = e.target.files?.[0];
+                                                if (file) {
+                                                  void handleQuestionImageUpload(
+                                                    section.id,
+                                                    question.id,
+                                                    file
+                                                  );
+                                                  e.target.value = "";
+                                                }
+                                              }}
+                                            />
+                                            Upload Image
+                                          </label>
+                                          <p className="text-xs text-gray-500 dark:text-gray-500">
+                                            JPEG or PNG up to 50KB.
+                                          </p>
+                                        </div>
+                                      )}
                                     </div>
                                   </div>
 
@@ -4503,23 +4541,25 @@ export default function FormCreator() {
                                          <h4 className="font-semibold text-blue-900 dark:text-blue-100">Hierarchy Levels (Cascading)</h4>
                                          <span className="text-xs font-medium text-blue-700 dark:text-blue-300">Up to 6 levels</span>
                                        </div>
-                                       <button
-                                         type="button"
-                                         onClick={() => {
-                                           setActiveHierarchyQuestion({
-                                             sectionId: section.id,
-                                             questionId: question.id,
-                                             type: question.type as any,
-                                             text: question.text,
-                                             customHierarchy: question.customHierarchy
-                                           });
-                                           setIsHierarchyModalOpen(true);
-                                         }}
-                                         className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-colors shadow-sm flex items-center gap-1"
-                                       >
-                                         <Edit2 className="w-3 h-3" />
-                                         Edit Options Tree
-                                       </button>
+                                       {!isGlobalReadOnly && (
+                                         <button
+                                           type="button"
+                                           onClick={() => {
+                                             setActiveHierarchyQuestion({
+                                               sectionId: section.id,
+                                               questionId: question.id,
+                                               type: question.type as any,
+                                               text: question.text,
+                                               customHierarchy: question.customHierarchy
+                                             });
+                                             setIsHierarchyModalOpen(true);
+                                           }}
+                                           className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-colors shadow-sm flex items-center gap-1"
+                                         >
+                                           <Edit2 className="w-3 h-3" />
+                                           Edit Options Tree
+                                         </button>
+                                       )}
                                      </div>
                                      <div className="space-y-3">
                                        {(() => {
@@ -4879,7 +4919,7 @@ export default function FormCreator() {
                                                   index + 1
                                                 }`}
                                               />
-                                              {!isYesNoNa && (
+                                              {!isGlobalReadOnly && !isYesNoNa && (
                                                 <>
                                                   <button
                                                     onClick={() =>
@@ -4910,7 +4950,7 @@ export default function FormCreator() {
                                                 </>
                                               )}
 
-                                              {(
+                                              {!isGlobalReadOnly && (
                                                 <div className="relative">
                                                   <button
                                                     onClick={() =>
@@ -5035,7 +5075,7 @@ export default function FormCreator() {
                                           );
                                         }
                                       )}
-                                      {question.type !== "yesNoNA" && (
+                                      {!isGlobalReadOnly && question.type !== "yesNoNA" && (
                                         <button
                                           onClick={() =>
                                             addOption(section.id, question.id)
@@ -5172,9 +5212,11 @@ export default function FormCreator() {
                                           handleAddFollowUpForm
                                         }
                                         questionTypes={questionTypes}
+                                        readOnly={isGlobalReadOnly}
                                       />
                                     </div>
                                   )}
+                                </fieldset>
                               </div>
                             </div>
                           </React.Fragment>
@@ -5184,6 +5226,7 @@ export default function FormCreator() {
                       {/* After Section Action / Section Routing */}
                       {!section.isSubsection && (
                         <div className="mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
+                          <fieldset disabled={isGlobalReadOnly} className={isGlobalReadOnly ? "opacity-75 pointer-events-none" : ""}>
                           <div className="flex items-center gap-2 mb-4">
                             <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center">
                               <LinkIcon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -5275,11 +5318,12 @@ export default function FormCreator() {
                           <p className="mt-3 text-[10px] text-gray-500 dark:text-gray-400 font-medium">
                             * This setting determines where respondents go after completing all questions in this section.
                           </p>
+                          </fieldset>
                         </div>
                       )}
 
                       {/* Add question button at the end */}
-                      {section.questions.length > 0 && (
+                      {!isGlobalReadOnly && section.questions.length > 0 && (
                         <div className="flex justify-center -my-3 relative z-10">
                           <button
                             onClick={() => addQuestion(section.id)}
@@ -5294,20 +5338,26 @@ export default function FormCreator() {
                       {/* Or large button if no questions */}
                       {section.questions.length === 0 && (
                         <div className="text-center py-12">
-                          <div
-                            className="inline-flex flex-col items-center gap-3 p-8 border-2 border-dashed border-blue-300 rounded-xl hover:border-blue-500 hover:bg-blue-50 transition-all cursor-pointer"
-                            onClick={() => addQuestion(section.id)}
-                          >
-                            <div className="flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-lg">
-                              <Plus className="w-8 h-8" />
+                          {!isGlobalReadOnly ? (
+                            <div
+                              className="inline-flex flex-col items-center gap-3 p-8 border-2 border-dashed border-blue-300 rounded-xl hover:border-blue-500 hover:bg-blue-50 transition-all cursor-pointer"
+                              onClick={() => addQuestion(section.id)}
+                            >
+                              <div className="flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-lg">
+                                <Plus className="w-8 h-8" />
+                              </div>
+                              <p className="text-lg font-semibold text-blue-700">
+                                Add Your First Question
+                              </p>
+                              <p className="text-sm text-gray-600 dark:text-gray-400">
+                                Click to start building your form
+                              </p>
                             </div>
-                            <p className="text-lg font-semibold text-blue-700">
-                              Add Your First Question
-                            </p>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">
-                              Click to start building your form
-                            </p>
-                          </div>
+                          ) : (
+                            <div className="p-6 text-gray-500 dark:text-gray-400 font-medium">
+                              No questions defined in this section.
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -5317,6 +5367,7 @@ export default function FormCreator() {
             })()}
 
             {/* Add Section Button */}
+            {!isGlobalReadOnly && (
             <div className="mt-8">
               <button
                 onClick={() => {
@@ -5337,6 +5388,8 @@ export default function FormCreator() {
                   Create a new main section on a separate page
                 </p>
               </button>
+            </div>
+            )}
 
               {/* Child Forms Manager - Only show when editing existing form */}
               {id ? (
@@ -5378,7 +5431,6 @@ export default function FormCreator() {
                 </div>
               )}
             </div>
-          </div>
 
           {/* Sidebar */}
           <div className="w-full lg:w-80 flex-shrink-0 space-y-6">

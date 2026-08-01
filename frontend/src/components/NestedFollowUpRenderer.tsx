@@ -103,6 +103,7 @@ interface NestedFollowUpRendererProps {
     description: string;
   }>;
   depth?: number; // Track nesting depth for visual indentation
+  readOnly?: boolean;
 }
 
 export const NestedFollowUpRenderer: React.FC<NestedFollowUpRendererProps> = ({
@@ -123,6 +124,7 @@ export const NestedFollowUpRenderer: React.FC<NestedFollowUpRendererProps> = ({
   onAddFollowUpForm,
   questionTypes,
   depth = 0,
+  readOnly = false,
 }) => {
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({});
 
@@ -238,13 +240,15 @@ export const NestedFollowUpRenderer: React.FC<NestedFollowUpRendererProps> = ({
                   />
                   <span className="text-xs font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">Track Rank</span>
                 </label>
-                <button
-                  onClick={() => onDelete(sectionId, followUpQ.id, path)}
-                  className="p-2 text-red-500 hover:text-white hover:bg-red-500 rounded-lg transition-all duration-200"
-                  title="Delete follow-up question"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                {!readOnly && (
+                  <button
+                    onClick={() => onDelete(sectionId, followUpQ.id, path)}
+                    className="p-2 text-red-500 hover:text-white hover:bg-red-500 rounded-lg transition-all duration-200"
+                    title="Delete follow-up question"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -334,33 +338,37 @@ export const NestedFollowUpRenderer: React.FC<NestedFollowUpRendererProps> = ({
                       alt={`Follow-up question ${fqIndex + 1} image`}
                       className="h-20 w-20 object-contain rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"
                     />
-                    <button
-                      type="button"
-                      onClick={() => onImageRemove(sectionId, followUpQ.id, path)}
-                      className="px-3 py-2 text-sm font-semibold text-red-600 hover:text-white hover:bg-red-500 border border-red-200 rounded-lg transition-colors"
-                    >
-                      Remove Image
-                    </button>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={() => onImageRemove(sectionId, followUpQ.id, path)}
+                        className="px-3 py-2 text-sm font-semibold text-red-600 hover:text-white hover:bg-red-500 border border-red-200 rounded-lg transition-colors"
+                      >
+                        Remove Image
+                      </button>
+                    )}
                   </div>
                 ) : null}
-                <div className="flex flex-col gap-2">
-                  <label className="inline-flex items-center justify-center px-3 py-2 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg cursor-pointer text-sm font-medium text-blue-600 hover:border-blue-400 hover:text-blue-700 transition-colors">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          onImageUpload(sectionId, followUpQ.id, file, path);
-                          e.target.value = "";
-                        }
-                      }}
-                    />
-                    Upload Image
-                  </label>
-                  <p className="text-xs text-gray-500 dark:text-gray-500">JPEG or PNG up to 50KB.</p>
-                </div>
+                {!readOnly && (
+                  <div className="flex flex-col gap-2">
+                    <label className="inline-flex items-center justify-center px-3 py-2 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg cursor-pointer text-sm font-medium text-blue-600 hover:border-blue-400 hover:text-blue-700 transition-colors">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            onImageUpload(sectionId, followUpQ.id, file, path);
+                            e.target.value = "";
+                          }
+                        }}
+                      />
+                      Upload Image
+                    </label>
+                    <p className="text-xs text-gray-500 dark:text-gray-500">JPEG or PNG up to 50KB.</p>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -591,89 +599,95 @@ export const NestedFollowUpRenderer: React.FC<NestedFollowUpRendererProps> = ({
                           className="flex-1 px-4 py-2 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors text-sm"
                           placeholder={`Option ${index + 1}`}
                         />
-                        <div className="relative">
-                          <button
-                            type="button"
-                            onClick={() => toggleMenu(`${followUpQ.id}-${index}`)}
-                            className="p-2 text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 dark:bg-gray-700 rounded-lg transition-all duration-200"
-                            title="More options"
-                          >
-                            <MoreVertical className="w-4 h-4" />
-                          </button>
-
-                          {openMenus[`${followUpQ.id}-${index}`] && (
-                            <div className="absolute top-10 right-0 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg shadow-md z-50 min-w-max">
+                        {!readOnly && (
+                          <>
+                            <div className="relative">
                               <button
                                 type="button"
-                                onClick={() => {
-                                  onAddNested(sectionId, followUpQ.id, option, [
-                                    ...path,
-                                    followUpQ.id,
-                                  ]);
-                                  closeMenu(`${followUpQ.id}-${index}`);
-                                }}
-                                className="block w-full text-left px-4 py-2.5 text-sm text-blue-600 hover:bg-blue-50 transition-colors first:rounded-t-lg"
+                                onClick={() => toggleMenu(`${followUpQ.id}-${index}`)}
+                                className="p-2 text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 dark:bg-gray-700 rounded-lg transition-all duration-200"
+                                title="More options"
                               >
-                                Add a question for this option
+                                <MoreVertical className="w-4 h-4" />
                               </button>
 
-                              {onAddFollowUpSection && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    onAddFollowUpSection(
-                                      sectionId,
-                                      followUpQ.id,
-                                      option,
-                                      [...path, followUpQ.id]
-                                    );
-                                    closeMenu(`${followUpQ.id}-${index}`);
-                                  }}
-                                  className="block w-full text-left px-4 py-2.5 text-sm text-green-600 hover:bg-green-50 transition-colors"
-                                >
-                                  Add a section for this option
-                                </button>
-                              )}
+                              {openMenus[`${followUpQ.id}-${index}`] && (
+                                <div className="absolute top-10 right-0 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg shadow-md z-50 min-w-max">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onAddNested(sectionId, followUpQ.id, option, [
+                                        ...path,
+                                        followUpQ.id,
+                                      ]);
+                                      closeMenu(`${followUpQ.id}-${index}`);
+                                    }}
+                                    className="block w-full text-left px-4 py-2.5 text-sm text-blue-600 hover:bg-blue-50 transition-colors first:rounded-t-lg"
+                                  >
+                                    Add a question for this option
+                                  </button>
 
-                              {onAddFollowUpForm && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    onAddFollowUpForm(
-                                      sectionId,
-                                      followUpQ.id,
-                                      option,
-                                      [...path, followUpQ.id]
-                                    );
-                                    closeMenu(`${followUpQ.id}-${index}`);
-                                  }}
-                                  className="block w-full text-left px-4 py-2.5 text-sm text-purple-600 hover:bg-purple-50 transition-colors last:rounded-b-lg"
-                                >
-                                  Link a form for this option
-                                </button>
+                                  {onAddFollowUpSection && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onAddFollowUpSection(
+                                          sectionId,
+                                          followUpQ.id,
+                                          option,
+                                          [...path, followUpQ.id]
+                                        );
+                                        closeMenu(`${followUpQ.id}-${index}`);
+                                      }}
+                                      className="block w-full text-left px-4 py-2.5 text-sm text-green-600 hover:bg-green-50 transition-colors"
+                                    >
+                                      Add a section for this option
+                                    </button>
+                                  )}
+
+                                  {onAddFollowUpForm && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onAddFollowUpForm(
+                                          sectionId,
+                                          followUpQ.id,
+                                          option,
+                                          [...path, followUpQ.id]
+                                        );
+                                        closeMenu(`${followUpQ.id}-${index}`);
+                                      }}
+                                      className="block w-full text-left px-4 py-2.5 text-sm text-purple-600 hover:bg-purple-50 transition-colors last:rounded-b-lg"
+                                    >
+                                      Link a form for this option
+                                    </button>
+                                  )}
+                                </div>
                               )}
                             </div>
-                          )}
-                        </div>
-                        <button
-                          onClick={() =>
-                            onRemoveOption(sectionId, followUpQ.id, index, path)
-                          }
-                          className="p-2 text-red-500 hover:text-white hover:bg-red-500 rounded-lg transition-all duration-200"
-                          title="Remove option"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
+                            <button
+                              onClick={() =>
+                                onRemoveOption(sectionId, followUpQ.id, index, path)
+                              }
+                              className="p-2 text-red-500 hover:text-white hover:bg-red-500 rounded-lg transition-all duration-200"
+                              title="Remove option"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   ))}
-                  <button
-                    onClick={() => onAddOption(sectionId, followUpQ.id, path)}
-                    className="flex items-center px-4 py-2 text-blue-600 hover:text-white hover:bg-blue-600 border-2 border-blue-600 rounded-lg transition-all duration-200 text-sm font-medium"
-                  >
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add Option
-                  </button>
+                  {!readOnly && (
+                    <button
+                      onClick={() => onAddOption(sectionId, followUpQ.id, path)}
+                      className="flex items-center px-4 py-2 text-blue-600 hover:text-white hover:bg-blue-600 border-2 border-blue-600 rounded-lg transition-all duration-200 text-sm font-medium"
+                    >
+                      <Plus className="w-4 h-4 mr-2" />
+                      Add Option
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -761,6 +775,7 @@ export const NestedFollowUpRenderer: React.FC<NestedFollowUpRendererProps> = ({
                       onAddFollowUpForm={onAddFollowUpForm}
                       questionTypes={questionTypes}
                       depth={depth + 1}
+                      readOnly={readOnly}
                     />
                   )}
               </div>

@@ -65,36 +65,55 @@ export default function PreviewFormWrapper() {
 
   // Handle form submission
   const handleSubmit = async (response: Response) => {
+    let capturedLoc = null;
+    try {
+      if (!navigator.geolocation) {
+        showError("Geolocation is not supported by your browser. Live location is required to submit this form.");
+        return;
+      }
+      capturedLoc = await new Promise<any>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(
+          (position) => {
+            resolve({
+              latitude: position.coords.latitude,
+              longitude: position.coords.longitude,
+              accuracy: position.coords.accuracy,
+              source: 'browser'
+            });
+          },
+          (err) => {
+            let msg = "Live location is required to submit this form. Please enable location permissions in your browser and try again.";
+            if (err.code === err.PERMISSION_DENIED) {
+              msg = "Location access was denied. You MUST allow location permissions in your browser to submit this form.";
+            } else if (err.code === err.POSITION_UNAVAILABLE) {
+              msg = "Location information is unavailable. Please ensure device GPS is turned on and try again.";
+            } else if (err.code === err.TIMEOUT) {
+              msg = "Location request timed out. Please check your GPS and try submitting again.";
+            }
+            reject(new Error(msg));
+          },
+          {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 0
+          }
+        );
+      });
+    } catch (locErr: any) {
+      showError(locErr.message || "Live location capture failed. Submission blocked.");
+      return;
+    }
+
     try {
       const submitData: any = {
         questionId: id!,
         answers: response.answers,
         timestamp: response.timestamp,
+        location: capturedLoc,
         submissionMetadata: {
           source: 'internal'
         }
       };
-
-      if (navigator.geolocation) {
-        try {
-          const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-            navigator.geolocation.getCurrentPosition(resolve, reject, {
-              enableHighAccuracy: false,
-              timeout: 5000,
-              maximumAge: 0
-            });
-          });
-
-          submitData.location = {
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            accuracy: position.coords.accuracy,
-            source: 'browser'
-          };
-        } catch (geoErr) {
-          console.warn("Geolocation not available:", geoErr);
-        }
-      }
 
       // Submit response using the API
       await apiClient.createResponse(submitData);

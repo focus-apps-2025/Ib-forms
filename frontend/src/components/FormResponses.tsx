@@ -13,10 +13,12 @@ import {
   BarChart3,
   PieChart,
   Check,
+  MapPin,
   X as XIcon,
 } from "lucide-react";
 import { apiClient } from "../api/client";
 import { formatTimestamp } from "../utils/dateUtils";
+import { formatFullLocationDisplay } from "../utils/locationUtils";
 import { useNotification } from "../context/NotificationContext";
 import { exportResponsesToExcel } from "../utils/exportUtils";
 import { exportResponseToPDF, exportAllResponsesToPDF, exportAllResponsesToZip } from "../utils/pdfExportUtils";
@@ -654,11 +656,23 @@ export default function FormResponses() {
                         <FileText className="w-5 h-5 text-primary-600" />
                       </div>
                       <div>
-                        <div className="flex items-center text-sm text-primary-500">
-                          <User className="w-4 h-4 mr-1" />
-                          <span>
-                            Submitted {formatTimestamp(response.createdAt)}
-                          </span>
+                        <div className="flex items-center text-sm text-primary-500 flex-wrap gap-2">
+                          <div className="flex items-center">
+                            <User className="w-4 h-4 mr-1" />
+                            <span>
+                              Submitted {formatTimestamp(response.createdAt)}
+                            </span>
+                          </div>
+                          {(() => {
+                            const meta = response.submissionMetadata;
+                            const locStr = formatFullLocationDisplay(meta?.capturedLocation, meta?.location);
+                            return (
+                              <div className="flex items-center text-xs font-semibold text-blue-700 bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 rounded-full border border-blue-200 dark:border-blue-800">
+                                <MapPin className="w-3.5 h-3.5 mr-1 text-blue-600 flex-shrink-0" />
+                                <span>{locStr}</span>
+                              </div>
+                            );
+                          })()}
                         </div>
                         <div className="mt-1">
                           <span
@@ -1023,13 +1037,8 @@ export default function FormResponses() {
                 </thead>
                 <tbody className="bg-white dark:bg-gray-900 divide-y divide-primary-100">
                   {responses.map((responseItem) => {
-                    const location =
-                      responseItem.submissionMetadata?.location ?? undefined;
-                    const locationText = location
-                      ? [location.city, location.region, location.country]
-                          .filter(Boolean)
-                          .join(", ")
-                      : "--";
+                    const meta = responseItem.submissionMetadata;
+                    const locationText = formatFullLocationDisplay(meta?.capturedLocation, meta?.location);
 
                     return (
                       <React.Fragment key={responseItem._id}>
@@ -1043,7 +1052,7 @@ export default function FormResponses() {
                           <td className="px-4 py-3 text-sm text-primary-600 align-top">
                             {responseItem.submissionMetadata?.ipAddress ?? "--"}
                           </td>
-                          <td className="px-4 py-3 text-sm text-primary-600 align-top">
+                          <td className="px-4 py-3 text-sm font-semibold text-blue-700 dark:text-blue-300 align-top">
                             {locationText}
                           </td>
                           {questionColumns.map((column) => (

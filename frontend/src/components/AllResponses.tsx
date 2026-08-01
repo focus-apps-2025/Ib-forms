@@ -50,6 +50,7 @@ import {
 import type { ActiveElement } from "chart.js";
 import { apiClient } from "../api/client";
 import { formatTimestamp } from "../utils/dateUtils";
+import { formatFullLocationDisplay } from "../utils/locationUtils";
 import { useNotification } from "../context/NotificationContext";
 import { useLogo } from "../context/LogoContext";
 import { useTheme } from "../context/ThemeContext";
@@ -3395,16 +3396,19 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
                               </div>
                             )}
 
-                            {response.submissionMetadata?.location && (
-                              <div className="inline-flex items-center text-gray-600 dark:text-gray-400">
-                                <MapPin className="w-4 h-4 mr-1.5 flex-shrink-0" />
-                                <span className="truncate" title={`${response.submissionMetadata.location.city}, ${response.submissionMetadata.location.region}, ${response.submissionMetadata.location.country}`}>
-                                  {[response.submissionMetadata.location.city, response.submissionMetadata.location.region, response.submissionMetadata.location.country]
-                                    .filter(Boolean)
-                                    .join(', ')}
-                                </span>
-                              </div>
-                            )}
+                            {(() => {
+                              const meta = response.submissionMetadata;
+                              const locText = formatFullLocationDisplay(meta?.capturedLocation, meta?.location);
+                              if (!locText) return null;
+                              return (
+                                <div className="inline-flex items-center text-xs font-semibold text-blue-700 bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 rounded-full border border-blue-200 dark:border-blue-800">
+                                  <MapPin className="w-3.5 h-3.5 mr-1 flex-shrink-0 text-blue-600" />
+                                  <span className="truncate" title={locText}>
+                                    {locText}
+                                  </span>
+                                </div>
+                              );
+                            })()}
 
                             <div className="inline-flex items-center text-gray-600 dark:text-gray-400">
                               <Calendar className="w-4 h-4 mr-1.5 flex-shrink-0" />

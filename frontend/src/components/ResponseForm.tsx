@@ -8,6 +8,7 @@ import ThankYouMessage from "./ThankYouMessage";
 import { responsesApi } from "../api/storage";
 import ParentResponseSelector from "./ParentResponseSelector";
 import { apiClient } from "../api/client";
+import { reverseGeocodeCoordinates } from "../utils/locationUtils";
 
 const SAMPLE_IMAGE_DATA =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==";
@@ -494,6 +495,57 @@ export default function ResponseForm({
       return;
     }
 
+    let capturedLoc = null;
+    try {
+      if (!navigator.geolocation) {
+        alert("Geolocation is not supported by your browser. Live location is required to submit this form.");
+        return;
+      }
+      capturedLoc = await new Promise<any>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(
+          async (position) => {
+            const lat = position.coords.latitude;
+            const lng = position.coords.longitude;
+            let placeInfo: any = {};
+            try {
+              placeInfo = await reverseGeocodeCoordinates(lat, lng);
+            } catch (gErr) {
+              console.warn("Frontend reverse geocode warn:", gErr);
+            }
+            resolve({
+              latitude: lat,
+              longitude: lng,
+              accuracy: position.coords.accuracy,
+              source: 'browser',
+              city: placeInfo.city,
+              region: placeInfo.region,
+              country: placeInfo.country,
+              displayName: placeInfo.displayName
+            });
+          },
+          (err) => {
+            let msg = "Live location is required to submit this form. Please enable location permissions in your browser and try again.";
+            if (err.code === err.PERMISSION_DENIED) {
+              msg = "Location access was denied. You MUST allow location permissions in your browser to submit this form.";
+            } else if (err.code === err.POSITION_UNAVAILABLE) {
+              msg = "Location information is unavailable. Please ensure device GPS is turned on and try again.";
+            } else if (err.code === err.TIMEOUT) {
+              msg = "Location request timed out. Please check your connection / GPS and try submitting again.";
+            }
+            reject(new Error(msg));
+          },
+          {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 0
+          }
+        );
+      });
+    } catch (locErr: any) {
+      alert(locErr.message || "Live location capture failed. Submission blocked.");
+      return;
+    }
+
     const response: Response = {
       id: crypto.randomUUID(),
       questionId: question.id,
@@ -506,28 +558,10 @@ export default function ResponseForm({
     };
 
     try {
-      const submitData: any = { ...response };
-
-      if (navigator.geolocation) {
-        try {
-          const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-            navigator.geolocation.getCurrentPosition(resolve, reject, {
-              enableHighAccuracy: false,
-              timeout: 5000,
-              maximumAge: 0
-            });
-          });
-
-          submitData.location = {
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            accuracy: position.coords.accuracy,
-            source: 'browser'
-          };
-        } catch (geoErr) {
-          console.warn("Geolocation not available:", geoErr);
-        }
-      }
+      const submitData: any = { 
+        ...response,
+        location: capturedLoc
+      };
 
       const inviteId = searchParams.get('inviteId');
       

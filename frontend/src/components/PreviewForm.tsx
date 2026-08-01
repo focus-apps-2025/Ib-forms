@@ -1863,7 +1863,7 @@ export default function PreviewForm({
 
   return (
     <div
-      className={`min-h-screen ${darkMode ? "bg-slate-950 text-slate-200" : "bg-slate-50 text-slate-700"} selection:bg-blue-500/30 text-[11px] transition-colors duration-300`}
+      className={`min-h-screen ${darkMode ? "bg-slate-950 text-slate-200" : "bg-slate-50 text-slate-700"} selection:bg-blue-500/30 text-xs sm:text-sm transition-colors duration-300`}
     >
       {/* Decorative Background Elements */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
@@ -1877,24 +1877,24 @@ export default function PreviewForm({
 
       {/* Header Section */}
       <div
-        className={`sticky top-0 z-40 border-b ${darkMode ? "border-slate-800 bg-slate-950/80" : "border-slate-200 bg-white/80"} backdrop-blur-xl transition-colors duration-300`}
+        className={`sticky top-0 z-40 border-b ${darkMode ? "border-slate-800 bg-slate-950/90" : "border-slate-200 bg-white/90"} backdrop-blur-xl transition-colors duration-300`}
       >
-        <div className="mx-auto max-w-[90%] px-4 py-3">
-          <div className="flex items-center justify-between gap-6">
-            <div className="flex flex-col flex-1 min-w-0">
-              <div className="flex items-center gap-3">
+        <div className="w-full max-w-full sm:max-w-3xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-3">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-6">
+            <div className="flex flex-col flex-1 min-w-0 w-full sm:w-auto">
+              <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
                 <h1
-                  className={`text-base font-black tracking-tight ${darkMode ? "text-white" : "text-slate-900"} truncate`}
+                  className={`text-sm sm:text-base md:text-lg font-black tracking-tight ${darkMode ? "text-white" : "text-slate-900"} truncate`}
                 >
                   {form.title}
                 </h1>
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20 text-[9px] font-black uppercase tracking-[0.2em] whitespace-nowrap animate-pulse">
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20 text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] whitespace-nowrap animate-pulse">
                   Preview Mode
                 </span>
               </div>
               {form.description && (
                 <p
-                  className={`text-[10px] font-medium leading-relaxed ${darkMode ? "text-slate-500" : "text-slate-400"}`}
+                  className={`text-xs font-medium leading-relaxed ${darkMode ? "text-slate-400" : "text-slate-500"} truncate sm:whitespace-normal`}
                 >
                   {form.description}
                 </p>
@@ -1928,9 +1928,9 @@ export default function PreviewForm({
                 }
 
                 return (
-                  <div className="flex items-center gap-4 flex-1 max-w-md">
+                  <div className="flex items-center gap-3 w-full sm:w-auto sm:flex-1 sm:max-w-md justify-between sm:justify-end">
                     <div
-                      className={`flex-1 h-1 overflow-hidden rounded-full ${darkMode ? "bg-slate-800" : "bg-slate-200"}`}
+                      className={`flex-1 h-1.5 overflow-hidden rounded-full ${darkMode ? "bg-slate-800" : "bg-slate-200"}`}
                     >
                       <div
                         className="h-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)] transition-all duration-700 ease-out"
@@ -1941,12 +1941,12 @@ export default function PreviewForm({
                     </div>
                     <div className="flex items-center gap-2 whitespace-nowrap">
                       <span
-                        className={`text-[10px] font-black ${darkMode ? "text-blue-400" : "text-blue-600"}`}
+                        className={`text-xs font-black ${darkMode ? "text-blue-400" : "text-blue-600"}`}
                       >
                         {Math.round(progressPercentage)}%
                       </span>
                       <span
-                        className={`text-[9px] font-bold uppercase tracking-widest ${darkMode ? "text-slate-500" : "text-slate-400"}`}
+                        className={`text-[10px] font-bold uppercase tracking-widest ${darkMode ? "text-slate-500" : "text-slate-400"}`}
                       >
                         {progressLabel}
                       </span>
@@ -1955,31 +1955,31 @@ export default function PreviewForm({
                 );
               })()}
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 self-end sm:self-center">
               <button
                 onClick={handleLoadSampleData}
-                className={`p-1.5 rounded-full transition-all duration-300 ${
+                className={`p-2 rounded-full transition-all duration-300 ${
                   darkMode
                     ? "bg-blue-500/10 text-blue-400 hover:text-white hover:bg-blue-500/20"
                     : "bg-blue-50 text-blue-600 hover:text-blue-700 hover:bg-blue-100"
                 }`}
                 title="Load Sample Data"
               >
-                <Database className="h-3.5 w-3.5" />
+                <Database className="h-4 w-4" />
               </button>
 
               <button
                 onClick={toggleDarkMode}
-                className={`p-1.5 rounded-full transition-all duration-300 ${
+                className={`p-2 rounded-full transition-all duration-300 ${
                   darkMode
                     ? "bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-700/50"
                     : "bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200"
                 }`}
               >
                 {darkMode ? (
-                  <Sun className="h-3.5 w-3.5" />
+                  <Sun className="h-4 w-4" />
                 ) : (
-                  <Moon className="h-3.5 w-3.5" />
+                  <Moon className="h-4 w-4" />
                 )}
               </button>
             </div>
@@ -1988,8 +1988,8 @@ export default function PreviewForm({
       </div>
 
       {/* Main Content */}
-      <div className="relative py-8">
-        <div className="mx-auto max-w-[90%] px-4">
+      <div className="relative py-4 sm:py-8">
+        <div className="w-full max-w-full sm:max-w-3xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto px-3 sm:px-6 lg:px-8">
           {/* Top Location Status Banner */}
 
           <form
@@ -2225,15 +2225,15 @@ export default function PreviewForm({
       <div
         className={`sticky bottom-0 z-40 border-t ${darkMode ? "border-slate-800 bg-slate-950/90" : "border-slate-200 bg-white/90"} backdrop-blur-xl transition-colors duration-300`}
       >
-        <div className="mx-auto max-w-[90%] px-4 py-3">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
+        <div className="w-full max-w-full sm:max-w-3xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
+            <div className="flex items-center justify-between sm:justify-start gap-3">
               <button
                 type="button"
                 onClick={() => navigate(`/${tenantSlug}`)}
-                className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-[10px] font-bold uppercase tracking-widest transition-all duration-200 ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 sm:px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all duration-200 ${
                   darkMode
-                    ? "bg-slate-800/50 text-slate-500 hover:bg-slate-800 hover:text-slate-200"
+                    ? "bg-slate-800/50 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
                     : "bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
                 }`}
               >
@@ -2241,34 +2241,34 @@ export default function PreviewForm({
               </button>
 
               {/* Location Status Badge */}
-              <div className="h-4 w-[1px] bg-slate-200 dark:bg-slate-800" />
+              <div className="hidden sm:block h-4 w-[1px] bg-slate-200 dark:bg-slate-800" />
 
               <div className="flex items-center gap-2">
                 {location ? (
                   <div
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-full border ${darkMode ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400" : "bg-emerald-50 border-emerald-100 text-emerald-700"}`}
+                    className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border ${darkMode ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400" : "bg-emerald-50 border-emerald-100 text-emerald-700"}`}
                   >
-                    <MapPin className="h-3 w-3" />
-                    <span className="text-[9px] font-black uppercase tracking-tight truncate max-w-[100px] sm:max-w-[150px]">
+                    <MapPin className="h-3.5 w-3.5" />
+                    <span className="text-[10px] font-black uppercase tracking-tight truncate max-w-[120px] sm:max-w-[180px]">
                       {locationDisplayName ||
                         `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`}
                     </span>
                   </div>
                 ) : locationError ? (
                   <div
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-full border ${darkMode ? "bg-red-500/10 border-red-500/20 text-red-400" : "bg-red-50 border-red-100 text-red-700"}`}
+                    className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border ${darkMode ? "bg-red-500/10 border-red-500/20 text-red-400" : "bg-red-50 border-red-100 text-red-700"}`}
                   >
-                    <AlertTriangle className="h-3 w-3" />
-                    <span className="text-[9px] font-black uppercase tracking-tight">
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    <span className="text-[10px] font-black uppercase tracking-tight">
                       Location Disabled
                     </span>
                   </div>
                 ) : (
                   <div
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-full border ${darkMode ? "bg-blue-500/10 border-blue-500/20 text-blue-400" : "bg-blue-50 border-blue-100 text-blue-700"}`}
+                    className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border ${darkMode ? "bg-blue-500/10 border-blue-500/20 text-blue-400" : "bg-blue-50 border-blue-100 text-blue-700"}`}
                   >
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                    <span className="text-[9px] font-black uppercase tracking-tight">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span className="text-[10px] font-black uppercase tracking-tight">
                       Capturing...
                     </span>
                   </div>
@@ -2276,18 +2276,18 @@ export default function PreviewForm({
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
               {currentSectionIndex > 0 && (
                 <button
                   type="button"
                   onClick={handlePrevSection}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-[9.5px] font-bold uppercase tracking-wider transition-all duration-200 ${
+                  className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition-all duration-200 ${
                     darkMode
-                      ? "bg-slate-800/50 text-slate-500 hover:bg-slate-800 hover:text-slate-200"
-                      : "bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+                      ? "bg-slate-800/50 text-slate-300 hover:bg-slate-800 hover:text-white"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
                   }`}
                 >
-                  <ChevronUp className="h-3 w-3" />
+                  <ChevronUp className="h-4 w-4" />
                   <span>Previous</span>
                 </button>
               )}
@@ -2297,16 +2297,16 @@ export default function PreviewForm({
                   type="button"
                   onClick={handleSectionSubmit}
                   disabled={sectionSubmitting}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-5 py-2 text-[9.5px] font-bold uppercase tracking-wider text-white hover:bg-blue-700 active:scale-[0.98] disabled:opacity-50 transition-all duration-200 shadow-lg shadow-blue-500/20"
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-blue-700 active:scale-[0.98] disabled:opacity-50 transition-all duration-200 shadow-lg shadow-blue-500/20"
                 >
                   {sectionSubmitting ? (
                     <>
-                      <Loader2 className="h-3 w-3 animate-spin" />
+                      <Loader2 className="h-4 w-4 animate-spin" />
                       <span>Saving...</span>
                     </>
                   ) : (
                     <>
-                      <CheckCircle2 className="h-3 w-3" />
+                      <CheckCircle2 className="h-4 w-4" />
                       <span>Next Section</span>
                     </>
                   )}
@@ -2317,16 +2317,16 @@ export default function PreviewForm({
                   form="customer-form"
                   onClick={handleSubmit}
                   disabled={submitting}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-5 py-2 text-[9.5px] font-bold uppercase tracking-wider text-white hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50 transition-all duration-200 shadow-lg shadow-emerald-500/20"
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50 transition-all duration-200 shadow-lg shadow-emerald-500/20"
                 >
                   {submitting ? (
                     <>
-                      <Loader2 className="h-3 w-3 animate-spin" />
+                      <Loader2 className="h-4 w-4 animate-spin" />
                       <span>Submitting...</span>
                     </>
                   ) : (
                     <>
-                      <CheckCircle2 className="h-3 w-3" />
+                      <CheckCircle2 className="h-4 w-4" />
                       <span>Submit Response</span>
                     </>
                   )}
