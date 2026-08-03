@@ -439,7 +439,10 @@ export const getAllForms = async (req, res) => {
     }
 
     const formsWithCounts = forms.map((form) => {
-      const plain = form.toObject({ virtuals: true });
+      let plain = form.toObject({ virtuals: true });
+      if (req.user && req.user.role !== 'superadmin' && req.user.tenantId) {
+        plain = applyTenantHierarchyOverrides(plain, req.user.tenantId);
+      }
       const lookupId = form.id || (form._id ? form._id.toString() : "");
       return {
         ...plain,
@@ -516,8 +519,23 @@ export const getPublicForms = async (req, res) => {
       .populate('sections.questions')
       .sort({ createdAt: -1 });
 
+    let targetTenantId = null;
+    if (tenantSlug) {
+      const Tenant = mongoose.model('Tenant');
+      const tenant = await Tenant.findOne({ slug: tenantSlug, isActive: true });
+      if (tenant) targetTenantId = tenant._id;
+    } else if (req.user && req.user.role !== 'superadmin' && req.user.tenantId) {
+      targetTenantId = req.user.tenantId;
+    }
+
     const parentForms = forms.filter((form) => !form.parentFormId);
-    const publicForms = parentForms.filter((form) => form.isVisible === true);
+    const publicForms = parentForms.filter((form) => form.isVisible === true).map(form => {
+      let plain = form.toObject ? form.toObject({ virtuals: true }) : form;
+      if (targetTenantId) {
+        plain = applyTenantHierarchyOverrides(plain, targetTenantId);
+      }
+      return plain;
+    });
 
     res.json({
       success: true,
@@ -537,16 +555,22 @@ const extractHierarchyOverridesFromSections = (sections) => {
   const overrides = {};
   if (!Array.isArray(sections)) return overrides;
 
+  const processQuestion = (q) => {
+    if (q.id && (q.type || q.customHierarchy || q.selectedHierarchyValues)) {
+      overrides[q.id] = {
+        ...(q.type ? { type: q.type } : {}),
+        ...(q.customHierarchy !== undefined ? { customHierarchy: q.customHierarchy } : {}),
+        ...(q.selectedHierarchyValues !== undefined ? { selectedHierarchyValues: q.selectedHierarchyValues } : {})
+      };
+    }
+    if (Array.isArray(q.followUpQuestions)) {
+      q.followUpQuestions.forEach(fq => processQuestion(fq));
+    }
+  };
+
   sections.forEach(section => {
     if (Array.isArray(section.questions)) {
-      section.questions.forEach(q => {
-        if (q.customHierarchy || q.selectedHierarchyValues) {
-          overrides[q.id] = {
-            customHierarchy: q.customHierarchy,
-            selectedHierarchyValues: q.selectedHierarchyValues
-          };
-        }
-      });
+      section.questions.forEach(q => processQuestion(q));
     }
   });
   return overrides;
@@ -568,19 +592,27 @@ const applyTenantHierarchyOverrides = (form, targetTenantId) => {
 
   if (!overrides || typeof overrides !== 'object') return form;
 
+  const applyToQuestion = (q) => {
+    if (q.id && overrides[q.id]) {
+      if (overrides[q.id].type) {
+        q.type = overrides[q.id].type;
+      }
+      if (overrides[q.id].customHierarchy) {
+        q.customHierarchy = overrides[q.id].customHierarchy;
+      }
+      if (overrides[q.id].selectedHierarchyValues) {
+        q.selectedHierarchyValues = overrides[q.id].selectedHierarchyValues;
+      }
+    }
+    if (Array.isArray(q.followUpQuestions)) {
+      q.followUpQuestions.forEach(fq => applyToQuestion(fq));
+    }
+  };
+
   if (Array.isArray(form.sections)) {
     form.sections.forEach(section => {
       if (Array.isArray(section.questions)) {
-        section.questions.forEach(q => {
-          if (overrides[q.id]) {
-            if (overrides[q.id].customHierarchy) {
-              q.customHierarchy = overrides[q.id].customHierarchy;
-            }
-            if (overrides[q.id].selectedHierarchyValues) {
-              q.selectedHierarchyValues = overrides[q.id].selectedHierarchyValues;
-            }
-          }
-        });
+        section.questions.forEach(q => applyToQuestion(q));
       }
     });
   }
@@ -708,6 +740,22 @@ export const getFormById = async (req, res) => {
       }
     }
 
+    // Apply tenant overrides for global forms if applicable
+    let targetTenantId = null;
+    if (tenantSlug) {
+      const Tenant = mongoose.model('Tenant');
+      const tenant = await Tenant.findOne({ slug: tenantSlug, isActive: true });
+      if (tenant) targetTenantId = tenant._id;
+    } else if (req.user && req.user.role !== 'superadmin' && req.user.tenantId) {
+      targetTenantId = req.user.tenantId;
+    } else if (req.query.tenantId) {
+      targetTenantId = req.query.tenantId;
+    }
+
+    if (targetTenantId && form) {
+      form = applyTenantHierarchyOverrides(form, targetTenantId);
+    }
+
     res.json({
       success: true,
       data: { form }
@@ -753,11 +801,67 @@ export const updateForm = async (req, res) => {
       });
     }
 
-    // Only superadmin can edit global forms at all
+    // Global form handling for non-superadmin (Tenant Admin / User)
     if (form.isGlobal && req.user.role !== 'superadmin') {
-      return res.status(403).json({
-        success: false,
-        message: 'Access denied. Only Superadmin can edit global forms.'
+      if (!req.user.tenantId) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. Tenant context required to customize global forms.'
+        });
+      }
+
+      const tidStr = req.user.tenantId.toString();
+
+      let currentOverrides = {};
+      if (form.tenantHierarchyOverrides instanceof Map) {
+        currentOverrides = form.tenantHierarchyOverrides.get(tidStr) || {};
+      } else if (typeof form.tenantHierarchyOverrides === 'object' && form.tenantHierarchyOverrides) {
+        currentOverrides = form.tenantHierarchyOverrides[tidStr] || {};
+      }
+
+      // Extract question types and customHierarchy overrides from req.body.sections
+      if (Array.isArray(req.body.sections)) {
+        const processQuestion = (q) => {
+          if (q && q.id) {
+            currentOverrides[q.id] = {
+              ...(currentOverrides[q.id] || {}),
+              ...(q.type ? { type: q.type } : {}),
+              ...(q.customHierarchy !== undefined ? { customHierarchy: q.customHierarchy } : {}),
+              ...(q.selectedHierarchyValues !== undefined ? { selectedHierarchyValues: q.selectedHierarchyValues } : {})
+            };
+          }
+          if (Array.isArray(q?.followUpQuestions)) {
+            q.followUpQuestions.forEach(fq => processQuestion(fq));
+          }
+        };
+
+        req.body.sections.forEach(section => {
+          if (Array.isArray(section.questions)) {
+            section.questions.forEach(q => processQuestion(q));
+          }
+        });
+      }
+
+      if (!form.tenantHierarchyOverrides) {
+        form.tenantHierarchyOverrides = new Map();
+      }
+
+      if (form.tenantHierarchyOverrides instanceof Map) {
+        form.tenantHierarchyOverrides.set(tidStr, currentOverrides);
+      } else {
+        form.tenantHierarchyOverrides[tidStr] = currentOverrides;
+      }
+
+      form.markModified('tenantHierarchyOverrides');
+      await form.save();
+
+      let updatedForm = form.toObject ? form.toObject() : form;
+      updatedForm = applyTenantHierarchyOverrides(updatedForm, req.user.tenantId);
+
+      return res.json({
+        success: true,
+        message: 'Global form tenant customizations saved successfully',
+        data: { form: updatedForm }
       });
     }
 
