@@ -702,33 +702,33 @@ export default function FormsAnalytics() {
         className="hidden"
         onChange={handleFileInputChange}
       />
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-primary-800">
+          <h1 className="text-xl sm:text-2xl font-bold text-primary-800">
             Service Analytics
           </h1>
-          <p className="text-primary-600">
+          <p className="text-xs sm:text-sm text-primary-600">
             Create, edit, and analyze service request forms
           </p>
         </div>
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-2 w-full lg:w-auto">
           {/* Updated Template Download Button with Dropdown */}
           <div 
-            className="relative"
+            className="relative w-full lg:w-auto"
             ref={templateDropdownRef}
           >
             <button
               onClick={toggleTemplateDropdown}
-              className="btn-secondary flex items-center justify-center min-w-[200px]"
+              className="btn-secondary flex items-center justify-center w-full min-w-0 sm:min-w-[200px] text-xs sm:text-sm py-2 px-3"
             >
-              <Download className="w-4 h-4 mr-2" />
-              {selectedTemplate ? `Download ${selectedTemplate.label} Template` : "Download Import Template"}
-              <ChevronDown className={`w-4 h-4 ml-2 transition-transform ${isTemplateDropdownOpen ? 'rotate-180' : ''}`} />
+              <Download className="w-4 h-4 mr-2 shrink-0" />
+              <span className="truncate">{selectedTemplate ? `Download ${selectedTemplate.label}` : "Download Template"}</span>
+              <ChevronDown className={`w-4 h-4 ml-2 shrink-0 transition-transform ${isTemplateDropdownOpen ? 'rotate-180' : ''}`} />
             </button>
             
             {/* Dropdown Menu */}
             {isTemplateDropdownOpen && (
-              <div className="absolute top-full left-0 mt-1 w-64 bg-white dark:bg-gray-900 rounded-lg shadow-xl border border-primary-200 py-2 z-50 animate-fadeIn">
+              <div className="absolute top-full left-0 mt-1 w-full sm:w-64 max-w-[90vw] bg-white dark:bg-gray-900 rounded-lg shadow-xl border border-primary-200 py-2 z-50 animate-fadeIn">
                 <div className="px-4 py-2 border-b border-primary-100">
                   <p className="text-xs font-medium text-primary-700">Select Template Type:</p>
                 </div>
@@ -747,16 +747,16 @@ export default function FormsAnalytics() {
                           <Layers className="w-4 h-4 text-purple-600" />
                         )}
                       </div>
-                      <div className="flex-1">
-                        <div className="font-medium text-primary-800">
+                      <div className="flex-1 min-w-0">
+                        <div className="font-medium text-primary-800 text-xs sm:text-sm">
                           {template.label}
                         </div>
-                        <div className="text-xs text-primary-600 mt-0.5">
+                        <div className="text-xs text-primary-600 mt-0.5 truncate">
                           {template.description}
                         </div>
                       </div>
                       {selectedTemplate?.id === template.id && (
-                        <Check className="w-4 h-4 text-primary-600 ml-2" />
+                        <Check className="w-4 h-4 text-primary-600 ml-2 shrink-0" />
                       )}
                     </div>
                   </button>
@@ -773,31 +773,30 @@ export default function FormsAnalytics() {
             )}
           </div>
           
-          {/* Rest of your buttons remain the same */}
           <button
             onClick={handleImportClick}
-            className="btn-secondary flex items-center justify-center"
+            className="btn-secondary flex items-center justify-center w-full text-xs sm:text-sm py-2 px-3"
             disabled={isImporting}
           >
-            <Upload className="w-4 h-4 mr-2" />
-            {isImporting ? "Importing..." : "Import Form (Excel)"}
+            <Upload className="w-4 h-4 mr-2 shrink-0" />
+            <span className="truncate">{isImporting ? "Importing..." : "Import Form (Excel)"}</span>
           </button>
           <button
             onClick={() => setIsAnswerTemplateOpen(true)}
-            className="btn-secondary flex items-center justify-center"
+            className="btn-secondary flex items-center justify-center w-full text-xs sm:text-sm py-2 px-3"
             title="Import answer templates for testing"
           >
-            <Upload className="w-4 h-4 mr-2" />
-            Import Answers
+            <Upload className="w-4 h-4 mr-2 shrink-0" />
+            <span className="truncate">Import Answers</span>
           </button>
           <button
             onClick={() =>
               navigate("/forms/create", { state: { mode: "create" } })
             }
-            className="btn-primary flex items-center justify-center"
+            className="btn-primary flex items-center justify-center w-full text-xs sm:text-sm py-2 px-3"
           >
-            <PlusCircle className="w-4 h-4 mr-2" />
-            Create New Service Form
+            <PlusCircle className="w-4 h-4 mr-2 shrink-0" />
+            <span className="truncate">Create New Service Form</span>
           </button>
         </div>
       </div>
@@ -1199,64 +1198,56 @@ export default function FormsAnalytics() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between">
-                  <div className="flex space-x-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 pt-3 border-t border-neutral-100 dark:border-gray-800">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <button
                       onClick={() => navigate(`/forms/${formId}/preview`)}
-                      className="px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg transition-colors hover:bg-primary-700"
+                      className="px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-white bg-primary-600 rounded-lg transition-colors hover:bg-primary-700"
                     >
                       View
                     </button>
                     <button
                       onClick={() => navigate(`/forms/${formId}/edit`)}
-                      className="px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg transition-colors hover:bg-primary-700 flex items-center gap-2"
+                      className="px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-white bg-primary-600 rounded-lg transition-colors hover:bg-primary-700 flex items-center gap-1.5"
                       title="Edit form"
                     >
-                      <Edit2 className="w-4 h-4" />
+                      <Edit2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       Edit
                     </button>
                     <button
                       onClick={() => navigate(`/forms/${formId}/analytics`)}
-                      className="px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg transition-colors hover:bg-primary-700 flex items-center gap-2"
+                      className="px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-white bg-primary-600 rounded-lg transition-colors hover:bg-primary-700 flex items-center gap-1.5"
                       title="View analytics"
                     >
-                      <BarChart3 className="w-4 h-4" />
+                      <BarChart3 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       Analytics
                     </button>
-                    {/* <button
-                      onClick={() => navigate(`/forms/${formId}/responses`)}
-                      className="px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg transition-colors hover:bg-primary-700 flex items-center gap-2"
-                      title="View responses"
-                    >
-                      <List className="w-4 h-4" />
-                      Responses
-                    </button> */}
                     <button
                       onClick={() => navigate(`/forms/${formId}/uploads`)}
-                      className="px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg transition-colors hover:bg-primary-700 flex items-center gap-2"
+                      className="px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-white bg-primary-600 rounded-lg transition-colors hover:bg-primary-700 flex items-center gap-1.5"
                       title="View uploads"
                     >
-                      <Folder className="w-4 h-4" />
+                      <Folder className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       Uploads
                     </button>
                   </div>
-                  <div className="flex space-x-2">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <button
                       onClick={() => handleDuplicate(formId)}
-                      className="px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg transition-colors hover:bg-primary-700 flex items-center gap-2"
+                      className="px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-white bg-primary-600 rounded-lg transition-colors hover:bg-primary-700 flex items-center gap-1.5"
                       title="Duplicate form"
                       disabled={duplicateMutation.loading}
                     >
-                      <Copy className="w-4 h-4" />
+                      <Copy className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       Duplicate
                     </button>
                     <button
                       onClick={() => handleDelete(formId, parent.title)}
-                      className="px-3 py-2 text-sm font-medium text-white bg-red-600 rounded-lg transition-colors hover:bg-red-700 flex items-center gap-2"
+                      className="px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-white bg-red-600 rounded-lg transition-colors hover:bg-red-700 flex items-center gap-1.5"
                       title="Delete form"
                       disabled={deleteMutation.loading}
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       Delete
                     </button>
                   </div>
@@ -1350,7 +1341,7 @@ export default function FormsAnalytics() {
                               </div>
 
                               {/* Quick action buttons */}
-                              <div className="flex items-center justify-between gap-1.5 opacity-0 group-hover:opacity-100 transition-all duration-300">
+                              <div className="flex items-center justify-between gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300">
                                 <button
                                   onClick={() =>
                                     navigate(`/forms/${childId}/preview`)

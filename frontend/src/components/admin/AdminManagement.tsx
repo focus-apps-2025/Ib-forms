@@ -479,15 +479,15 @@ export default function AdminManagement() {
   }
 
   return (
-    <div className="w-full min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-6 md:p-8">
+    <div className="w-full min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-3 sm:p-6 md:p-8">
       <div className="w-full">
-        <div className="mb-10 flex items-center justify-between">
+        <div className="mb-6 sm:mb-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div>
-            <h1 className="text-4xl font-bold text-gray-900 dark:text-gray-100">Admin Management</h1>
+            <h1 className="text-2xl sm:text-4xl font-bold text-gray-900 dark:text-gray-100">Admin Management</h1>
           </div>
           <button
             onClick={() => setShowAddAdminModal(true)}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 font-semibold transition-colors"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white px-4 sm:px-6 py-2.5 sm:py-3 text-sm sm:text-base font-semibold transition-colors w-full sm:w-auto shadow-sm"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -497,7 +497,7 @@ export default function AdminManagement() {
         </div>
 
         {authLoading ? (
-          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-12">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 sm:p-12">
             <div className="text-center py-8">
               <Loader2 className="w-12 h-12 text-blue-500 mx-auto mb-4 animate-spin" />
               <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Loading...</h3>
@@ -505,10 +505,10 @@ export default function AdminManagement() {
             </div>
           </div>
         ) : tenant && user?.role === "superadmin" && (
-          <div className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-2xl border border-blue-200 dark:border-blue-800 p-8 mb-10">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
-              <div className="flex items-center gap-4">
-                <div className="relative w-24 h-24 rounded-xl border-2 border-blue-200 dark:border-blue-700 bg-white dark:bg-gray-800 flex items-center justify-center overflow-hidden shadow-sm">
+          <div className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-2xl border border-blue-200 dark:border-blue-800 p-4 sm:p-8 mb-6 sm:mb-10">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 sm:gap-6">
+              <div className="flex items-center gap-3 sm:gap-4">
+                <div className="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-xl border-2 border-blue-200 dark:border-blue-700 bg-white dark:bg-gray-800 flex items-center justify-center overflow-hidden shadow-sm">
                   <img 
                     src={logo} 
                     alt="Tenant logo" 
@@ -517,16 +517,16 @@ export default function AdminManagement() {
                       (e.target as HTMLImageElement).style.display = 'none';
                     }}
                   />
-                  <ImageIcon className="w-12 h-12 text-gray-400 dark:text-gray-500 absolute" />
+                  <ImageIcon className="w-10 h-10 sm:w-12 sm:h-12 text-gray-400 dark:text-gray-500 absolute" />
                 </div>
                 <div>
-                  <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">Tenant Branding</h2>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Customize your portal appearance</p>
+                  <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-gray-100">Tenant Branding</h2>
+                  <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-0.5">Customize your portal appearance</p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
                 {brandingSaving ? (
-                  <div className="flex flex-col gap-2">
+                  <div className="flex flex-col gap-2 w-full sm:w-auto">
                     <div className="flex items-center gap-2 text-sm text-blue-700 dark:text-blue-300">
                       <Upload className="w-4 h-4 animate-pulse" />
                       <span className="font-medium">
@@ -537,7 +537,7 @@ export default function AdminManagement() {
                       </span>
                     </div>
                     {brandingProgress && (
-                      <div className="w-48 bg-gray-300 dark:bg-gray-700 rounded-full h-1.5">
+                      <div className="w-full sm:w-48 bg-gray-300 dark:bg-gray-700 rounded-full h-1.5">
                         <div
                           className="bg-blue-500 h-1.5 rounded-full transition-all duration-300"
                           style={{ width: `${brandingProgress.percentage}%` }}
@@ -547,7 +547,7 @@ export default function AdminManagement() {
                   </div>
                 ) : (
                   <>
-                    <label className="inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 text-sm font-semibold cursor-pointer transition shadow-sm">
+                    <label className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 text-xs sm:text-sm font-semibold cursor-pointer transition shadow-sm flex-1 sm:flex-initial">
                       <Upload className="w-4 h-4" />
                       <span>Upload Logo</span>
                       <input
@@ -562,7 +562,7 @@ export default function AdminManagement() {
                         type="button"
                         onClick={handleBrandingRemove}
                         disabled={brandingSaving}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-red-100 hover:bg-red-200 dark:bg-red-900/30 dark:hover:bg-red-900/50 text-red-700 dark:text-red-300 text-sm font-semibold transition disabled:opacity-60"
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-red-100 hover:bg-red-200 dark:bg-red-900/30 dark:hover:bg-red-900/50 text-red-700 dark:text-red-300 text-xs sm:text-sm font-semibold transition disabled:opacity-60 flex-1 sm:flex-initial"
                       >
                         <Trash2 className="w-4 h-4" />
                         Remove
@@ -576,17 +576,17 @@ export default function AdminManagement() {
         )}
 
         {error && (
-          <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-200 px-5 py-4 rounded-xl mb-8 flex items-start gap-3">
-            <div className="flex-shrink-0 text-lg">⚠️</div>
+          <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-200 px-4 py-3.5 rounded-xl mb-6 sm:mb-8 flex items-start gap-3 text-sm">
+            <div className="flex-shrink-0 text-base">⚠️</div>
             <div>{error}</div>
           </div>
         )}
 
         {showAddAdminModal && (
-          <div className="fixed inset-0 bg-black/50 dark:bg-black/70 flex items-center justify-center p-4 z-50 overflow-y-auto">
-            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl max-w-2xl w-full my-8">
-              <div className="sticky top-0 bg-primary-600 px-8 py-6 flex items-center justify-between rounded-t-2xl">
-                <h2 className="text-2xl font-bold text-white">Add New Administrator</h2>
+          <div className="fixed inset-0 bg-black/50 dark:bg-black/70 flex items-center justify-center p-3 sm:p-4 z-50 overflow-y-auto">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl max-w-2xl w-full my-auto max-h-[92vh] overflow-y-auto">
+              <div className="sticky top-0 bg-primary-600 px-4 sm:px-8 py-4 sm:py-6 flex items-center justify-between rounded-t-2xl z-10">
+                <h2 className="text-lg sm:text-2xl font-bold text-white">Add New Administrator</h2>
                 <button
                   onClick={() => {
                     setShowAddAdminModal(false);
@@ -594,10 +594,10 @@ export default function AdminManagement() {
                   }}
                   className="text-white/80 hover:text-white transition"
                 >
-                  <X className="w-6 h-6" />
+                  <X className="w-5 h-5 sm:w-6 sm:h-6" />
                 </button>
               </div>
-              <form className="space-y-6 p-8" onSubmit={(e) => {
+              <form className="space-y-4 sm:space-y-6 p-4 sm:p-8" onSubmit={(e) => {
                 handleCreate(e);
                 setShowAddAdminModal(false);
               }}>
@@ -713,11 +713,11 @@ export default function AdminManagement() {
           </div>
         )}
 
-        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-8 mb-10 shadow-lg">
-          <div className="flex items-center justify-between mb-8">
+        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-4 sm:p-8 mb-6 sm:mb-10 shadow-lg">
+          <div className="flex items-center justify-between mb-4 sm:mb-8">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Administrators</h2>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{admins.length} total administrator{admins.length !== 1 ? "s" : ""}</p>
+              <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">Administrators</h2>
+              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-0.5 sm:mt-1">{admins.length} total administrator{admins.length !== 1 ? "s" : ""}</p>
             </div>
           </div>
 
@@ -743,7 +743,7 @@ export default function AdminManagement() {
               </p>
             </div>
           ) : (
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {admins.map((admin) => {
                   const permissionSet = new Set(admin.permissions || []);
 
@@ -789,16 +789,16 @@ export default function AdminManagement() {
                       ) : (
                         <div
                           data-testid={`subadmin-card-${admin._id}`}
-                          className="h-full bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-gray-700 dark:to-gray-800 rounded-xl border border-blue-100 dark:border-gray-600 p-6 hover:shadow-lg transition-all duration-300 flex flex-col group"
+                          className="h-full bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-gray-700 dark:to-gray-800 rounded-xl border border-blue-100 dark:border-gray-600 p-4 sm:p-6 hover:shadow-lg transition-all duration-300 flex flex-col group"
                         >
                           <div className="flex items-start justify-between mb-4">
-                            <div className="w-12 h-12 rounded-xl bg-white dark:bg-gray-600 flex items-center justify-center text-lg font-bold text-blue-600 dark:text-blue-400 shadow-sm border border-blue-100 dark:border-gray-500">
+                            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-white dark:bg-gray-600 flex items-center justify-center text-base sm:text-lg font-bold text-blue-600 dark:text-blue-400 shadow-sm border border-blue-100 dark:border-gray-500">
                               {admin.firstName[0]}{admin.lastName[0]}
                             </div>
                             <button
                               onClick={() => handleToggleActiveStatus(admin._id)}
                               disabled={updatingId === admin._id}
-                              className={`px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer disabled:opacity-60 shadow-sm ${
+                              className={`px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-xs font-medium transition cursor-pointer disabled:opacity-60 shadow-sm ${
                                 admin.isActive
                                   ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-200 dark:hover:bg-emerald-900/50"
                                   : "bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-500"
@@ -813,24 +813,24 @@ export default function AdminManagement() {
                           </div>
 
                           <div className="mb-4">
-                            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1 truncate" title={`${admin.firstName} ${admin.lastName}`}>
+                            <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white mb-0.5 sm:mb-1 truncate" title={`${admin.firstName} ${admin.lastName}`}>
                               {admin.firstName} {admin.lastName}
                             </h3>
-                            <p className="text-sm text-gray-600 dark:text-gray-400 truncate" title={admin.email}>
+                            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 truncate" title={admin.email}>
                               {admin.email}
                             </p>
-                            <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">@{admin.username}</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-500 mt-0.5">@{admin.username}</p>
                           </div>
 
-                          <div className="mt-auto pt-4 border-t border-blue-200 dark:border-gray-600">
-                            <p className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-3 uppercase tracking-wider">
+                          <div className="mt-auto pt-3 sm:pt-4 border-t border-blue-200 dark:border-gray-600">
+                            <p className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-2.5 sm:mb-3 uppercase tracking-wider">
                               Access Permissions
                             </p>
-                            <div className="space-y-2.5 mb-6">
+                            <div className="space-y-2 sm:space-y-2.5 mb-4 sm:mb-6">
                               {MODULE_OPTIONS.map((option) => (
                                 <label
                                   key={`${admin._id}-${option.key}`}
-                                  className="flex items-center gap-2.5 cursor-pointer group/option"
+                                  className="flex items-center gap-2 sm:gap-2.5 cursor-pointer group/option"
                                 >
                                   <div className={`w-4 h-4 rounded border flex items-center justify-center transition-all duration-200 ${
                                     permissionSet.has(option.key)
@@ -862,7 +862,7 @@ export default function AdminManagement() {
                               <button
                                 onClick={() => handleEditAdmin(admin)}
                                 disabled={updatingId === admin._id}
-                                className="flex-1 inline-flex items-center justify-center gap-2 py-2 rounded-lg bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-600 hover:border-gray-300 dark:hover:border-gray-500 transition shadow-sm disabled:opacity-60"
+                                className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 sm:py-2 rounded-lg bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs sm:text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-600 hover:border-gray-300 dark:hover:border-gray-500 transition shadow-sm disabled:opacity-60"
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
                                 Edit
@@ -870,7 +870,7 @@ export default function AdminManagement() {
                               <button
                                 onClick={() => setDeleteConfirmAdminId(admin._id)}
                                 disabled={updatingId === admin._id}
-                                className="flex-1 inline-flex items-center justify-center gap-2 py-2 rounded-lg bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-red-600 dark:text-red-400 text-sm font-semibold hover:bg-red-50 dark:hover:bg-red-900/20 hover:border-red-200 dark:hover:border-red-800 transition shadow-sm disabled:opacity-60"
+                                className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 sm:py-2 rounded-lg bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold hover:bg-red-50 dark:hover:bg-red-900/20 hover:border-red-200 dark:hover:border-red-800 transition shadow-sm disabled:opacity-60"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                                 Delete
@@ -887,19 +887,19 @@ export default function AdminManagement() {
         </div>
 
         {editingForm && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-              <div className="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-8 py-6 flex items-center justify-between">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Edit Administrator</h2>
+          <div className="fixed inset-0 bg-black/50 dark:bg-black/70 flex items-center justify-center p-3 sm:p-4 z-50 overflow-y-auto">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 w-full max-w-2xl my-auto max-h-[92vh] overflow-y-auto shadow-2xl">
+              <div className="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 sm:px-8 py-4 sm:py-6 flex items-center justify-between z-10">
+                <h2 className="text-lg sm:text-2xl font-bold text-gray-900 dark:text-gray-100">Edit Administrator</h2>
                 <button
                   onClick={handleCancelEdit}
-                  className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition"
+                  className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition"
                 >
-                  <X className="w-6 h-6 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" />
+                  <X className="w-5 h-5 sm:w-6 sm:h-6 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" />
                 </button>
               </div>
 
-              <form className="p-8 space-y-6" onSubmit={(e) => { e.preventDefault(); handleSaveAdminChanges(); }}>
+              <form className="p-4 sm:p-8 space-y-4 sm:space-y-6" onSubmit={(e) => { e.preventDefault(); handleSaveAdminChanges(); }}>
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">Full Name</label>
                   <div className="grid gap-3 sm:grid-cols-2">

@@ -3125,24 +3125,24 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-slate-50 to-blue-100/50 dark:from-gray-900 dark:to-gray-800 p-6 md:p-8">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-slate-50 to-blue-100/50 dark:from-gray-900 dark:to-gray-800 p-3 sm:p-6 md:p-8">
       {/* Page Header */}
-      <div className="mb-8 flex items-center justify-between gap-4 bg-gradient-to-r from-blue-50/80 to-indigo-50/80 dark:from-blue-900/10 dark:to-indigo-900/10 p-4 rounded-xl">
+      <div className="mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 bg-gradient-to-r from-blue-50/80 to-indigo-50/80 dark:from-blue-900/10 dark:to-indigo-900/10 p-3 sm:p-4 rounded-xl">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex-shrink-0">
-            <FileText className="w-6 h-6 text-blue-600 dark:text-blue-400" />
+          <div className="p-2.5 sm:p-3 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex-shrink-0">
+            <FileText className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600 dark:text-blue-400" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white whitespace-nowrap">
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white truncate">
               Customer Requests
             </h1>
-            <p className="text-gray-600 dark:text-gray-400 text-xs whitespace-nowrap">
+            <p className="text-gray-600 dark:text-gray-400 text-xs truncate">
               View all requests and responses
             </p>
           </div>
         </div>
         
-        <div className="flex-1 max-w-sm">
+        <div className="w-full lg:flex-1 lg:max-w-sm">
           <div className="relative">
             <svg className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -3152,43 +3152,43 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
               placeholder="Search..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 border border-blue-200 dark:border-blue-700 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-gray-900 dark:text-white placeholder-blue-400 dark:placeholder-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-sm text-sm"
+              className="w-full pl-9 pr-4 py-2 border border-blue-200 dark:border-blue-700 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-gray-900 dark:text-white placeholder-blue-400 dark:placeholder-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-sm text-sm"
             />
           </div>
         </div>
         
-        <div className="flex-shrink-0 relative flex items-center gap-2">
+        <div className="flex items-center gap-2 w-full lg:w-auto">
           <button
             onClick={fetchData}
-            className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-900/20 rounded-lg transition-colors"
+            className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 dark:text-gray-400 dark:hover:text-blue-400 dark:hover:bg-blue-900/20 rounded-lg transition-colors shrink-0"
             title="Refresh responses"
           >
-            <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 sm:w-5 sm:h-5 ${loading ? 'animate-spin' : ''}`} />
           </button>
 
           <button
             onClick={() => setIsAnswerTemplateOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-lg font-semibold transition-all shadow-md hover:shadow-lg text-sm"
+            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-lg font-semibold transition-all shadow-md hover:shadow-lg text-xs sm:text-sm shrink-0"
           >
-            <Upload className="w-4 h-4" />
-            Import Answers
+            <Upload className="w-4 h-4 shrink-0" />
+            <span className="truncate">Import Answers</span>
           </button>
 
-          <div className="relative">
+          <div className="relative flex-1 sm:flex-initial min-w-0">
           <button
             onClick={() => setShowFormFilter(!showFormFilter)}
             style={{ backgroundColor: "#1e3a8a" }}
-            className={`px-4 py-2.5 text-white rounded-lg font-semibold transition-all duration-200 flex items-center gap-2 whitespace-nowrap hover:opacity-90 shadow-md hover:shadow-lg text-sm ${showFormFilter ? 'ring-2 ring-blue-400 ring-offset-2 dark:ring-offset-gray-700' : ''}`}
+            className={`w-full sm:w-auto px-3 sm:px-4 py-2 text-white rounded-lg font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 whitespace-nowrap hover:opacity-90 shadow-md hover:shadow-lg text-xs sm:text-sm ${showFormFilter ? 'ring-2 ring-blue-400 ring-offset-2 dark:ring-offset-gray-700' : ''}`}
           >
-            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+            <svg className="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20">
               <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
               <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
             </svg>
-            Forms ({selectedFormIds.length === 0 ? uniqueForms.length : (selectedFormIds.includes('NONE_SELECTED') ? 0 : selectedFormIds.length)}/{uniqueForms.length})
+            <span className="truncate">Forms ({selectedFormIds.length === 0 ? uniqueForms.length : (selectedFormIds.includes('NONE_SELECTED') ? 0 : selectedFormIds.length)}/{uniqueForms.length})</span>
           </button>
 
           {showFormFilter && (
-              <div className="absolute top-full right-0 mt-2 p-0 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl z-50 min-w-80 animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="absolute top-full right-0 sm:right-0 mt-2 p-0 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl z-50 w-80 max-w-[calc(100vw-1.5rem)] animate-in fade-in slide-in-from-top-2 duration-200">
                 <div className="sticky top-0 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 px-4 py-3 border-b border-gray-200 dark:border-gray-700">
                   <div className="flex items-center justify-between mb-2">
                     <h4 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
@@ -3296,20 +3296,20 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
       </div>
 
       {/* Responses by Date */}
-      <div className="space-y-6">
+      <div className="space-y-4 sm:space-y-6">
         {Object.keys(groupedResponses)
           .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())
           .map((date) => (
-            <div key={date} className="bg-gradient-to-br from-white to-blue-50/50 dark:from-gray-700 dark:to-blue-900/10 rounded-2xl border border-blue-100 dark:border-blue-800/30 p-6 shadow-sm hover:shadow-lg transition-all duration-300">
+            <div key={date} className="bg-gradient-to-br from-white to-blue-50/50 dark:from-gray-700 dark:to-blue-900/10 rounded-2xl border border-blue-100 dark:border-blue-800/30 p-3.5 sm:p-6 shadow-sm hover:shadow-lg transition-all duration-300">
               {/* Date Header */}
-              <div className="flex items-center justify-between mb-6 pb-4 border-b-2 border-blue-200 dark:border-blue-800/50">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                    <Calendar className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+              <div className="flex items-center justify-between mb-4 sm:mb-6 pb-3 sm:pb-4 border-b-2 border-blue-200 dark:border-blue-800/50">
+                <div className="flex items-center gap-2 sm:gap-3">
+                  <div className="p-2 sm:p-3 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                    <Calendar className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 dark:text-blue-400" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-gray-900 dark:text-white">{date}</h3>
-                    <span className="text-sm text-gray-500 dark:text-gray-400">
+                    <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">{date}</h3>
+                    <span className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
                       {groupedResponses[date].length} request{groupedResponses[date].length !== 1 ? 's' : ''}
                     </span>
                   </div>
@@ -3325,8 +3325,8 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
                   return (
                     <div
                       key={response._id}
-                      className={`flex flex-col sm:flex-row sm:items-center sm:justify-between p-5 rounded-xl border transition-all duration-200 ${isFollowUp
-                          ? "ml-0 sm:ml-8 bg-gradient-to-r from-blue-100/60 to-indigo-100/60 dark:from-blue-900/20 dark:to-indigo-900/20 border-blue-300 dark:border-blue-800/50 hover:shadow-md"
+                      className={`flex flex-col sm:flex-row sm:items-center sm:justify-between p-3.5 sm:p-5 rounded-xl border transition-all duration-200 ${isFollowUp
+                          ? "ml-2 sm:ml-8 bg-gradient-to-r from-blue-100/60 to-indigo-100/60 dark:from-blue-900/20 dark:to-indigo-900/20 border-blue-300 dark:border-blue-800/50 hover:shadow-md"
                           : "bg-gradient-to-br from-blue-50/70 to-indigo-50/50 dark:from-blue-900/15 dark:to-indigo-900/10 border-blue-100 dark:border-blue-800/30 hover:shadow-md"
                         }`}
                     >

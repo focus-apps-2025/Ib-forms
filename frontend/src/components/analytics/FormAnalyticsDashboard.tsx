@@ -2637,8 +2637,8 @@ export default function FormAnalyticsDashboard() {
       {/* Dashboard View */}
       {analyticsView === "dashboard" && (
         <>
-          <div className="flex items-center justify-center min-h-screen px-4 py-24" id="summary-cards">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 w-full">
+          <div className="flex items-center justify-center py-4 sm:py-8 px-2 sm:px-4" id="summary-cards">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-8 w-full">
             {/* Response Trend Chart - COMPACT */}
             <div className="p-6 bg-gradient-to-br from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 flex flex-col rounded-xl border border-gray-200 dark:border-gray-700 shadow-lg hover:shadow-xl transition-shadow">
             <div className="flex items-center justify-between mb-4">
@@ -2910,7 +2910,7 @@ export default function FormAnalyticsDashboard() {
                     </div>
 
                     {/* Combined Table with Visualization and Radar Chart */}
-                    <div className="flex gap-4">
+                    <div className="flex flex-col lg:flex-row gap-4">
                       {/* Table Container - Always shrinks for radar chart */}
                       <div className="flex-1">
                         <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">

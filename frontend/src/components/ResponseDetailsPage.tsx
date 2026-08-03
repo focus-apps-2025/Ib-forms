@@ -1800,38 +1800,49 @@ const handleBulkDownloadZip = async () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
       {/* Main Content */}
-      <div className="px-6 md:px-8 py-6">
+      <div className="px-3 sm:px-6 md:px-8 py-4 sm:py-6">
 
         {/* View Mode Tabs & Back Button */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex gap-1 bg-white dark:bg-gray-700 rounded-lg p-1 w-fit border border-gray-200 dark:border-gray-600">
-            <button
-              onClick={() => setViewMode("dashboard")}
-              className={`flex items-center gap-2 px-3.5 py-1.5 text-sm font-medium rounded-md transition-all duration-200 ${
-                viewMode === "dashboard"
-                  ? "text-white"
-                  : "text-gray-900 dark:text-gray-100 hover:text-black dark:hover:text-white"
-              }`}
-              style={{ backgroundColor: viewMode === "dashboard" ? "#1e3a8a" : "transparent" }}
-            >
-              <BarChart3 className="w-4 h-4" />
-              Dashboard
-            </button>
-            <button
-              onClick={() => setViewMode("responses")}
-              className={`flex items-center gap-2 px-3.5 py-1.5 text-sm font-medium rounded-md transition-all duration-200 ${
-                viewMode === "responses"
-                  ? "text-white"
-                  : "text-gray-900 dark:text-gray-100 hover:text-black dark:hover:text-white"
-              }`}
-              style={{ backgroundColor: viewMode === "responses" ? "#1e3a8a" : "transparent" }}
-            >
-              <FileText className="w-4 h-4" />
-              Responses
-            </button>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4 sm:mb-6">
+          <div className="flex items-center justify-between sm:justify-start gap-2 w-full lg:w-auto">
+            <div className="flex gap-1 bg-white dark:bg-gray-700 rounded-lg p-1 w-fit border border-gray-200 dark:border-gray-600">
+              <button
+                onClick={() => setViewMode("dashboard")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-all duration-200 ${
+                  viewMode === "dashboard"
+                    ? "text-white"
+                    : "text-gray-900 dark:text-gray-100 hover:text-black dark:hover:text-white"
+                }`}
+                style={{ backgroundColor: viewMode === "dashboard" ? "#1e3a8a" : "transparent" }}
+              >
+                <BarChart3 className="w-4 h-4 shrink-0" />
+                Dashboard
+              </button>
+              <button
+                onClick={() => setViewMode("responses")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-all duration-200 ${
+                  viewMode === "responses"
+                    ? "text-white"
+                    : "text-gray-900 dark:text-gray-100 hover:text-black dark:hover:text-white"
+                }`}
+                style={{ backgroundColor: viewMode === "responses" ? "#1e3a8a" : "transparent" }}
+              >
+                <FileText className="w-4 h-4 shrink-0" />
+                Responses
+              </button>
+            </div>
+
+            <div className="text-right sm:text-center lg:hidden">
+              <h2 className="text-sm font-bold text-gray-900 dark:text-white leading-tight truncate max-w-[180px]">
+                {form.title}
+              </h2>
+              <p className="text-[10px] text-gray-500 dark:text-gray-400">
+                {formatTimestamp(response.createdAt)}
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-6 mx-4">
+          <div className="hidden lg:flex items-center gap-6 mx-4">
             <div className="text-center">
               <h2 className="text-lg font-bold text-gray-900 dark:text-white leading-tight">
                 {form.title}
@@ -1840,8 +1851,8 @@ const handleBulkDownloadZip = async () => {
                 Comprehensive analysis and insights
               </p>
             </div>
-            <div className="h-8 w-px bg-gray-300 dark:bg-gray-600 hidden sm:block"></div>
-            <div className="text-center hidden sm:block">
+            <div className="h-8 w-px bg-gray-300 dark:bg-gray-600"></div>
+            <div className="text-center">
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 Submitted
               </p>
@@ -1851,41 +1862,41 @@ const handleBulkDownloadZip = async () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
             <button
               onClick={handleEditResponse}
-              className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-white rounded-lg transition-all duration-200 hover:opacity-90"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-white rounded-lg transition-all duration-200 hover:opacity-90"
               style={{ backgroundColor: "#2563eb" }}
               title="Edit Response"
             >
-              <Edit2 className="w-4 h-4" />
-              <span className="hidden sm:inline">Edit</span>
+              <Edit2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span>Edit</span>
             </button>
 
             <button
               onClick={handleDeleteResponse}
-              className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-white rounded-lg transition-all duration-200 hover:opacity-90"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-white rounded-lg transition-all duration-200 hover:opacity-90"
               style={{ backgroundColor: "#dc2626" }}
               title="Delete Response"
             >
-              <Trash2 className="w-4 h-4" />
-              <span className="hidden sm:inline">Delete</span>
+              <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span>Delete</span>
             </button>
 
             {viewMode === "responses" && (
                 <button
                 onClick={() => handleExportExcel()}
                 disabled={exportingExcel}
-                className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-white rounded-lg transition-all duration-200 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-white rounded-lg transition-all duration-200 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{ backgroundColor: "#16a34a" }}
                 title="Export to Excel"
               >
                 {exportingExcel ? (
-                  <div className="w-4 h-4 border-2 border-green-600 border-t-transparent rounded-full animate-spin" />
+                  <div className="w-3.5 h-3.5 sm:w-4 sm:h-4 border-2 border-green-600 border-t-transparent rounded-full animate-spin" />
                 ) : (
-                  <Download className="w-4 h-4" />
+                  <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 )}
-                <span className="hidden sm:inline">
+                <span>
                   {exportingExcel ? "Exporting..." : "Excel"}
                 </span>
                 </button>
@@ -1899,7 +1910,7 @@ const handleBulkDownloadZip = async () => {
       setShowPDFTypeSelector(!showPDFTypeSelector);
     }}
     disabled={generatingPDF}
-    className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-white rounded-lg transition-all duration-200 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+    className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-white rounded-lg transition-all duration-200 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
     style={{ backgroundColor: "#0891b2" }}
     title="Download PDF"
   >
@@ -1916,16 +1927,16 @@ const handleBulkDownloadZip = async () => {
             </div>
           )}
         </div>
-        <span className="hidden sm:inline whitespace-nowrap">
+        <span className="whitespace-nowrap text-xs sm:text-sm">
           {pdfDownloadProgress !== null ? `Downloading..${pdfDownloadProgress}%` : 'Generating...'}
         </span>
       </div>
     ) : (
       <>
-        <FileText className="w-4 h-4" />
-        <span className="hidden sm:inline">PDF</span>
+        <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+        <span>PDF</span>
         {showPDFTypeSelector && (
-          <ChevronDown className="w-4 h-4 ml-1 transition-transform" />
+          <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 ml-1 transition-transform" />
         )}
       </>
     )}
@@ -2025,14 +2036,14 @@ const handleBulkDownloadZip = async () => {
 </div>  
             )}
 
-            <div className="h-6 w-px bg-gray-300 dark:bg-gray-700 mx-1"></div>
+            <div className="h-6 w-px bg-gray-300 dark:bg-gray-700 mx-1 hidden sm:block"></div>
 
             <button
               onClick={() => navigate("/responses/all")}
-              className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
             >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">Back</span>
+              <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span>Back</span>
             </button>
           </div>
         </div>
@@ -2042,9 +2053,9 @@ const handleBulkDownloadZip = async () => {
           filteredSectionStats.length > 0 ? (
             <div className="space-y-5 flex flex-col" style={{ gap: "1.25rem" }}>
               {/* Two-Column Layout: Stats (25%) and Basic Information (75%) */}
-              <div className="flex gap-5 items-stretch">
+              <div className="flex flex-col lg:flex-row gap-5 items-stretch">
                 {/* Stats Cards - 25% */}
-                <div className="w-1/4 flex flex-col gap-2">
+                <div className="w-full lg:w-1/4 flex flex-col sm:grid sm:grid-cols-2 lg:flex lg:flex-col gap-2">
                   <div className="bg-blue-50 dark:bg-blue-900/20 p-2.5 rounded-lg border border-blue-200 dark:border-blue-700 transition-shadow duration-300">
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -2200,7 +2211,7 @@ const handleBulkDownloadZip = async () => {
                 </div>
 
                 {/* Basic Information - 75% */}
-                <div className="w-3/4 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
+                <div className="w-full lg:w-3/4 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-3.5 sm:p-5">
                 {form?.sections && form.sections.length > 0 ? (
                   (() => {
                     const section = form.sections[0];

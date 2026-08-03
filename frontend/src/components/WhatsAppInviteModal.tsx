@@ -388,8 +388,8 @@ const WhatsAppInviteModal: React.FC<WhatsAppInviteModalProps> = ({
                 </div>
               </div>
 
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <div className="bg-gray-50 px-4 py-3 grid grid-cols-12 gap-4 border-b border-gray-200">
+              <div className="border border-gray-200 rounded-lg overflow-x-auto">
+                <div className="bg-gray-50 px-4 py-3 grid grid-cols-12 gap-4 border-b border-gray-200 min-w-[450px]">
                   <div className="col-span-1"></div>
                   <div className="col-span-5 text-sm font-medium text-gray-700">
                     Phone
@@ -406,7 +406,7 @@ const WhatsAppInviteModal: React.FC<WhatsAppInviteModalProps> = ({
                   {previewData.preview.map((item, index) => (
                     <div
                       key={index}
-                      className={`px-4 py-3 grid grid-cols-12 gap-4 border-b border-gray-100 hover:bg-gray-50 ${
+                      className={`px-4 py-3 grid grid-cols-12 gap-4 border-b border-gray-100 hover:bg-gray-50 min-w-[450px] ${
                         item.status !== "valid" ? "opacity-50" : ""
                       }`}
                     >

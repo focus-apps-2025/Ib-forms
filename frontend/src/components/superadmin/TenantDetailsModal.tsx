@@ -68,7 +68,7 @@ export default function TenantDetailsModal({
         {/* Content */}
         <div className="p-6 space-y-6">
           {/* Stats */}
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
             <div className="bg-blue-50 rounded-lg p-4 text-center">
               <Users className="w-8 h-8 text-blue-600 mx-auto mb-2" />
               <p className="text-2xl font-bold text-blue-900">
@@ -95,7 +95,7 @@ export default function TenantDetailsModal({
           {/* Tenant Info */}
           <div className="bg-neutral-50 rounded-lg p-4 space-y-3">
             <h3 className="font-medium text-primary-900">Tenant Information</h3>
-            <div className="grid grid-cols-2 gap-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-sm">
               <div>
                 <p className="text-primary-600">Slug</p>
                 <p className="font-medium text-primary-900">/{tenant.slug}</p>

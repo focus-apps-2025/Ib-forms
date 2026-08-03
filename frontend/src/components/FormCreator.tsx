@@ -3779,7 +3779,7 @@ export default function FormCreator() {
                 className="px-8 py-3 bg-primary-600 text-white font-black text-sm rounded-xl shadow-[0_10px_20px_rgba(30,58,138,0.2)] hover:shadow-primary-600/30 hover:bg-primary-700 transition-all active:scale-95 flex items-center gap-2"
               >
                 <Save className="w-4 h-4" />
-                {id ? "Update Changes" : "Save & Publish"}
+                {isGlobalReadOnly ? "Save Customizations" : (id ? "Update Changes" : "Save & Publish")}
               </button>
             </div>
           </div>
@@ -3800,6 +3800,14 @@ export default function FormCreator() {
                   Set your form's basic information
                 </p>
               </div>
+              {isGlobalReadOnly && (
+                <div className="bg-blue-50 dark:bg-blue-900/30 border-b border-blue-200 dark:border-blue-800 px-6 py-3 flex items-center gap-3 text-blue-900 dark:text-blue-100 text-xs sm:text-sm font-medium">
+                  <span className="text-base">ℹ️</span>
+                  <span>
+                    <strong>Global Form Customization Mode:</strong> As an organization admin, you can customize <strong>Question Types</strong> and <strong>Hierarchy Options Trees</strong> for your organization. Core form structure and text are set by Superadmin.
+                  </span>
+                </div>
+              )}
 
               <div className="p-6 space-y-5">
                 <div>
@@ -4418,7 +4426,7 @@ export default function FormCreator() {
 
                               {/* Question Body */}
                               <div className="p-5">
-                                <fieldset disabled={isGlobalReadOnly} className={isGlobalReadOnly ? "opacity-90" : ""}>
+                                <div>
                                 {/* Parameter Display */}
                                 {question.subParam1 && (
                                   <div className="mb-4">
@@ -4438,19 +4446,20 @@ export default function FormCreator() {
                                     </label>
                                     <input
                                       type="text"
-                                      value={question.text}
-                                      onChange={(e) =>
-                                        updateQuestion(
-                                          section.id,
-                                          question.id,
-                                          {
-                                            text: e.target.value,
-                                          }
-                                        )
-                                      }
-                                      className="w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm"
-                                      placeholder="Enter your question"
-                                    />
+                                    value={question.text}
+                                    disabled={isGlobalReadOnly}
+                                    onChange={(e) =>
+                                      updateQuestion(
+                                        section.id,
+                                        question.id,
+                                        {
+                                          text: e.target.value,
+                                        }
+                                      )
+                                    }
+                                    className={`w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-800 cursor-not-allowed opacity-75" : ""}`}
+                                    placeholder="Enter your question"
+                                  />
                                     <div className="mt-3 space-y-3">
                                       {question.imageUrl ? (
                                         <div className="flex items-center gap-4 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-3">
@@ -4520,7 +4529,7 @@ export default function FormCreator() {
                                           e.target.value
                                         )
                                       }
-                                      className="w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm"
+                                      className="w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm cursor-pointer"
                                     >
                                       {questionTypes.map((type) => (
                                         <option
@@ -4541,25 +4550,23 @@ export default function FormCreator() {
                                          <h4 className="font-semibold text-blue-900 dark:text-blue-100">Hierarchy Levels (Cascading)</h4>
                                          <span className="text-xs font-medium text-blue-700 dark:text-blue-300">Up to 6 levels</span>
                                        </div>
-                                       {!isGlobalReadOnly && (
-                                         <button
-                                           type="button"
-                                           onClick={() => {
-                                             setActiveHierarchyQuestion({
-                                               sectionId: section.id,
-                                               questionId: question.id,
-                                               type: question.type as any,
-                                               text: question.text,
-                                               customHierarchy: question.customHierarchy
-                                             });
-                                             setIsHierarchyModalOpen(true);
-                                           }}
-                                           className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-colors shadow-sm flex items-center gap-1"
-                                         >
-                                           <Edit2 className="w-3 h-3" />
-                                           Edit Options Tree
-                                         </button>
-                                       )}
+                                       <button
+                                          type="button"
+                                          onClick={() => {
+                                            setActiveHierarchyQuestion({
+                                              sectionId: section.id,
+                                              questionId: question.id,
+                                              type: question.type as any,
+                                              text: question.text,
+                                              customHierarchy: question.customHierarchy
+                                            });
+                                            setIsHierarchyModalOpen(true);
+                                          }}
+                                          className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-colors shadow-sm flex items-center gap-1 cursor-pointer"
+                                        >
+                                          <Edit2 className="w-3 h-3" />
+                                          Edit Options Tree
+                                        </button>
                                      </div>
                                      <div className="space-y-3">
                                        {(() => {
@@ -4612,8 +4619,9 @@ export default function FormCreator() {
                                                <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L1: {defaultLabels[0]}</label>
                                                <select
                                                  value={selectedValues.level1 || ""}
+                                                 disabled={isGlobalReadOnly}
                                                  onChange={(e) => handleLevelChange(1, e.target.value)}
-                                                 className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
+                                                 className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
                                                >
                                                  <option value="">Select Level 1</option>
                                                  {getLevel1Options(customH, question.type).map((opt: string) => (
@@ -4627,8 +4635,9 @@ export default function FormCreator() {
                                                <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L2: {defaultLabels[1]}</label>
                                                <select
                                                  value={selectedValues.level2 || ""}
+                                                 disabled={isGlobalReadOnly}
                                                  onChange={(e) => handleLevelChange(2, e.target.value)}
-                                                 className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
+                                                 className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
                                                >
                                                  <option value="">Select Level 2</option>
                                                  {getLevel2Options(selectedValues.level1 || "", customH, question.type).map((opt: string) => (
@@ -4642,8 +4651,9 @@ export default function FormCreator() {
                                                <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L3: {defaultLabels[2]}</label>
                                                <select
                                                  value={selectedValues.level3 || ""}
+                                                 disabled={isGlobalReadOnly}
                                                  onChange={(e) => handleLevelChange(3, e.target.value)}
-                                                 className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
+                                                 className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
                                                >
                                                  <option value="">Select Level 3</option>
                                                  {getLevel3Options(selectedValues.level1 || "", selectedValues.level2 || "", customH, question.type).map((opt: string) => (
@@ -4657,8 +4667,9 @@ export default function FormCreator() {
                                                <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L4: {defaultLabels[3]}</label>
                                                <select
                                                  value={selectedValues.level4 || ""}
+                                                 disabled={isGlobalReadOnly}
                                                  onChange={(e) => handleLevelChange(4, e.target.value)}
-                                                 className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
+                                                 className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
                                                >
                                                  <option value="">Select Level 4</option>
                                                  {getLevel4Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", customH, question.type).map((opt: string) => (
@@ -4672,8 +4683,9 @@ export default function FormCreator() {
                                                <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L5: {defaultLabels[4]}</label>
                                                <select
                                                  value={selectedValues.level5 || ""}
+                                                 disabled={isGlobalReadOnly}
                                                  onChange={(e) => handleLevelChange(5, e.target.value)}
-                                                 className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
+                                                 className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
                                                >
                                                  <option value="">Select Level 5</option>
                                                  {getLevel5Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4 || "", customH, question.type).map((opt: string) => (
@@ -4687,8 +4699,9 @@ export default function FormCreator() {
                                                <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L6: {defaultLabels[5]}</label>
                                                <select
                                                  value={selectedValues.level6 || ""}
+                                                 disabled={isGlobalReadOnly}
                                                  onChange={(e) => handleLevelChange(6, e.target.value)}
-                                                 className="w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500"
+                                                 className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
                                                >
                                                  <option value="">Select Level 6</option>
                                                  {getLevel6Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4 || "", selectedValues.level5 || "", customH, question.type).map((opt: string) => (
@@ -4711,6 +4724,7 @@ export default function FormCreator() {
                                     </label>
                                     <select
                                       value={selectedFileType}
+                                      disabled={isGlobalReadOnly}
                                       onChange={(e) =>
                                         updateQuestion(
                                           section.id,
@@ -4723,7 +4737,7 @@ export default function FormCreator() {
                                           }
                                         )
                                       }
-                                      className="w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm"
+                                      className={`w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-800 cursor-not-allowed opacity-75" : ""}`}
                                     >
                                       {fileTypeOptions.map((option) => (
                                         <option
@@ -4747,6 +4761,7 @@ export default function FormCreator() {
                                     <input
                                       type="checkbox"
                                       checked={question.required}
+                                      disabled={isGlobalReadOnly}
                                       onChange={(e) =>
                                         updateQuestion(
                                           section.id,
@@ -4756,7 +4771,7 @@ export default function FormCreator() {
                                           }
                                         )
                                       }
-                                      className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 transition-all"
+                                      className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 transition-all disabled:opacity-75"
                                     />
                                     <span className="ml-1.5 text-sm text-gray-700 dark:text-gray-300 group-hover:text-blue-700 font-small transition-colors">
                                       Required question
@@ -4769,13 +4784,14 @@ export default function FormCreator() {
                                   </label>
                                   <textarea
                                     value={question.suggestion || ""}
+                                    disabled={isGlobalReadOnly}
                                     onChange={(e) =>
                                       updateQuestion(section.id, question.id, {
                                         suggestion: e.target.value,
                                       })
                                     }
                                     placeholder="Suggestions or recommendations for this question"
-                                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-800 dark:text-gray-100"
+                                    className={`w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-800 dark:text-gray-100 ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-900 cursor-not-allowed opacity-75" : ""}`}
                                     rows={3}
                                   />
                                 </div>
@@ -4787,6 +4803,7 @@ export default function FormCreator() {
                                     </label>
                                     <select
                                       value={question.subParam1 || ""}
+                                      disabled={isGlobalReadOnly}
                                       onChange={(e) =>
                                         updateQuestion(
                                           section.id,
@@ -4796,7 +4813,7 @@ export default function FormCreator() {
                                           }
                                         )
                                       }
-                                      className="w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm dark:bg-gray-800 dark:text-gray-100"
+                                      className={`w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm dark:bg-gray-800 dark:text-gray-100 ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-900 cursor-not-allowed opacity-75" : ""}`}
                                     >
                                       <option value="">
                                         -- Select Parameter --
@@ -4821,6 +4838,7 @@ export default function FormCreator() {
                                     </label>
                                     <select
                                       value={question.subParam2 || ""}
+                                      disabled={isGlobalReadOnly}
                                       onChange={(e) =>
                                         updateQuestion(
                                           section.id,
@@ -4830,7 +4848,7 @@ export default function FormCreator() {
                                           }
                                         )
                                       }
-                                      className="w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm dark:bg-gray-800 dark:text-gray-100"
+                                      className={`w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm dark:bg-gray-800 dark:text-gray-100 ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-900 cursor-not-allowed opacity-75" : ""}`}
                                     >
                                       <option value="">
                                         -- Select Parameter --
@@ -4906,6 +4924,7 @@ export default function FormCreator() {
                                               <input
                                                 type="text"
                                                 value={option}
+                                                disabled={isGlobalReadOnly}
                                                 onChange={(e) =>
                                                   updateOption(
                                                     section.id,
@@ -4914,7 +4933,7 @@ export default function FormCreator() {
                                                     e.target.value
                                                   )
                                                 }
-                                                className="flex-1 px-3 py-2 border-2 border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all disabled:bg-gray-100 dark:bg-gray-700"
+                                                className={`flex-1 px-3 py-2 border-2 border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-800 cursor-not-allowed" : ""}`}
                                                 placeholder={`Option ${
                                                   index + 1
                                                 }`}
@@ -5216,7 +5235,7 @@ export default function FormCreator() {
                                       />
                                     </div>
                                   )}
-                                </fieldset>
+                                 </div>
                               </div>
                             </div>
                           </React.Fragment>

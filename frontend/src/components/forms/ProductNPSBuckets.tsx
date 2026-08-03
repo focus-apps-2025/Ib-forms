@@ -183,7 +183,7 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
               </label>
             </div>
 
-            <div className="max-w-md">
+            <div className="w-full">
               <SearchSelect
                 options={options}
                 value={currentValue}

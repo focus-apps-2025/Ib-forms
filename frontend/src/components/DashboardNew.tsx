@@ -702,16 +702,16 @@ export default function DashboardNew() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-6 md:p-8">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-3 sm:p-6 md:p-8">
       {/* Tenant Info Banner */}
       {currentTenant && (
-        <div className="mb-6 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/30 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-          <div className="flex items-center justify-between">
+        <div className="mb-4 sm:mb-6 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/30 border border-blue-200 dark:border-blue-800 rounded-xl p-3 sm:p-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
             <div>
-              <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
+              <h3 className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">
                 Your Tenant Information
               </h3>
-              <div className="flex items-center space-x-4 text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-2 sm:gap-4 text-xs sm:text-sm">
                 <div>
                   <span className="text-gray-600 dark:text-gray-400">
                     Business Name:
@@ -721,8 +721,10 @@ export default function DashboardNew() {
                   </span>
                 </div>
                 <div>
-                  
-                  <span className="font-medium text-gray-900 dark:text-gray-100">
+                  <span className="text-gray-600 dark:text-gray-400">
+                    Tenant ID:
+                  </span>{" "}
+                  <span className="font-medium text-gray-900 dark:text-gray-100 font-mono text-[11px]">
                     {currentTenant._id}
                   </span>
                 </div>
@@ -738,14 +740,14 @@ export default function DashboardNew() {
                   <span className="text-gray-600 dark:text-gray-400">
                     User Role:
                   </span>{" "}
-                  <span className="font-medium text-gray-900 dark:text-gray-100">
+                  <span className="font-medium text-gray-900 dark:text-gray-100 capitalize">
                     {user?.role}
                   </span>
                 </div>
               </div>
             </div>
             {currentTenant.slug && (
-              <div className="text-right">
+              <div className="text-left lg:text-right">
                 <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">
                   Customer Portal URL:
                 </p>
@@ -753,7 +755,7 @@ export default function DashboardNew() {
                   href={`https://forms.focusengineeringapp.com/${currentTenant.slug}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-sm font-medium text-blue-600 dark:text-blue-300 hover:text-blue-800 dark:hover:text-blue-200 hover:underline"
+                  className="text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-300 hover:text-blue-800 dark:hover:text-blue-200 hover:underline break-all"
                 >
                   {`https://forms.focusengineeringapp.com/${currentTenant.slug}`}
                 </a>
@@ -764,35 +766,35 @@ export default function DashboardNew() {
       )}
 
       {/* Main Dashboard Container */}
-      <div className="bg-white dark:bg-gray-700 rounded-2xl border border-gray-100 dark:border-gray-600 p-6">
+      <div className="bg-white dark:bg-gray-700 rounded-2xl border border-gray-100 dark:border-gray-600 p-4 sm:p-6">
         {/* Header with Breadcrumb */}
         <div className="mb-6">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div className="flex items-center">
               {showBackButton() && (
                 <button
                   onClick={handleBackToTenants}
-                  className="flex items-center text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 mr-4"
+                  className="flex items-center text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 mr-4 text-sm"
                 >
                   <ArrowLeft className="w-4 h-4 mr-1" />
                   Back to Tenants
                 </button>
               )}
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+              <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">
                 {getPageTitle()}
               </h2>
             </div>
             
             {/* Search Bar - Only show in forms view */}
             {showSearchBar() && (
-              <div className="relative w-96">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 dark:text-gray-500" />
+              <div className="relative w-full sm:w-72 md:w-96">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-gray-400 dark:text-gray-500" />
                 <input
                   type="text"
                   placeholder="Search forms..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 rounded-lg border-2 border-gray-400 dark:border-gray-500 bg-white dark:bg-gray-600 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition shadow-sm"
+                  className="w-full pl-9 sm:pl-10 pr-4 py-2 rounded-lg border-2 border-gray-300 dark:border-gray-500 bg-white dark:bg-gray-600 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition shadow-sm text-sm"
                 />
               </div>
             )}
@@ -800,53 +802,37 @@ export default function DashboardNew() {
 
           {/* Stats Summary - Only show in forms view */}
           {viewMode === "forms" && selectedTenant && tenantStats[selectedTenant._id] && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-              <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
+              <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-3 sm:p-4">
                 <div className="flex items-center">
                   <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400 mr-2" />
-                  <span className="text-sm text-gray-600 dark:text-gray-400">Total Forms</span>
+                  <span className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">Total Forms</span>
                 </div>
-                <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+                <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mt-1.5 sm:mt-2">
                   {tenantStats[selectedTenant._id].totalForms}
                 </p>
               </div>
-              <div className="bg-green-50 dark:bg-green-900/20 rounded-lg p-4">
+              <div className="bg-green-50 dark:bg-green-900/20 rounded-lg p-3 sm:p-4">
                 <div className="flex items-center">
                   <Users className="w-5 h-5 text-green-600 dark:text-green-400 mr-2" />
-                  <span className="text-sm text-gray-600 dark:text-gray-400">Total Responses</span>
+                  <span className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">Total Responses</span>
                 </div>
-                <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+                <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mt-1.5 sm:mt-2">
                   {tenantStats[selectedTenant._id].totalResponses}
                 </p>
               </div>
-              <div className="bg-purple-50 dark:bg-purple-900/20 rounded-lg p-4">
+              <div className="bg-purple-50 dark:bg-purple-900/20 rounded-lg p-3 sm:p-4">
                 <div className="flex items-center">
                   <Smile className="w-5 h-5 text-purple-600 dark:text-purple-400 mr-2" />
-                  <span className="text-sm text-gray-600 dark:text-gray-400">Promoter Score</span>
+                  <span className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">Promoter Score</span>
                 </div>
-                <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
+                <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mt-1.5 sm:mt-2">
                   {tenantStats[selectedTenant._id].promoterPercentage}%
                 </p>
               </div>
             </div>
           )}
         </div>
-
-        {/* Debug Info - Remove in production 
-        {process.env.NODE_ENV === 'development' && (
-          <div className="mb-4 p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg text-sm">
-            <p className="font-semibold">Debug Info:</p>
-            <p>User Role: {user?.role}</p>
-            <p>Is Superadmin: {isSuperAdmin ? 'Yes' : 'No'}</p>
-            <p>View Mode: {viewMode}</p>
-            <p>Selected Tenant: {selectedTenant?.companyName || 'None'}</p>
-            <p>Selected Tenant ID: {selectedTenant?._id || 'None'}</p>
-            <p>Selected Tenant Slug: {selectedTenant?.slug || 'None'}</p>
-            <p>Total Forms in System: {formsData?.forms?.length || 0}</p>
-            <p>Filtered Forms: {filteredForms.length}</p>
-          </div>
-        )}
-          */}
 
         {/* Content Area */}
         {viewMode === "tenants" ? renderTenantCards() : renderFormCards()}

@@ -44,7 +44,7 @@ export default function RadioImageQuestion({
   if (!question.options?.length) return null;
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
       {question.options.map((imageUrl) => (
         <label
           key={imageUrl}

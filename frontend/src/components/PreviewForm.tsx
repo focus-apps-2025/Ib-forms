@@ -1879,7 +1879,7 @@ export default function PreviewForm({
       <div
         className={`sticky top-0 z-40 border-b ${darkMode ? "border-slate-800 bg-slate-950/90" : "border-slate-200 bg-white/90"} backdrop-blur-xl transition-colors duration-300`}
       >
-        <div className="w-full max-w-full sm:max-w-3xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-3">
+        <div className="w-full max-w-full mx-auto px-4 sm:px-8 lg:px-12 py-3">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-6">
             <div className="flex flex-col flex-1 min-w-0 w-full sm:w-auto">
               <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
@@ -1989,7 +1989,7 @@ export default function PreviewForm({
 
       {/* Main Content */}
       <div className="relative py-4 sm:py-8">
-        <div className="w-full max-w-full sm:max-w-3xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="w-full max-w-full mx-auto px-4 sm:px-8 lg:px-12">
           {/* Top Location Status Banner */}
 
           <form

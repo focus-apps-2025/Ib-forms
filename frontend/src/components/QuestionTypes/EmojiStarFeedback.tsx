@@ -20,37 +20,37 @@ export default function EmojiStarFeedback({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-center gap-2">
+      <div className="flex items-center justify-center gap-1 sm:gap-2 flex-wrap">
         {Array.from({ length: 5 }).map((_, index) => (
           <button
             key={index}
             type="button"
             onClick={() => !readOnly && onChange((index + 1).toString())}
             disabled={readOnly}
-            className={`focus:outline-none transition-transform transform ${
+            className={`focus:outline-none transition-transform transform p-1 min-h-[44px] min-w-[44px] inline-flex items-center justify-center ${
               readOnly ? 'cursor-not-allowed' : 'hover:scale-125 cursor-pointer'
-            } ${index < currentValue ? 'scale-125' : 'opacity-60'}`}
+            } ${index < currentValue ? 'scale-110 sm:scale-125' : 'opacity-60'}`}
           >
-            <span className="text-4xl">{STAR_EMOJIS[index]}</span>
+            <span className="text-2xl sm:text-4xl">{STAR_EMOJIS[index]}</span>
           </button>
         ))}
       </div>
 
       {currentValue > 0 && (
         <div className="text-center">
-          <div className="text-lg font-semibold text-gray-900 dark:text-white">
+          <div className="text-base sm:text-lg font-semibold text-gray-900 dark:text-white">
             {STAR_LABELS[currentValue - 1]}
           </div>
-          <div className="text-sm text-gray-600 dark:text-gray-400">
+          <div className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
             {currentValue} out of 5 stars
           </div>
         </div>
       )}
 
-      <div className="grid grid-cols-5 gap-2 mt-6">
+      <div className="grid grid-cols-5 gap-1 sm:gap-2 mt-4 sm:mt-6">
         {STAR_LABELS.map((label) => (
           <div key={label} className="text-center">
-            <div className="text-xs text-gray-600 dark:text-gray-400">
+            <div className="text-[10px] sm:text-xs text-gray-600 dark:text-gray-400 truncate">
               {label}
             </div>
           </div>

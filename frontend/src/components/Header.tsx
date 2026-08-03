@@ -157,13 +157,13 @@ export default function Header() {
       <header
         className="fixed top-0 right-0 left-0 h-16 bg-white dark:bg-gray-900 border-b border-neutral-200 dark:border-gray-700 z-30 transition-all duration-300"
       >
-        <div className="flex items-center justify-between h-full px-6">
+        <div className="flex items-center justify-between h-full px-3 sm:px-6">
           {/* Left side - logo */}
-          <div className="flex items-center min-w-[200px]">
+          <div className="flex items-center min-w-0 sm:min-w-[200px]">
             {/* Mobile menu button */}
             <button
               onClick={toggleSidebar}
-              className="lg:hidden mr-4 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+              className="lg:hidden mr-2 sm:mr-4 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
             >
               {isMobileOpen ? (
                 <X className="w-6 h-6 text-gray-600 dark:text-gray-400" />
@@ -176,7 +176,7 @@ export default function Header() {
               <img
                 src={logo}
                 alt="Logo"
-                className="h-8 w-auto object-contain max-w-[150px]"
+                className="h-7 sm:h-8 w-auto object-contain max-w-[120px] sm:max-w-[150px]"
                 onError={(e) => {
                   (e.target as HTMLImageElement).style.display = 'none';
                 }}
@@ -213,7 +213,7 @@ export default function Header() {
           </nav>
 
           {/* Right side - theme toggle and user info */}
-          <div className="flex items-center justify-end gap-3 min-w-[200px]">
+          <div className="flex items-center justify-end gap-2 sm:gap-3 min-w-0 sm:min-w-[200px]">
             <button
               onClick={toggleDarkMode}
               className="p-2 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
@@ -263,89 +263,89 @@ export default function Header() {
             )}
           </div>
         </div>
+      </header>
 
-        {/* Mobile Navigation Drawer */}
-        <div 
-          className={`
-            fixed inset-0 bg-black/50 z-40 lg:hidden transition-opacity duration-300
-            ${isMobileOpen ? "opacity-100" : "opacity-0 pointer-events-none"}
-          `}
-          onClick={closeMobile}
-        />
-        <div 
-          className={`
-            fixed top-0 left-0 bottom-0 w-[280px] bg-white dark:bg-gray-900 z-50 lg:hidden transition-transform duration-300 ease-in-out border-r border-gray-200 dark:border-gray-700
-            ${isMobileOpen ? "translate-x-0" : "-translate-x-full"}
-          `}
-        >
-          <div className="flex flex-col h-full">
-            <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
-              <img
-                src={logo}
-                alt="Logo"
-                className="h-8 w-auto object-contain"
-              />
+      {/* Mobile Navigation Drawer */}
+      <div 
+        className={`
+          fixed inset-0 bg-black/50 z-40 lg:hidden transition-opacity duration-300
+          ${isMobileOpen ? "opacity-100" : "opacity-0 pointer-events-none"}
+        `}
+        onClick={closeMobile}
+      />
+      <div 
+        className={`
+          fixed top-0 left-0 bottom-0 w-[280px] max-w-[85vw] bg-white dark:bg-gray-900 z-50 lg:hidden transition-transform duration-300 ease-in-out border-r border-gray-200 dark:border-gray-700
+          ${isMobileOpen ? "translate-x-0" : "-translate-x-full"}
+        `}
+      >
+        <div className="flex flex-col h-full">
+          <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
+            <img
+              src={logo}
+              alt="Logo"
+              className="h-8 w-auto object-contain"
+            />
+            <button
+              onClick={closeMobile}
+              className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+            >
+              <X className="w-6 h-6 text-gray-600 dark:text-gray-400" />
+            </button>
+          </div>
+          
+          <nav className="flex-1 overflow-y-auto p-4 space-y-2">
+            {menuItems.map((item) => {
+              const isActive = location.pathname === item.path;
+              const Icon = item.icon;
+
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  onClick={closeMobile}
+                  className={`
+                    flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200
+                    ${
+                      isActive
+                        ? "bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-400 shadow-sm"
+                        : "text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
+                    }
+                  `}
+                >
+                  <Icon className="w-5 h-5 mr-3" />
+                  {item.title}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {isAuthenticated && (
+            <div className="p-4 border-t border-gray-200 dark:border-gray-700 space-y-3">
               <button
-                onClick={closeMobile}
-                className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+                onClick={() => {
+                  setShowProfileModal(true);
+                  closeMobile();
+                }}
+                className="flex items-center w-full px-4 py-3 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all"
               >
-                <X className="w-6 h-6 text-gray-600 dark:text-gray-400" />
+                <User className="w-5 h-5 mr-3" />
+                Profile Settings
+              </button>
+              <button
+                onClick={() => {
+                  handleLogout();
+                  closeMobile();
+                }}
+                className="flex items-center w-full px-4 py-3 rounded-xl text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all"
+              >
+                <LogOut className="w-5 h-5 mr-3" />
+                Sign Out
               </button>
             </div>
-            
-            <nav className="flex-1 overflow-y-auto p-4 space-y-2">
-              {menuItems.map((item) => {
-                const isActive = location.pathname === item.path;
-                const Icon = item.icon;
-
-                return (
-                  <Link
-                    key={item.path}
-                    to={item.path}
-                    onClick={closeMobile}
-                    className={`
-                      flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200
-                      ${
-                        isActive
-                          ? "bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-400 shadow-sm"
-                          : "text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
-                      }
-                    `}
-                  >
-                    <Icon className="w-5 h-5 mr-3" />
-                    {item.title}
-                  </Link>
-                );
-              })}
-            </nav>
-
-            {isAuthenticated && (
-              <div className="p-4 border-t border-gray-200 dark:border-gray-700 space-y-3">
-                <button
-                  onClick={() => {
-                    setShowProfileModal(true);
-                    closeMobile();
-                  }}
-                  className="flex items-center w-full px-4 py-3 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all"
-                >
-                  <User className="w-5 h-5 mr-3" />
-                  Profile Settings
-                </button>
-                <button
-                  onClick={() => {
-                    handleLogout();
-                    closeMobile();
-                  }}
-                  className="flex items-center w-full px-4 py-3 rounded-xl text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all"
-                >
-                  <LogOut className="w-5 h-5 mr-3" />
-                  Sign Out
-                </button>
-              </div>
-            )}
-          </div>
+          )}
         </div>
-      </header>
+      </div>
 
       <ProfileModal isOpen={showProfileModal} onClose={() => setShowProfileModal(false)} />
     </>

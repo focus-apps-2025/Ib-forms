@@ -419,19 +419,19 @@ export default function TenantManagement() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-primary-50 to-primary-100 rounded-xl p-6 border border-primary-200">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-primary-600 rounded-xl flex items-center justify-center shadow-lg">
-              <Building2 className="w-6 h-6 text-white" />
+      <div className="bg-gradient-to-r from-primary-50 to-primary-100 rounded-xl p-4 sm:p-6 border border-primary-200">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3 sm:gap-4">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary-600 rounded-xl flex items-center justify-center shadow-lg flex-shrink-0">
+              <Building2 className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-3xl font-bold text-primary-900 tracking-tight">
+              <h1 className="text-xl sm:text-3xl font-bold text-primary-900 tracking-tight">
                 Tenant Management
               </h1>
-              <p className="text-primary-600 mt-1 text-lg">
+              <p className="text-primary-600 mt-0.5 text-xs sm:text-base">
                 Manage all company branches and their admins
               </p>
             </div>
@@ -442,7 +442,7 @@ export default function TenantManagement() {
               setEditingTenant(null);
               setShowTenantModal(true);
             }}
-            className="bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-700 hover:to-primary-800 text-white font-semibold px-6 py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center gap-3 min-w-fit"
+            className="bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-700 hover:to-primary-800 text-white font-semibold px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2 sm:gap-3 w-full sm:w-auto"
           >
             <Plus className="w-5 h-5" />
             <span>Create Tenant</span>
@@ -451,16 +451,16 @@ export default function TenantManagement() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-neutral-200 dark:border-gray-700 p-6 shadow-sm">
+      <div className="bg-white dark:bg-gray-900 rounded-xl border border-neutral-200 dark:border-gray-700 p-4 sm:p-6 shadow-sm">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-8 h-8 bg-primary-100 rounded-lg flex items-center justify-center">
             <Search className="w-4 h-4 text-primary-600" />
           </div>
-          <h3 className="text-lg font-semibold text-primary-900">
+          <h3 className="text-base sm:text-lg font-semibold text-primary-900">
             Search & Filter
           </h3>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
           {/* Search */}
           <div className="relative">
             <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-primary-400" />
@@ -504,32 +504,32 @@ export default function TenantManagement() {
       </div>
 
       {/* Stats Section */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white dark:bg-gray-900 p-6 rounded-xl border border-neutral-200 dark:border-gray-700 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 bg-primary-100 rounded-lg flex items-center justify-center">
-            <Building2 className="w-6 h-6 text-primary-600" />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+        <div className="bg-white dark:bg-gray-900 p-4 sm:p-6 rounded-xl border border-neutral-200 dark:border-gray-700 shadow-sm flex items-center gap-4">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary-100 rounded-lg flex items-center justify-center flex-shrink-0">
+            <Building2 className="w-5 h-5 sm:w-6 sm:h-6 text-primary-600" />
           </div>
           <div>
-            <p className="text-sm font-medium text-neutral-500">Total Tenants</p>
-            <p className="text-2xl font-bold text-primary-900">{stats.total}</p>
+            <p className="text-xs sm:text-sm font-medium text-neutral-500">Total Tenants</p>
+            <p className="text-xl sm:text-2xl font-bold text-primary-900">{stats.total}</p>
           </div>
         </div>
-        <div className="bg-white dark:bg-gray-900 p-6 rounded-xl border border-neutral-200 dark:border-gray-700 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+        <div className="bg-white dark:bg-gray-900 p-4 sm:p-6 rounded-xl border border-neutral-200 dark:border-gray-700 shadow-sm flex items-center gap-4">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 bg-green-100 rounded-lg flex items-center justify-center flex-shrink-0">
             <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse" />
           </div>
           <div>
-            <p className="text-sm font-medium text-neutral-500">Active Tenants</p>
-            <p className="text-2xl font-bold text-green-600">{stats.active}</p>
+            <p className="text-xs sm:text-sm font-medium text-neutral-500">Active Tenants</p>
+            <p className="text-xl sm:text-2xl font-bold text-green-600">{stats.active}</p>
           </div>
         </div>
-        <div className="bg-white dark:bg-gray-900 p-6 rounded-xl border border-neutral-200 dark:border-gray-700 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center">
+        <div className="bg-white dark:bg-gray-900 p-4 sm:p-6 rounded-xl border border-neutral-200 dark:border-gray-700 shadow-sm flex items-center gap-4">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 bg-red-100 rounded-lg flex items-center justify-center flex-shrink-0">
             <div className="w-3 h-3 bg-red-500 rounded-full" />
           </div>
           <div>
-            <p className="text-sm font-medium text-neutral-500">Inactive Tenants</p>
-            <p className="text-2xl font-bold text-red-600">{stats.inactive}</p>
+            <p className="text-xs sm:text-sm font-medium text-neutral-500">Inactive Tenants</p>
+            <p className="text-xl sm:text-2xl font-bold text-red-600">{stats.inactive}</p>
           </div>
         </div>
       </div>
@@ -582,7 +582,7 @@ export default function TenantManagement() {
                 className="bg-white dark:bg-gray-900 rounded-xl border border-neutral-200 dark:border-gray-700 p-6 hover:shadow-lg hover:border-primary-200 transition-all duration-200 group"
               >
                 {/* Header */}
-                <div className="flex items-start justify-between mb-6">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-6">
                   <div className="flex items-start gap-4">
                     <div className="w-14 h-14 rounded-xl border border-primary-100 bg-primary-50 flex items-center justify-center shadow-sm group-hover:shadow-md transition-shadow overflow-hidden">
                       {tenantLogo ? (
@@ -1113,7 +1113,7 @@ export default function TenantManagement() {
                       Subscription Details
                     </h4>
                   </div>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="text-center p-4 bg-gradient-to-br from-neutral-50 to-neutral-100 rounded-xl border border-neutral-200 dark:border-gray-700">
                       <p className="text-xs font-semibold text-neutral-600 uppercase tracking-wide mb-1">
                         Plan
