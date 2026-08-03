@@ -103,27 +103,27 @@ export default function CustomerFormsList({
   return (
     <div className={`min-h-screen ${darkMode ? 'bg-slate-950 text-slate-200' : 'bg-slate-50 text-slate-700'} selection:bg-blue-500/30 transition-colors duration-300`}>
       <header className={`sticky top-0 z-50 border-b ${darkMode ? 'border-slate-800 bg-slate-950/80' : 'border-slate-200 bg-white/80'} backdrop-blur-xl transition-colors duration-300`}>
-        <div className="mx-auto max-w-[1400px] px-6 py-3 flex items-center justify-between gap-4">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-3 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded bg-blue-600 text-white shadow-lg shadow-blue-500/20">
               <FileText className="h-4 w-4" />
             </div>
-            <span className={`text-base font-black tracking-tighter uppercase ${darkMode ? 'text-white' : 'text-slate-900'}`}>
+            <span className={`text-sm sm:text-base font-black tracking-tighter uppercase ${darkMode ? 'text-white' : 'text-slate-900'}`}>
               Focus <span className={`text-blue-500 text-[9px] font-bold align-top border ${darkMode ? 'border-blue-500/30 bg-blue-500/10' : 'border-blue-200 bg-blue-50'} px-1 rounded ml-0.5`}>PRO</span>
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <div className="relative group">
               <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
                 <Search className={`h-3.5 w-3.5 ${darkMode ? 'text-slate-600' : 'text-slate-400'} group-focus-within:text-blue-500 transition-colors`} />
               </div>
               <input
                 type="text"
-                placeholder="Search resources..."
+                placeholder="Search..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-44 sm:w-56 ${
+                className={`w-32 sm:w-56 ${
                   darkMode 
                     ? 'bg-slate-900 border-slate-800 text-slate-200 placeholder-slate-700 focus:bg-slate-900' 
                     : 'bg-slate-100 border-slate-200 text-slate-900 placeholder-slate-400 focus:bg-white'
@@ -141,7 +141,7 @@ export default function CustomerFormsList({
         </div>
       </header>
 
-      <main className="relative px-6 pt-8 pb-20">
+      <main className="relative px-4 sm:px-6 pt-6 sm:pt-8 pb-16 sm:pb-20">
         <div className="mx-auto max-w-[1400px]">
           <div className="flex items-center justify-between mb-6">
             <div className="flex flex-col gap-0.5">
@@ -172,7 +172,7 @@ export default function CustomerFormsList({
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
               {forms.map((form) => (
                 <Link
                   key={form.id}

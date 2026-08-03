@@ -72,7 +72,7 @@ export default function SectionContent({
           <div
             key={q.id}
             className={`transition-all duration-500 ${
-              q.showWhen ? "ml-4 pl-4 border-l-2 border-blue-500/20 py-1" : ""
+              q.showWhen ? "ml-1.5 sm:ml-4 pl-2 sm:pl-4 border-l-2 border-blue-500/20 py-1" : ""
             }`}
           >
             <QuestionRenderer
@@ -90,11 +90,11 @@ export default function SectionContent({
             />
 
             {(q.type === "radio" || q.type === "yesNoNA") && answers[q.id] && (
-              <div className="mt-6 ml-4 space-y-6 animate-in fade-in slide-in-from-left-2 duration-500">
+              <div className="mt-4 sm:mt-6 ml-2 sm:ml-4 space-y-4 sm:space-y-6 animate-in fade-in slide-in-from-left-2 duration-500">
                 {getFollowUpQuestionsForOption(q.id, answers[q.id]).map((fq) => (
                   <div
                     key={fq.id}
-                    className={`pl-5 border-l-2 border-emerald-500/20 py-4 rounded-r-2xl transition-colors ${darkMode ? 'bg-emerald-500/5' : 'bg-emerald-50/30'}`}
+                    className={`pl-3 sm:pl-5 border-l-2 border-emerald-500/20 py-3 sm:py-4 rounded-r-2xl transition-colors ${darkMode ? 'bg-emerald-500/5' : 'bg-emerald-50/30'}`}
                   >
                     <QuestionRenderer
                       question={fq}
@@ -115,12 +115,12 @@ export default function SectionContent({
             )}
 
             {q.type === "checkbox" && Array.isArray(answers[q.id]) && (
-              <div className="mt-6 ml-4 space-y-6 animate-in fade-in slide-in-from-left-2 duration-500">
+              <div className="mt-4 sm:mt-6 ml-2 sm:ml-4 space-y-4 sm:space-y-6 animate-in fade-in slide-in-from-left-2 duration-500">
                 {answers[q.id].map((selectedOption: string) =>
                   getFollowUpQuestionsForOption(q.id, selectedOption).map((fq) => (
                     <div
                       key={fq.id}
-                      className={`pl-5 border-l-2 border-emerald-500/20 py-4 rounded-r-2xl transition-colors ${darkMode ? 'bg-emerald-500/5' : 'bg-emerald-50/30'}`}
+                      className={`pl-3 sm:pl-5 border-l-2 border-emerald-500/20 py-3 sm:py-4 rounded-r-2xl transition-colors ${darkMode ? 'bg-emerald-500/5' : 'bg-emerald-50/30'}`}
                     >
                       <QuestionRenderer
                         question={fq}
