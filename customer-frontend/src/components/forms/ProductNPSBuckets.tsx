@@ -125,7 +125,7 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
 
   const isService = questionType?.startsWith("service");
 
-  const defaultLabels = questionType === "serviceNPSTGRBuckets"
+  const defaultLabels = (questionType === "serviceNPSTGRBuckets" || questionType === "productNPSTGRBuckets")
     ? [
         "Positive Driver Groups",
         "Sub Drivers",
