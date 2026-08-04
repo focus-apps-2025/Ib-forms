@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Plus, Trash2, X, Save, Edit2, Check, Eye, EyeOff } from "lucide-react";
-import { PRODUCT_NPS_HIERARCHY, SERVICE_NPS_TGR_HIERARCHY, SERVICE_NPS_TGW_HIERARCHY } from "../../config/npsHierarchy";
+import { PRODUCT_NPS_HIERARCHY, PRODUCT_NPS_TGW_HIERARCHY, PRODUCT_NPS_TGR_HIERARCHY, SERVICE_NPS_TGR_HIERARCHY, SERVICE_NPS_TGW_HIERARCHY } from "../../config/npsHierarchy";
 
 interface TreeNode {
   id: string;
@@ -164,7 +164,11 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
           ? SERVICE_NPS_TGR_HIERARCHY
           : questionType === "serviceNPSTGWBuckets"
             ? SERVICE_NPS_TGW_HIERARCHY
-            : PRODUCT_NPS_HIERARCHY
+            : questionType === "productNPSTGRBuckets"
+              ? PRODUCT_NPS_TGR_HIERARCHY
+              : questionType === "productNPSTGWBuckets"
+                ? PRODUCT_NPS_TGW_HIERARCHY
+                : PRODUCT_NPS_HIERARCHY
       );
       setTree(hierarchyToTree(activeHierarchy));
       setSelectedPath(["", "", "", "", ""]);
@@ -175,22 +179,22 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
 
   if (!isOpen) return null;
 
-  const defaultLabels = questionType === "serviceNPSTGRBuckets"
+  const defaultLabels = (questionType === "serviceNPSTGRBuckets" || questionType === "productNPSTGRBuckets")
     ? [
-        "Positive Driver Groups (L1)",
-        "Sub Drivers (L2)",
-        "Probing Questions (L3)",
-        "Answers (L4)",
-        "Details (L5)",
-        "Final Options (L6)"
+        "Positive driver group (L2)",
+        "Sub driver (L3)",
+        "L4 Probing Questions",
+        "L5 Probing Questions",
+        "L6 Probing Questions",
+        "L6 Probing Questions"
       ]
     : [
-        "Complaint Groups (L1)",
-        "Sub-complaints (L2)",
-        "Probing Questions (L3)",
-        "Answers (L4)",
-        "Details (L5)",
-        "Final Options (L6)"
+        "Complaint group (L2)",
+        "Sub Complaint (L3)",
+        "L4 Probing questions",
+        "L5 Probing Questions",
+        "L6 Probing Questions",
+        "L6 Probing Questions"
       ];
 
   const getChildrenList = (level: number): TreeNode[] => {
@@ -565,7 +569,11 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
                   ? SERVICE_NPS_TGR_HIERARCHY
                   : questionType === "serviceNPSTGWBuckets"
                     ? SERVICE_NPS_TGW_HIERARCHY
-                    : PRODUCT_NPS_HIERARCHY;
+                    : questionType === "productNPSTGRBuckets"
+                      ? PRODUCT_NPS_TGR_HIERARCHY
+                      : questionType === "productNPSTGWBuckets"
+                        ? PRODUCT_NPS_TGW_HIERARCHY
+                        : PRODUCT_NPS_HIERARCHY;
                 setTree(hierarchyToTree(defaultHierarchy));
                 setSelectedPath(["", "", "", "", ""]);
               }

@@ -4577,28 +4577,28 @@ export default function FormCreator() {
                                          if (!selectedValues.level1 && level1Options.length > 0) {
                                            const defaultLevel1 = level1Options[0];
                                            const level2Options = getLevel2Options(defaultLevel1, customH, question.type);
-                                           selectedValues = {
+                                         selectedValues = {
                                              level1: defaultLevel1,
                                              level2: level2Options.length > 0 ? level2Options[0] : undefined,
                                            };
                                          }
                                          
-                                         const defaultLabels = question.type === "serviceNPSTGRBuckets"
+                                         const defaultLabels = (question.type === "serviceNPSTGRBuckets" || question.type === "productNPSTGRBuckets")
                                            ? [
-                                               "Positive Driver Groups",
-                                               "Sub Drivers",
-                                               "Probing Questions",
-                                               "Answers",
-                                               "Details",
-                                               "Final Options"
+                                               "Positive driver group (L2)",
+                                               "Sub driver (L3)",
+                                               "L4 Probing Questions",
+                                               "L5 Probing Questions",
+                                               "L6 Probing Questions",
+                                               "L6 Probing Questions"
                                              ]
                                            : [
-                                               "Complaint Groups",
-                                               "Sub-complaints",
-                                               "Probing Questions",
-                                               "Initial Answers",
-                                               "Secondary Details",
-                                               "Final Options"
+                                               "Complaint group (L2)",
+                                               "Sub Complaint (L3)",
+                                               "L4 Probing questions",
+                                               "L5 Probing Questions",
+                                               "L6 Probing Questions",
+                                               "L6 Probing Questions"
                                              ];
 
                                          const handleLevelChange = (levelNum: number, value: string) => {
@@ -4616,7 +4616,7 @@ export default function FormCreator() {
                                            <>
                                              {/* Level 1 */}
                                              <div>
-                                               <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L1: {defaultLabels[0]}</label>
+                                               <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">{defaultLabels[0]}</label>
                                                <select
                                                  value={selectedValues.level1 || ""}
                                                  disabled={isGlobalReadOnly}

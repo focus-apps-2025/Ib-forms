@@ -1729,23 +1729,23 @@ export const MultipleChoiceFormBuilder: React.FC<
                                     };
                                   }
                                   
-                                  const defaultLabels = question.type === "serviceNPSTGRBuckets"
-                                    ? [
-                                        "Positive Driver Groups",
-                                        "Sub Drivers",
-                                        "Probing Questions",
-                                        "Answers",
-                                        "Details",
-                                        "Final Options"
-                                      ]
-                                    : [
-                                        "Complaint Groups",
-                                        "Sub-complaints",
-                                        "Probing Questions",
-                                        "Initial Answers",
-                                        "Secondary Details",
-                                        "Final Options"
-                                      ];
+                                  const defaultLabels = (question.type === "serviceNPSTGRBuckets" || question.type === "productNPSTGRBuckets")
+                                     ? [
+                                         "Positive driver group (L2)",
+                                         "Sub driver (L3)",
+                                         "L4 Probing Questions",
+                                         "L5 Probing Questions",
+                                         "L6 Probing Questions",
+                                         "L6 Probing Questions"
+                                       ]
+                                     : [
+                                         "Complaint group (L2)",
+                                         "Sub Complaint (L3)",
+                                         "L4 Probing questions",
+                                         "L5 Probing Questions",
+                                         "L6 Probing Questions",
+                                         "L6 Probing Questions"
+                                       ];
 
                                   const handleLevelChange = (levelNum: number, value: string) => {
                                     const newValues = { ...selectedValues };
@@ -1761,7 +1761,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                                   return (
                                     <>
                                       <div>
-                                        <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L1: {defaultLabels[0]}</label>
+                                        <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">{defaultLabels[0]}</label>
                                         <select
                                           value={selectedValues.level1 || ""}
                                           onChange={(e) => handleLevelChange(1, e.target.value)}
@@ -1777,7 +1777,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                                       {/* Level 2 */}
                                       {selectedValues.level1 && getLevel2Options(selectedValues.level1, customH, question.type).length > 0 && (
                                         <div>
-                                          <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L2: {defaultLabels[1]}</label>
+                                          <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">{defaultLabels[1]}</label>
                                           <select
                                             value={selectedValues.level2 || ""}
                                             onChange={(e) => handleLevelChange(2, e.target.value)}
@@ -1794,7 +1794,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                                       {/* Level 3 */}
                                       {selectedValues.level2 && getLevel3Options(selectedValues.level1 || "", selectedValues.level2, customH, question.type).length > 0 && (
                                         <div>
-                                          <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L3: {defaultLabels[2]}</label>
+                                          <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">{defaultLabels[2]}</label>
                                           <select
                                             value={selectedValues.level3 || ""}
                                             onChange={(e) => handleLevelChange(3, e.target.value)}
@@ -1811,7 +1811,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                                       {/* Level 4 */}
                                       {selectedValues.level3 && getLevel4Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3, customH, question.type).length > 0 && (
                                         <div>
-                                          <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L4: {defaultLabels[3]}</label>
+                                          <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">{defaultLabels[3]}</label>
                                           <select
                                             value={selectedValues.level4 || ""}
                                             onChange={(e) => handleLevelChange(4, e.target.value)}
@@ -1828,7 +1828,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                                       {/* Level 5 */}
                                       {selectedValues.level4 && getLevel5Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4, customH, question.type).length > 0 && (
                                         <div>
-                                          <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L5: {defaultLabels[4]}</label>
+                                          <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">{defaultLabels[4]}</label>
                                           <select
                                             value={selectedValues.level5 || ""}
                                             onChange={(e) => handleLevelChange(5, e.target.value)}
@@ -1845,7 +1845,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                                       {/* Level 6 */}
                                       {selectedValues.level5 && getLevel6Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4 || "", selectedValues.level5, customH, question.type).length > 0 && (
                                         <div>
-                                          <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L6: {defaultLabels[5]}</label>
+                                          <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">{defaultLabels[5]}</label>
                                           <select
                                             value={selectedValues.level6 || ""}
                                             onChange={(e) => handleLevelChange(6, e.target.value)}

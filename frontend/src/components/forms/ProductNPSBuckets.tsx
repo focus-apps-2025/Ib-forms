@@ -123,22 +123,22 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
 
   const isService = questionType?.startsWith("service");
 
-  const defaultLabels = questionType === "serviceNPSTGRBuckets"
+  const defaultLabels = (questionType === "serviceNPSTGRBuckets" || questionType === "productNPSTGRBuckets")
     ? [
-        "Positive Driver Groups",
-        "Sub Drivers",
-        "Probing Questions",
-        "Answers",
-        "Details",
-        "Final Options"
+        "Positive driver group (L2)",
+        "Sub driver (L3)",
+        "L4 Probing Questions",
+        "L5 Probing Questions",
+        "L6 Probing Questions",
+        "L6 Probing Questions"
       ]
     : [
-        "Complaint Groups",
-        "Sub-complaints",
-        "Probing Questions",
-        "Initial Answers",
-        "Secondary Details",
-        "Final Options"
+        "Complaint group (L2)",
+        "Sub Complaint (L3)",
+        "L4 Probing questions",
+        "L5 Probing Questions",
+        "L6 Probing Questions",
+        "L6 Probing Questions"
       ];
 
   const renderLevel = (
@@ -179,7 +179,7 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <label className="text-[9px] font-bold text-gray-400 uppercase tracking-tight">
-                L{num}: {label}
+                {label}
               </label>
             </div>
 

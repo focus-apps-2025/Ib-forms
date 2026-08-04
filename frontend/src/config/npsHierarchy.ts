@@ -185,6 +185,146 @@ export const PRODUCT_NPS_HIERARCHY = {
     },
 };
 
+
+
+export const PRODUCT_NPS_TGW_HIERARCHY: Record<string, any> = {
+    "Brake issues": {
+        level2: ["Brakes less effective", "Disk Pad Life is short", "Drum brake sound", "Lever play adjustment not proper", "Wheel locking issue"],
+        level3: {
+            "Brakes less effective": ["Drum brake", "Disk brake"],
+            "Disk Pad Life is short": ["Drum brake", "Disk brake"],
+            "Drum brake sound": ["Drum brake", "Disk brake"],
+            "Lever play adjustment not proper": ["Drum brake", "Disk brake"],
+            "Wheel locking issue": ["Drum brake", "Disk brake"],
+        },
+        level4: {
+            "Brakes less effective": { "Drum brake": ["Front", "Rear", "Both"], "Disk brake": ["Front", "Rear", "Both"] },
+            "Disk Pad Life is short": { "Drum brake": ["Front", "Rear", "Both"], "Disk brake": ["Front", "Rear", "Both"] },
+            "Drum brake sound": { "Drum brake": ["Front", "Rear", "Both"], "Disk brake": ["Front", "Rear", "Both"] },
+            "Lever play adjustment not proper": { "Drum brake": ["Front", "Rear", "Both"], "Disk brake": ["Front", "Rear", "Both"] },
+            "Wheel locking issue": { "Drum brake": ["Front", "Rear", "Both"], "Disk brake": ["Front", "Rear", "Both"] },
+        },
+    },
+    "Battery issues": {
+        level2: ["Acid leak", "Battery Drain out", "Battery self discharge", "Rust / Corrosion on terminals", "Vehicle starting problem"],
+        level3: {
+            "Acid leak": ["OEM battery", "Local battery"],
+            "Battery Drain out": ["OEM battery", "Local battery"],
+            "Battery self discharge": ["OEM battery", "Local battery"],
+            "Rust / Corrosion on terminals": ["OEM battery", "Local battery"],
+            "Vehicle starting problem": ["OEM battery", "Local battery"],
+        },
+        level4: {
+            "Acid leak": { "OEM battery": ["Less than 6 months", "6-12 months", "12-18 months", "18-24 months", "More than 24 months"], "Local battery": ["Less than 6 months", "6-12 months", "12-18 months", "18-24 months", "More than 24 months"] },
+            "Battery Drain out": { "OEM battery": ["Less than 6 months", "6-12 months", "12-18 months", "18-24 months", "More than 24 months"], "Local battery": ["Less than 6 months", "6-12 months", "12-18 months", "18-24 months", "More than 24 months"] },
+            "Battery self discharge": { "OEM battery": ["Less than 6 months", "6-12 months", "12-18 months", "18-24 months", "More than 24 months"], "Local battery": ["Less than 6 months", "6-12 months", "12-18 months", "18-24 months", "More than 24 months"] },
+            "Rust / Corrosion on terminals": { "OEM battery": ["Less than 6 months", "6-12 months", "12-18 months", "18-24 months", "More than 24 months"], "Local battery": ["Less than 6 months", "6-12 months", "12-18 months", "18-24 months", "More than 24 months"] },
+            "Vehicle starting problem": { "OEM battery": ["Less than 6 months", "6-12 months", "12-18 months", "18-24 months", "More than 24 months"], "Local battery": ["Less than 6 months", "6-12 months", "12-18 months", "18-24 months", "More than 24 months"] },
+        },
+    },
+    "Engine issues": {
+        level2: ["Engine Noise", "Engine Overheating", "Engine Oil Leakage", "Engine Starting Problem", "Engine missing / Jerk"],
+        level3: {
+            "Engine Noise": ["Right Side", "Left Side", "Head Side", "Silencer Side"],
+            "Engine Oil Leakage": ["Right Side", "Left Side", "Head Side", "Center"],
+            "Engine Starting Problem": ["Morning starting problem", "Frequent starting problem"],
+            "Engine missing / Jerk": ["During initial pickup", "While riding"],
+        },
+    },
+    "Parts not available": {
+        level2: ["Body panels", "Electrical parts", "Engine parts", "Cables", "Switches", "Sensors"],
+    },
+    "Pick up problem": {
+        level2: ["Low pick up", "Vehicle not pulling load", "Vehicle struggling on inclined road"],
+    },
+    "Running off": {
+        level2: ["Vehicle stopping in idle", "Vehicle stopping while running", "Vehicle stopping on speed breaker"],
+    },
+    "Plug issue": {
+        level2: ["Spark plug getting short frequently", "Carbon fouling in spark plug"],
+    },
+    "Accident vehicle": {
+        level2: ["Major accident", "Minor accident", "Frame bending", "Fork bending"],
+    },
+    "Body parts": {
+        level2: [
+            "Panel gap",
+            "Color fading",
+            "Sticker peeling",
+            "Rusting",
+            "Water entry in headlight / indicator",
+            "Scratches on panels",
+            "Parts breakage",
+            "Vibration from body panels",
+        ],
+    },
+    "Chassis related": {
+        level2: ["Handle bar pulling one side", "Handle bar shaking / wobbling", "Hard steering", "Squeaking noise from chassis"],
+    },
+    "Chain / Sprocket": {
+        level2: ["Chain noise", "Chain getting loose frequently", "Sprocket worn out early", "Chain breaking", "Rusting in chain"],
+    },
+    "Display / Speedometer": {
+        level2: [
+            "Display going blank",
+            "Moisture inside display",
+            "Scratches on glass",
+            "Speed not showing",
+            "Fuel gauge not working properly",
+            "Buttons not working",
+        ],
+    },
+    "Electrical / Wiring": {
+        level2: [
+            "Wiring harness short circuit",
+            "Rodent bite / rat bite",
+            "Horn not working",
+            "Indicator not working",
+            "Self starter not working",
+            "Headlight bulb fusing frequently",
+            "Switch not working",
+        ],
+    },
+    "Key / Lock": {
+        level2: ["Key not turning", "Ignition lock jammed", "Seat lock not opening", "Fuel tank lock issue"],
+    },
+    "Suspension": {
+        level2: [
+            "Front fork oil leakage",
+            "Front suspension hard",
+            "Front suspension bottoming out",
+            "Rear shock absorber hard",
+            "Rear shock absorber oil leak",
+            "Squeaking noise from suspension",
+        ],
+        level3: {
+            "Squeaking noise from suspension": ["Front", "Rear", "Both"],
+        },
+    },
+    "Tire / Wheel": {
+        level2: ["Tire wobbling", "Air leak / frequent puncture", "Uneven tire wear", "Alloy wheel crack / bend", "Spokes breaking"],
+        level3: {
+            "Tire wobbling": ["Front", "Rear", "Both"],
+            "Air leak / frequent puncture": ["Front", "Rear", "Both"],
+            "Uneven tire wear": ["Front", "Rear", "Both"],
+            "Alloy wheel crack / bend": ["Front", "Rear", "Both"],
+            "Spokes breaking": ["Front", "Rear", "Both"],
+        },
+    },
+    "Vehicle not starting": {
+        level2: ["Self start not working", "Kick start not working", "Dead battery", "No spark"],
+    },
+    "Vibration": {
+        level2: ["Handlebar vibration", "Footrest vibration", "Seat vibration", "Overall vehicle vibration"],
+    },
+    "Water wash": {
+        level2: ["Not clean", "Water entered display", "Water entered engine"],
+    },
+    "Wheel lock": {
+        level2: ["Front wheel lock", "Rear wheel lock"],
+    },
+};
+
 export const SERVICE_NPS_TGR_HIERARCHY: Record<string, any> = {
     "Resolution of Problem": {
         level2: ["Resolving the reported issues in First Time Right", "Faster Resolution of issues", "Based on Past Experience"]
@@ -465,6 +605,7 @@ export const PRODUCT_NPS_TGR_HIERARCHY: Record<string, any> = {
 const getActiveHierarchy = (customHierarchy?: any, questionType?: string): Record<string, any> => {
     if (customHierarchy) return customHierarchy;
     if (questionType === "productNPSTGRBuckets") return PRODUCT_NPS_TGR_HIERARCHY;
+    if (questionType === "productNPSTGWBuckets") return PRODUCT_NPS_TGW_HIERARCHY;
     if (questionType === "serviceNPSTGRBuckets") return SERVICE_NPS_TGR_HIERARCHY;
     if (questionType === "serviceNPSTGWBuckets") return SERVICE_NPS_TGW_HIERARCHY;
     return PRODUCT_NPS_HIERARCHY;
