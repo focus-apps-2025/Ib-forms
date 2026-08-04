@@ -63,6 +63,7 @@ const FollowUpQuestionSchema = new mongoose.Schema({
       'yesNoNA',
       // Hierarchy types
       'productNPSTGWBuckets', 'productNPSTGRBuckets', 'serviceNPSTGRBuckets', 'serviceNPSTGWBuckets',
+      'custom-hierarchy', 'hierarchical-choice',
       // Feedback types
       'slider-feedback', 'emoji-star-feedback', 'emoji-reaction-feedback', 'rating-number', 'satisfaction-rating',
       // Legacy types for backward compatibility (will be migrated)
@@ -304,7 +305,12 @@ const normalizeQuestionType = (type) => {
     'servicenpstgrbuckets': 'serviceNPSTGRBuckets',
     'service-nps-tgr-buckets': 'serviceNPSTGRBuckets',
     'servicenpstgwbuckets': 'serviceNPSTGWBuckets',
-    'service-nps-tgw-buckets': 'serviceNPSTGWBuckets'
+    'service-nps-tgw-buckets': 'serviceNPSTGWBuckets',
+    'custom-hierarchy': 'custom-hierarchy',
+    'customhierarchy': 'custom-hierarchy',
+    'hierarchical-choice': 'custom-hierarchy',
+    'hierarchicalchoice': 'custom-hierarchy',
+    'hierarchical multiple choice': 'custom-hierarchy'
   };
   
   // First try exact match after normalization

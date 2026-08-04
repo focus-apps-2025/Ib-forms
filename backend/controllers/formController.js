@@ -220,7 +220,12 @@ export const createForm = async (req, res) => {
         'servicenpstgrbuckets': 'serviceNPSTGRBuckets',
         'service-nps-tgr-buckets': 'serviceNPSTGRBuckets',
         'servicenpstgwbuckets': 'serviceNPSTGWBuckets',
-        'service-nps-tgw-buckets': 'serviceNPSTGWBuckets'
+        'service-nps-tgw-buckets': 'serviceNPSTGWBuckets',
+        'custom-hierarchy': 'custom-hierarchy',
+        'customhierarchy': 'custom-hierarchy',
+        'hierarchical-choice': 'custom-hierarchy',
+        'hierarchicalchoice': 'custom-hierarchy',
+        'hierarchical multiple choice': 'custom-hierarchy'
       };
       
       if (question?.type) {
@@ -916,7 +921,12 @@ export const updateForm = async (req, res) => {
         'servicenpstgrbuckets': 'serviceNPSTGRBuckets',
         'service-nps-tgr-buckets': 'serviceNPSTGRBuckets',
         'servicenpstgwbuckets': 'serviceNPSTGWBuckets',
-        'service-nps-tgw-buckets': 'serviceNPSTGWBuckets'
+        'service-nps-tgw-buckets': 'serviceNPSTGWBuckets',
+        'custom-hierarchy': 'custom-hierarchy',
+        'customhierarchy': 'custom-hierarchy',
+        'hierarchical-choice': 'custom-hierarchy',
+        'hierarchicalchoice': 'custom-hierarchy',
+        'hierarchical multiple choice': 'custom-hierarchy'
       };
       
       if (question?.type) {
