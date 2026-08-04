@@ -692,6 +692,11 @@ export default function QuestionRenderer({
       case "productNPSTGRBuckets":
       case "serviceNPSTGRBuckets":
       case "serviceNPSTGWBuckets":
+      case "custom-hierarchy":
+      case "customhierarchy":
+      case "hierarchical-choice":
+      case "hierarchicalchoice":
+      case "hierarchical multiple choice":
         return (
           <div className="space-y-1">
             <ProductNPSBuckets

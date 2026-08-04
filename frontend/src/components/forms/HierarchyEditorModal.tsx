@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Plus, Trash2, X, Save, Edit2, Check, Eye, EyeOff } from "lucide-react";
-import { PRODUCT_NPS_HIERARCHY, PRODUCT_NPS_TGW_HIERARCHY, PRODUCT_NPS_TGR_HIERARCHY, SERVICE_NPS_TGR_HIERARCHY, SERVICE_NPS_TGW_HIERARCHY } from "../../config/npsHierarchy";
+import { PRODUCT_NPS_HIERARCHY, PRODUCT_NPS_TGW_HIERARCHY, PRODUCT_NPS_TGR_HIERARCHY, SERVICE_NPS_TGR_HIERARCHY, SERVICE_NPS_TGW_HIERARCHY, DEFAULT_CUSTOM_HIERARCHY } from "../../config/npsHierarchy";
 
 interface TreeNode {
   id: string;
@@ -14,7 +14,7 @@ interface HierarchyEditorModalProps {
   onClose: () => void;
   hierarchy: any;
   onSave: (newHierarchy: any) => void;
-  questionType: "productNPSTGWBuckets" | "productNPSTGRBuckets" | "serviceNPSTGRBuckets" | "serviceNPSTGWBuckets";
+  questionType?: string;
   questionText: string;
 }
 
@@ -159,7 +159,7 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      const activeHierarchy = hierarchy || (
+      const activeHierarchy = (hierarchy && Object.keys(hierarchy).length > 0) ? hierarchy : (
         questionType === "serviceNPSTGRBuckets"
           ? SERVICE_NPS_TGR_HIERARCHY
           : questionType === "serviceNPSTGWBuckets"
@@ -168,7 +168,9 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
               ? PRODUCT_NPS_TGR_HIERARCHY
               : questionType === "productNPSTGWBuckets"
                 ? PRODUCT_NPS_TGW_HIERARCHY
-                : PRODUCT_NPS_HIERARCHY
+                : (questionType === "custom-hierarchy" || questionType === "hierarchical-choice")
+                  ? DEFAULT_CUSTOM_HIERARCHY
+                  : PRODUCT_NPS_HIERARCHY
       );
       setTree(hierarchyToTree(activeHierarchy));
       setSelectedPath(["", "", "", "", ""]);
@@ -179,23 +181,34 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
 
   if (!isOpen) return null;
 
-  const defaultLabels = (questionType === "serviceNPSTGRBuckets" || questionType === "productNPSTGRBuckets")
+  const isCustom = questionType === "custom-hierarchy" || questionType === "hierarchical-choice";
+
+  const defaultLabels = isCustom
     ? [
-        "Positive driver group (L2)",
-        "Sub driver (L3)",
-        "L4 Probing Questions",
-        "L5 Probing Questions",
-        "L6 Probing Questions",
-        "L6 Probing Questions"
+        "Level 1 (Main Category)",
+        "Level 2 (Sub Option)",
+        "Level 3 (Sub Option)",
+        "Level 4 (Sub Option)",
+        "Level 5 (Sub Option)",
+        "Level 6 (Sub Option)"
       ]
-    : [
-        "Complaint group (L2)",
-        "Sub Complaint (L3)",
-        "L4 Probing questions",
-        "L5 Probing Questions",
-        "L6 Probing Questions",
-        "L6 Probing Questions"
-      ];
+    : (questionType === "serviceNPSTGRBuckets" || questionType === "productNPSTGRBuckets")
+      ? [
+          "Positive driver group (L2)",
+          "Sub driver (L3)",
+          "L4 Probing Questions",
+          "L5 Probing Questions",
+          "L6 Probing Questions",
+          "L6 Probing Questions"
+        ]
+      : [
+          "Complaint group (L2)",
+          "Sub Complaint (L3)",
+          "L4 Probing questions",
+          "L5 Probing Questions",
+          "L6 Probing Questions",
+          "L6 Probing Questions"
+        ];
 
   const getChildrenList = (level: number): TreeNode[] => {
     if (level === 1) return tree;
@@ -573,7 +586,9 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
                       ? PRODUCT_NPS_TGR_HIERARCHY
                       : questionType === "productNPSTGWBuckets"
                         ? PRODUCT_NPS_TGW_HIERARCHY
-                        : PRODUCT_NPS_HIERARCHY;
+                        : (questionType === "custom-hierarchy" || questionType === "hierarchical-choice")
+                          ? DEFAULT_CUSTOM_HIERARCHY
+                          : PRODUCT_NPS_HIERARCHY;
                 setTree(hierarchyToTree(defaultHierarchy));
                 setSelectedPath(["", "", "", "", ""]);
               }

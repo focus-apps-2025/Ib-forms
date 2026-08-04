@@ -24,6 +24,7 @@ export const questionTypes = [
   { value: "productNPSTGRBuckets", label: "Product NPS TGR Buckets" },
   { value: "serviceNPSTGRBuckets", label: "Service NPS TGR Buckets" },
   { value: "serviceNPSTGWBuckets", label: "Service NPS TGW Buckets" },
+  { value: "custom-hierarchy", label: "Hierarchical Multiple Choice" },
 ] as const;
 
 export type QuestionType = (typeof questionTypes)[number]["value"];

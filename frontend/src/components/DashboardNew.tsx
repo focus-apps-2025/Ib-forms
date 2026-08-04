@@ -561,15 +561,22 @@ export default function DashboardNew() {
                 <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-lg group-hover:scale-110 transition-transform">
                   <FileText className="w-6 h-6 text-blue-600 dark:text-blue-400" />
                 </div>
-                <span
-                  className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${
-                    form.isVisible
-                      ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300"
-                      : "bg-gray-200 dark:bg-gray-500 text-gray-700 dark:text-gray-300"
-                  }`}
-                >
-                  {form.isVisible ? "Published" : "Draft"}
-                </span>
+                <div className="flex items-center gap-1">
+                  {form.isGlobal && (
+                    <span className="inline-block px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-700">
+                      🌐 Global
+                    </span>
+                  )}
+                  <span
+                    className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${
+                      form.isVisible
+                        ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300"
+                        : "bg-gray-200 dark:bg-gray-500 text-gray-700 dark:text-gray-300"
+                    }`}
+                  >
+                    {form.isVisible ? "Published" : "Draft"}
+                  </span>
+                </div>
               </div>
 
               <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-1 line-clamp-1 truncate">

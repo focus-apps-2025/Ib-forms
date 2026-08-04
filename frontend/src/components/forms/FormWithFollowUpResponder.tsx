@@ -499,7 +499,7 @@ export const FormWithFollowUpResponder: React.FC<
           />
         )}
 
-        {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets") && (
+        {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets" || question.type === "custom-hierarchy" || question.type === "customhierarchy" || question.type === "hierarchical-choice" || question.type === "hierarchicalchoice" || question.type === "hierarchical multiple choice") && (
           <ProductNPSBuckets
             value={value}
             onChange={(newValue) => handleInputChange(question.id, newValue)}

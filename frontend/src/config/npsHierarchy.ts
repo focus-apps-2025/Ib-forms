@@ -602,12 +602,29 @@ export const PRODUCT_NPS_TGR_HIERARCHY: Record<string, any> = {
     }
 };
 
+export const DEFAULT_CUSTOM_HIERARCHY = {
+    "Category 1": {
+        level2: ["Option 1.1", "Option 1.2"],
+        level3: {
+            "Option 1.1": ["Sub Option 1.1.1", "Sub Option 1.1.2"]
+        }
+    },
+    "Category 2": {
+        level2: ["Option 2.1"]
+    },
+    "Category 3": {
+        level2: []
+    }
+};
+
 const getActiveHierarchy = (customHierarchy?: any, questionType?: string): Record<string, any> => {
-    if (customHierarchy) return customHierarchy;
-    if (questionType === "productNPSTGRBuckets") return PRODUCT_NPS_TGR_HIERARCHY;
-    if (questionType === "productNPSTGWBuckets") return PRODUCT_NPS_TGW_HIERARCHY;
-    if (questionType === "serviceNPSTGRBuckets") return SERVICE_NPS_TGR_HIERARCHY;
-    if (questionType === "serviceNPSTGWBuckets") return SERVICE_NPS_TGW_HIERARCHY;
+    if (customHierarchy && Object.keys(customHierarchy).length > 0) return customHierarchy;
+    const norm = (questionType || "").toLowerCase().trim().replace(/[\s_-]+/g, "");
+    if (norm === "productnpstgrbuckets") return PRODUCT_NPS_TGR_HIERARCHY;
+    if (norm === "productnpstgwbuckets") return PRODUCT_NPS_TGW_HIERARCHY;
+    if (norm === "servicenpstgrbuckets") return SERVICE_NPS_TGR_HIERARCHY;
+    if (norm === "servicenpstgwbuckets") return SERVICE_NPS_TGW_HIERARCHY;
+    if (norm.includes("customhierarchy") || norm.includes("hierarchical")) return DEFAULT_CUSTOM_HIERARCHY;
     return PRODUCT_NPS_HIERARCHY;
 };
 
@@ -692,4 +709,36 @@ export const getLevel6Options = (
     const hidden = customHierarchy?._hidden || [];
     const prefix = `${level1}/${level2}/${level3}/${level4}/${level5}/`;
     return (level6SubSubData[level5] || []).filter((opt: string) => !hidden.includes(`${prefix}${opt}`));
+};
+
+export const getLevelOptionsAtDepth = (
+    path: string[],
+    customHierarchy?: any,
+    questionType?: string
+): string[] => {
+    if (path.length === 0) return getLevel1Options(customHierarchy, questionType);
+    if (path.length === 1) return getLevel2Options(path[0], customHierarchy, questionType);
+    if (path.length === 2) return getLevel3Options(path[0], path[1], customHierarchy, questionType);
+    if (path.length === 3) return getLevel4Options(path[0], path[1], path[2], customHierarchy, questionType);
+    if (path.length === 4) return getLevel5Options(path[0], path[1], path[2], path[3], customHierarchy, questionType);
+    if (path.length === 5) return getLevel6Options(path[0], path[1], path[2], path[3], path[4], customHierarchy, questionType);
+
+    const hierarchy = getActiveHierarchy(customHierarchy, questionType);
+    const hidden = customHierarchy?._hidden || [];
+    const level1 = path[0];
+    const category = hierarchy[level1];
+    if (!category) return [];
+
+    const depthKey = `level${path.length + 1}`;
+    if (!category[depthKey]) return [];
+
+    let curr = category[depthKey];
+    for (let i = 1; i < path.length - 1; i++) {
+        if (!curr || typeof curr !== 'object') return [];
+        curr = curr[path[i]];
+    }
+    const lastSelected = path[path.length - 1];
+    const list = Array.isArray(curr) ? curr : (curr?.[lastSelected] || []);
+    const prefix = path.join('/') + '/';
+    return (Array.isArray(list) ? list : []).filter((opt: string) => !hidden.includes(`${prefix}${opt}`));
 };

@@ -14,7 +14,7 @@ interface ProductNPSBucketsProps {
   value: any;
   onChange: (value: any) => void;
   disabled?: boolean;
-  questionType?: "productNPSTGWBuckets" | "productNPSTGRBuckets" | "serviceNPSTGRBuckets" | "serviceNPSTGWBuckets";
+  questionType?: string;
   customHierarchy?: any;
 }
 
@@ -123,23 +123,34 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
 
   const isService = questionType?.startsWith("service");
 
-  const defaultLabels = (questionType === "serviceNPSTGRBuckets" || questionType === "productNPSTGRBuckets")
+  const isCustom = questionType === "custom-hierarchy" || questionType === "hierarchical-choice";
+
+  const defaultLabels = isCustom
     ? [
-        "Positive driver group (L2)",
-        "Sub driver (L3)",
-        "L4 Probing Questions",
-        "L5 Probing Questions",
-        "L6 Probing Questions",
-        "L6 Probing Questions"
+        "Level 1 (Main Category)",
+        "Level 2 (Sub Option)",
+        "Level 3 (Sub Option)",
+        "Level 4 (Sub Option)",
+        "Level 5 (Sub Option)",
+        "Level 6 (Sub Option)"
       ]
-    : [
-        "Complaint group (L2)",
-        "Sub Complaint (L3)",
-        "L4 Probing questions",
-        "L5 Probing Questions",
-        "L6 Probing Questions",
-        "L6 Probing Questions"
-      ];
+    : (questionType === "serviceNPSTGRBuckets" || questionType === "productNPSTGRBuckets")
+      ? [
+          "Positive driver group (L2)",
+          "Sub driver (L3)",
+          "L4 Probing Questions",
+          "L5 Probing Questions",
+          "L6 Probing Questions",
+          "L6 Probing Questions"
+        ]
+      : [
+          "Complaint group (L2)",
+          "Sub Complaint (L3)",
+          "L4 Probing questions",
+          "L5 Probing Questions",
+          "L6 Probing Questions",
+          "L6 Probing Questions"
+        ];
 
   const renderLevel = (
     num: number,
@@ -208,7 +219,11 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
             <Layers className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
           </div>
           <h3 className="text-xs font-bold text-gray-900 dark:text-white leading-none">
-            {isService ? "Service Hierarchy" : "Product Hierarchy"}
+            {(questionType || "").toLowerCase().includes("custom") || (questionType || "").toLowerCase().includes("hierarchical")
+              ? "Hierarchical Multiple Choice"
+              : isService
+              ? "Service Hierarchy"
+              : "Product Hierarchy"}
           </h3>
         </div>
       </div>

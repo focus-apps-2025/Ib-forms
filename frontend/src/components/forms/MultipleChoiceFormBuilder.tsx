@@ -487,7 +487,7 @@ export const MultipleChoiceFormBuilder: React.FC<
   } | null>(null);
   const [openOptionMenu, setOpenOptionMenu] = useState<string | null>(null);
   const [isHierarchyModalOpen, setIsHierarchyModalOpen] = useState(false);
-  const [activeHierarchyQuestion, setActiveHierarchyQuestion] = useState<{ sectionIndex: number; questionIndex: number; type: "productNPSTGWBuckets" | "productNPSTGRBuckets" | "serviceNPSTGRBuckets" | "serviceNPSTGWBuckets"; text: string; customHierarchy: any } | null>(null);
+  const [activeHierarchyQuestion, setActiveHierarchyQuestion] = useState<{ sectionIndex: number; questionIndex: number; type: string; text: string; customHierarchy: any } | null>(null);
   const sectionRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [activeSectionIndex, setActiveSectionIndex] = useState(0);
 
@@ -1625,7 +1625,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                                     newType
                                   );
 
-                                  const isHierarchyType = ["productNPSTGWBuckets", "productNPSTGRBuckets", "serviceNPSTGRBuckets", "serviceNPSTGWBuckets"].includes(newType);
+                                  const isHierarchyType = ["productNPSTGWBuckets", "productNPSTGRBuckets", "serviceNPSTGRBuckets", "serviceNPSTGWBuckets", "custom-hierarchy", "hierarchical-choice"].includes(newType);
                                   if (isHierarchyType) {
                                     const existingQuestion = formData.sections.flatMap(s => s.questions).find(q => q.type === newType && q.customHierarchy);
                                     if (existingQuestion) {
@@ -1676,6 +1676,9 @@ export const MultipleChoiceFormBuilder: React.FC<
                                 <option value="paragraph">
                                   Long Text - Multi-line text input
                                 </option>
+                                <option value="custom-hierarchy">
+                                  Hierarchical Multiple Choice
+                                </option>
                                 <option value="productNPSTGWBuckets">
                                   Product NPS TGW Buckets
                                 </option>
@@ -1689,7 +1692,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                             </div>
                           </div>
 
-                          {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets") && (
+                          {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets" || question.type === "custom-hierarchy" || question.type === "hierarchical-choice") && (
                             <div className="mb-4 p-3 bg-blue-50 dark:bg-blue-900 border border-blue-200 dark:border-blue-700 rounded-lg">
                               <div className="flex items-center justify-between mb-2">
                                 <div>
@@ -2266,7 +2269,10 @@ export const MultipleChoiceFormBuilder: React.FC<
                                                   <option value="search-select">
                                                     Searchable Select
                                                   </option>
-                                                  <option value="productNPSTGWBuckets">
+                                                   <option value="custom-hierarchy">
+                                                     Hierarchical Multiple Choice
+                                                   </option>
+                                                   <option value="productNPSTGWBuckets">
                                                     Product NPS TGW Buckets
                                                   </option>
                                                   <option value="productNPSTGRBuckets">

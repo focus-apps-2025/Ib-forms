@@ -211,7 +211,7 @@ export default function FormCreator() {
   const [tempParameters, setTempParameters] = useState<any[]>([]);
   const { showSuccess, showError, showConfirm } = useNotification();
   const [isHierarchyModalOpen, setIsHierarchyModalOpen] = useState(false);
-  const [activeHierarchyQuestion, setActiveHierarchyQuestion] = useState<{ sectionId: string; questionId: string; type: "productNPSTGWBuckets" | "productNPSTGRBuckets" | "serviceNPSTGRBuckets" | "serviceNPSTGWBuckets"; text: string; customHierarchy: any } | null>(null);
+  const [activeHierarchyQuestion, setActiveHierarchyQuestion] = useState<{ sectionId: string; questionId: string; type: string; text: string; customHierarchy: any } | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -3555,6 +3555,11 @@ export default function FormCreator() {
       label: "Service NPS TGW Buckets",
       description: "6-level hierarchical complaint categorization: L1 (Complaint groups) → L2 (Sub complaints) → L3 (Probing Questions) → L4 (Answers) → L5 (Details) → L6 (Final Options)",
     },
+    {
+      value: "custom-hierarchy",
+      label: "Hierarchical Multiple Choice",
+      description: "Customizable multi-level cascading choices with variable nesting depth (1 step, 2 steps, or 10+ steps)",
+    },
   ];
 
   const fileTypeOptions = [
@@ -4543,7 +4548,7 @@ export default function FormCreator() {
                                   </div>
                                 </div>
 
-                                {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets") && (
+                                {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets" || question.type === "custom-hierarchy" || question.type === "hierarchical-choice") && (
                                    <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900 border border-blue-200 dark:border-blue-700 rounded-lg">
                                      <div className="flex items-center justify-between mb-3">
                                        <div>

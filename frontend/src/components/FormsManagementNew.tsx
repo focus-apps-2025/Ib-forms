@@ -263,6 +263,12 @@ export default function FormsManagementNew() {
             >
               {form.title}
             </h3>
+            {/* Global Form Indicator */}
+            {(form as any).isGlobal && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300 border border-green-200 dark:border-green-700">
+                🌐 Global Form
+              </span>
+            )}
             {/* Parent Form Indicator */}
             {!isChild && form.childForms && form.childForms.length > 0 && (
               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800 border border-purple-200">
