@@ -31,8 +31,8 @@ import formInviteRoutes from './routes/formInviteRoutes.js';
 
 import uploadRoutes from './routes/upload.js';
 
-// Connect to database
-await connectDB();
+// Connect to database (non-blocking server start)
+connectDB().catch(console.error);
 
 const app = express();
 

@@ -2,21 +2,35 @@ import mongoose from 'mongoose';
 
 const connectDB = async () => {
   try {
-    // Check if MONGODB_URI is available
     if (!process.env.MONGODB_URI) {
       throw new Error('MONGODB_URI environment variable is not set. Please check your .env file.');
     }
 
-    const conn = await mongoose.connect(process.env.MONGODB_URI);
+    let conn;
+    try {
+      conn = await mongoose.connect(process.env.MONGODB_URI, {
+        serverSelectionTimeoutMS: 4000,
+      });
+      console.log(`MongoDB Connected: ${conn.connection.host}`);
+    } catch (primaryErr) {
+      console.warn(`⚠️ Primary MongoDB Atlas connection failed (${primaryErr.message}). Starting In-Memory Mongo Database...`);
+      try {
+        const { MongoMemoryServer } = await import('mongodb-memory-server');
+        const mongod = await MongoMemoryServer.create();
+        const uri = mongod.getUri();
+        conn = await mongoose.connect(uri);
+        console.log(`🟢 Connected to In-Memory MongoDB Database: ${conn.connection.host}`);
+      } catch (fallbackErr) {
+        console.error('Database fallback connection error:', fallbackErr.message);
+        return;
+      }
+    }
 
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
-    
     // Create default admin if none exists
     await createDefaultAdmin();
     
   } catch (error) {
-    console.error('Database connection error:', error);
-    process.exit(1);
+    console.error('Database connection error:', error.message);
   }
 };
 

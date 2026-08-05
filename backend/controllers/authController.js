@@ -1,9 +1,17 @@
+import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Tenant from '../models/Tenant.js';
 import { generateToken } from '../middleware/auth.js';
 
 export const login = async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database connection failed. Please verify MongoDB Atlas IP Whitelist or check if Cluster0 is active/resumed.'
+      });
+    }
+
     const { username, email, password, tenantSlug } = req.body;
     const normalizedUsername = typeof username === 'string' ? username.trim() : '';
     const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
