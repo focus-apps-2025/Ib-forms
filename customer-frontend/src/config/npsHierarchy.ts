@@ -563,70 +563,152 @@ export const PRODUCT_NPS_TGR_HIERARCHY: Record<string, any> = {
     },
     "Suspension": {
         level2: [
-            "Good suspension",
-            "Good shock absorbor",
-            "Strong shock absorbor"
+"Based on Past Experience"
         ]
     },
-    "Tyre": {
+    "Parts availability": {
         level2: [
-            "Good Grip",
-            "Widder tyre",
-            "Tyre life is more"
+            "Please ask the specific Part Name!",
+            "1.",
+            "2.",
+            "3."
         ]
     },
-    "Vehicle price": {
+    "Skilled Manpower": {
         level2: [
-            "Affordable vechicle price"
+            "Works Manager",
+            "Service Advisors",
+            "Technicians",
+            "Customer Care Executive"
         ]
     },
-    "Income": {
+    "Washing Quality": {
         level2: [
-            "Source of Income",
-            "Good for business"
+            "Polishing not done",
+            "Not washed properly",
+            "Not at all washed",
+            "Not satisfied with Dry Wash"
         ]
     },
-    "Windshield (applicable only for 3wheeler-King)": {
+    "Service Adviser Behavior": {
         level2: [
-            "Good visibility"
+            "Behaving Rudely",
+            "Not Listening",
+            "Not giving proper Justification",
+            "Not Groomed , Dressed Well"
         ]
     },
-    "Brand image": {
+    "Cost & Explanation": {
         level2: [
-            "Trusted brand",
-            "More visible brand in market",
-            "Highly recommended brand",
-            "Brand value is more",
-            "Resale value is more"
+            "Over Charging",
+            "More Additional Jobs Done",
+            "Parts Costs are High",
+            "Invoice Not Explained",
+            "Invoice Not Given"
+        ]
+    },
+    "Warranty Policy": {
+        level2: [
+            "Warranty Not given in Warranty Period",
+            "Asked Money for Warranty Replacement",
+            "Battery Warranty Denied",
+            "Tyre Warranty Denied"
+        ]
+    },
+    "Waiting Time": {
+        level2: [
+            "More waiting at Job Card opening",
+            "More Waiting for Delivery Process",
+            "More Waiting at Billing Process",
+            "Not delivered on Promised Time",
+            "High Time took for Service"
+        ]
+    },
+    "Customer Lounge Amenities": {
+        level2: [
+            "Tea , Coffee Vending Machine",
+            "AC",
+            "TV",
+            "WIFI",
+            "Magazines , Newspaper",
+            "Comfortable Seating"
+        ]
+    },
+    "Operating Hours": {
+        level2: [
+            "Sunday Opening",
+            "After 7.00 PM Availability",
+            "Before 09:00 AM Workshop Opening"
+        ]
+    },
+    "Workshop Facilities": {
+        level2: [
+            "Pick up & Drop",
+            "Express Service",
+            "AMC",
+            "RSA",
+            "Live Streaming",
+            "Paper Less Workshop",
+            "Work in Progress Updates",
+            "Refreshment at Lounge",
+            "What's App Updates",
+            "Clear Communication"
+        ]
+    },
+    "Location": {
+        level2: [
+            "Can you explain in detail ?"
         ]
     }
 };
 
+export const DEFAULT_CUSTOM_HIERARCHY = {
+    "Category 1": {
+        level2: ["Option 1.1", "Option 1.2"],
+        level3: {
+            "Option 1.1": ["Sub Option 1.1.1", "Sub Option 1.1.2"]
+        }
+    },
+    "Category 2": {
+        level2: ["Option 2.1"]
+    },
+    "Category 3": {
+        level2: []
+    }
+};
+
 const getActiveHierarchy = (customHierarchy?: any, questionType?: string): Record<string, any> => {
-    if (customHierarchy) return customHierarchy;
-    if (questionType === "productNPSTGRBuckets") return PRODUCT_NPS_TGR_HIERARCHY;
-    if (questionType === "productNPSTGWBuckets") return PRODUCT_NPS_TGW_HIERARCHY;
-    if (questionType === "serviceNPSTGRBuckets") return SERVICE_NPS_TGR_HIERARCHY;
-    if (questionType === "serviceNPSTGWBuckets") return SERVICE_NPS_TGW_HIERARCHY;
+    if (customHierarchy && Object.keys(customHierarchy).length > 0) return customHierarchy;
+    const norm = (questionType || "").toLowerCase().trim().replace(/[\s_-]+/g, "");
+    if (norm === "productnpstgrbuckets") return PRODUCT_NPS_TGR_HIERARCHY;
+    if (norm === "productnpstgwbuckets") return PRODUCT_NPS_TGW_HIERARCHY;
+    if (norm === "servicenpstgrbuckets") return SERVICE_NPS_TGR_HIERARCHY;
+    if (norm === "servicenpstgwbuckets") return SERVICE_NPS_TGW_HIERARCHY;
+    if (norm.includes("customhierarchy") || norm.includes("hierarchical")) return DEFAULT_CUSTOM_HIERARCHY;
     return PRODUCT_NPS_HIERARCHY;
 };
 
 export const getLevel1Options = (customHierarchy?: any, questionType?: string): string[] => {
     const hierarchy = getActiveHierarchy(customHierarchy, questionType);
-    return Object.keys(hierarchy);
+    const hidden = customHierarchy?._hidden || [];
+    return Object.keys(hierarchy).filter(key => key !== '_hidden' && !hidden.includes(key));
 };
 
 export const getLevel2Options = (level1: string, customHierarchy?: any, questionType?: string): string[] => {
     const hierarchy = getActiveHierarchy(customHierarchy, questionType);
     const category = hierarchy[level1];
-    return category?.level2 || [];
+    const hidden = customHierarchy?._hidden || [];
+    const prefix = `${level1}/`;
+    return (category?.level2 || []).filter((opt: string) => !hidden.includes(`${prefix}${opt}`));
 };
 
 export const getLevel3Options = (level1: string, level2: string, customHierarchy?: any, questionType?: string): string[] => {
     const hierarchy = getActiveHierarchy(customHierarchy, questionType);
     const category = hierarchy[level1];
     if (!category?.level3) return [];
-    return (category.level3 as any)[level2] || [];
+    const hidden = customHierarchy?._hidden || [];
+    const prefix = `${level1}/${level2}/`;
+    return ((category.level3 as any)[level2] || []).filter((opt: string) => !hidden.includes(`${prefix}${opt}`));
 };
 
 export const getLevel4Options = (
@@ -641,7 +723,9 @@ export const getLevel4Options = (
     if (!category?.level4) return [];
     const level4Data = (category.level4 as any)[level2];
     if (!level4Data) return [];
-    return level4Data[level3] || [];
+    const hidden = customHierarchy?._hidden || [];
+    const prefix = `${level1}/${level2}/${level3}/`;
+    return (level4Data[level3] || []).filter((opt: string) => !hidden.includes(`${prefix}${opt}`));
 };
 
 export const getLevel5Options = (
@@ -659,7 +743,9 @@ export const getLevel5Options = (
     if (!level5Data) return [];
     const level5SubData = level5Data[level3];
     if (!level5SubData) return [];
-    return level5SubData[level4] || [];
+    const hidden = customHierarchy?._hidden || [];
+    const prefix = `${level1}/${level2}/${level3}/${level4}/`;
+    return (level5SubData[level4] || []).filter((opt: string) => !hidden.includes(`${prefix}${opt}`));
 };
 
 export const getLevel6Options = (
@@ -680,5 +766,39 @@ export const getLevel6Options = (
     if (!level6SubData) return [];
     const level6SubSubData = level6SubData[level4];
     if (!level6SubSubData) return [];
-    return level6SubSubData[level5] || [];
+    const hidden = customHierarchy?._hidden || [];
+    const prefix = `${level1}/${level2}/${level3}/${level4}/${level5}/`;
+    return (level6SubSubData[level5] || []).filter((opt: string) => !hidden.includes(`${prefix}${opt}`));
+};
+
+export const getLevelOptionsAtDepth = (
+    path: string[],
+    customHierarchy?: any,
+    questionType?: string
+): string[] => {
+    if (path.length === 0) return getLevel1Options(customHierarchy, questionType);
+    if (path.length === 1) return getLevel2Options(path[0], customHierarchy, questionType);
+    if (path.length === 2) return getLevel3Options(path[0], path[1], customHierarchy, questionType);
+    if (path.length === 3) return getLevel4Options(path[0], path[1], path[2], customHierarchy, questionType);
+    if (path.length === 4) return getLevel5Options(path[0], path[1], path[2], path[3], customHierarchy, questionType);
+    if (path.length === 5) return getLevel6Options(path[0], path[1], path[2], path[3], path[4], customHierarchy, questionType);
+
+    const hierarchy = getActiveHierarchy(customHierarchy, questionType);
+    const hidden = customHierarchy?._hidden || [];
+    const level1 = path[0];
+    const category = hierarchy[level1];
+    if (!category) return [];
+
+    const depthKey = `level${path.length + 1}`;
+    if (!category[depthKey]) return [];
+
+    let curr = category[depthKey];
+    for (let i = 1; i < path.length - 1; i++) {
+        if (!curr || typeof curr !== 'object') return [];
+        curr = curr[path[i]];
+    }
+    const lastSelected = path[path.length - 1];
+    const list = Array.isArray(curr) ? curr : (curr?.[lastSelected] || []);
+    const prefix = path.join('/') + '/';
+    return (Array.isArray(list) ? list : []).filter((opt: string) => !hidden.includes(`${prefix}${opt}`));
 };

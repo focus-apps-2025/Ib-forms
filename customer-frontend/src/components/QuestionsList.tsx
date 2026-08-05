@@ -44,6 +44,7 @@ export default function QuestionsList({
     { value: "productNPSTGWBuckets", label: "Product NPS TGW Buckets" },
     { value: "productNPSTGRBuckets", label: "Product NPS TGR Buckets" },
     { value: "serviceNPSTGRBuckets", label: "Service NPS TGR Buckets" },
+    { value: "custom-hierarchy", label: "Hierarchical Multiple Choice" },
   ];
 
   const fileTypeOptions = [

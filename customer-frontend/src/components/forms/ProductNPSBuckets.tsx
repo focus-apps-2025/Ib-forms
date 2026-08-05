@@ -15,7 +15,7 @@ interface ProductNPSBucketsProps {
   onChange: (value: any) => void;
   disabled?: boolean;
   error?: boolean;
-  questionType?: "productNPSTGWBuckets" | "productNPSTGRBuckets" | "serviceNPSTGRBuckets" | "serviceNPSTGWBuckets";
+  questionType?: string;
   customHierarchy?: any;
 }
 
@@ -124,24 +124,34 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
       : [];
 
   const isService = questionType?.startsWith("service");
+  const isCustom = questionType === "custom-hierarchy" || questionType === "hierarchical-choice";
 
-  const defaultLabels = (questionType === "serviceNPSTGRBuckets" || questionType === "productNPSTGRBuckets")
+  const defaultLabels = isCustom
     ? [
-        "Positive Driver Groups",
-        "Sub Drivers",
-        "Probing Questions",
-        "Answers",
-        "Details",
-        "Final Options"
+        "Level 1 (Main Category)",
+        "Level 2 (Sub Option)",
+        "Level 3 (Sub Option)",
+        "Level 4 (Sub Option)",
+        "Level 5 (Sub Option)",
+        "Level 6 (Sub Option)"
       ]
-    : [
-        "Complaint Groups",
-        "Sub-complaints",
-        "Probing Questions",
-        "Initial Answers",
-        "Secondary Details",
-        "Final Options"
-      ];
+    : (questionType === "serviceNPSTGRBuckets" || questionType === "productNPSTGRBuckets")
+      ? [
+          "Positive Driver Groups",
+          "Sub Drivers",
+          "Probing Questions",
+          "Answers",
+          "Details",
+          "Final Options"
+        ]
+      : [
+          "Complaint Groups",
+          "Sub-complaints",
+          "Probing Questions",
+          "Initial Answers",
+          "Secondary Details",
+          "Final Options"
+        ];
 
   const renderLevel = (
     num: number,
@@ -222,7 +232,11 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
             <h3 className={`text-xs font-bold leading-none ${
               error ? "text-red-900" : "text-gray-900"
             }`}>
-              {isService ? "Service Hierarchy" : "Product Hierarchy"}
+              {(questionType || "").toLowerCase().includes("custom") || (questionType || "").toLowerCase().includes("hierarchical")
+                ? "Hierarchical Multiple Choice"
+                : isService
+                ? "Service Hierarchy"
+                : "Product Hierarchy"}
             </h3>
           </div>
           {error && (

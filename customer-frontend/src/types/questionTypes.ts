@@ -24,4 +24,5 @@ export type QuestionType =
   | 'productNPSTGWBuckets'
   | 'productNPSTGRBuckets'
   | 'serviceNPSTGRBuckets'
-  | 'serviceNPSTGWBuckets';
+  | 'serviceNPSTGWBuckets'
+  | 'custom-hierarchy';

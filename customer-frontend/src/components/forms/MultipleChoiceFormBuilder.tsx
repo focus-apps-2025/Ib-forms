@@ -617,7 +617,7 @@ export const MultipleChoiceFormBuilder: React.FC<
                       </div>
                     </div>
 
-                    {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets") && (
+                    {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets" || question.type === "custom-hierarchy" || question.type === "hierarchical-choice") && (
                       <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                         <div className="flex items-center justify-between mb-2">
                           <h4 className="font-semibold text-blue-900">Hierarchy Levels (Editable)</h4>

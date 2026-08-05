@@ -837,7 +837,7 @@ export default function ResponseForm({
     if (q.type === "file") {
       return isValidFileInput(answer);
     }
-    if (q.type === "productNPSTGWBuckets" || q.type === "productNPSTGRBuckets" || q.type === "serviceNPSTGRBuckets" || q.type === "serviceNPSTGWBuckets") {
+    if (q.type === "productNPSTGWBuckets" || q.type === "productNPSTGRBuckets" || q.type === "serviceNPSTGRBuckets" || q.type === "serviceNPSTGWBuckets" || q.type === "custom-hierarchy" || q.type === "hierarchical-choice") {
       if (!answer || typeof answer !== "object" || !answer.level1) return false;
 
       const customH = q.customHierarchy;

@@ -1059,6 +1059,11 @@ export default function FormCreator() {
       label: "Service NPS TGR Buckets",
       description: "6-level hierarchical driver categorization: L1 (Positive driver groups) → L2 (Sub drivers) → L3 (Probing Questions) → L4 (Answers) → L5 (Details) → L6 (Final Options)",
     },
+    {
+      value: "custom-hierarchy",
+      label: "Hierarchical Multiple Choice",
+      description: "Customizable multi-level cascading choices with variable nesting depth (1 step, 2 steps, or 10+ steps)",
+    },
   ];
 
   if (mode === "list") {
@@ -1458,7 +1463,7 @@ export default function FormCreator() {
                       </div>
                     </div>
 
-                    {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets") && (
+                    {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets" || question.type === "custom-hierarchy" || question.type === "hierarchical-choice") && (
                       <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                         <div className="flex items-center justify-between mb-2">
                           <h4 className="font-semibold text-blue-900 text-xs">Hierarchy Levels (Editable)</h4>
