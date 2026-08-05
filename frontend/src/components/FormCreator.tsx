@@ -213,6 +213,19 @@ export default function FormCreator() {
   const [isHierarchyModalOpen, setIsHierarchyModalOpen] = useState(false);
   const [activeHierarchyQuestion, setActiveHierarchyQuestion] = useState<{ sectionId: string; questionId: string; type: string; text: string; customHierarchy: any } | null>(null);
 
+  const allFormQuestions = useMemo(() => {
+    if (!form || !form.sections) return [];
+    return form.sections.flatMap((s) =>
+      (s.questions || []).map((q) => ({
+        id: q.id,
+        text: q.text,
+        type: q.type,
+        customHierarchy: q.customHierarchy,
+        options: q.options,
+      }))
+    );
+  }, [form]);
+
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     if (params.get("isGlobal") === "true") {
@@ -4555,23 +4568,56 @@ export default function FormCreator() {
                                          <h4 className="font-semibold text-blue-900 dark:text-blue-100">Hierarchy Levels (Cascading)</h4>
                                          <span className="text-xs font-medium text-blue-700 dark:text-blue-300">Up to 6 levels</span>
                                        </div>
-                                       <button
-                                          type="button"
-                                          onClick={() => {
-                                            setActiveHierarchyQuestion({
-                                              sectionId: section.id,
-                                              questionId: question.id,
-                                              type: question.type as any,
-                                              text: question.text,
-                                              customHierarchy: question.customHierarchy
-                                            });
-                                            setIsHierarchyModalOpen(true);
-                                          }}
-                                          className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-colors shadow-sm flex items-center gap-1 cursor-pointer"
-                                        >
-                                          <Edit2 className="w-3 h-3" />
-                                          Edit Options Tree
-                                        </button>
+                                       <div className="flex items-center gap-2">
+                                         {allFormQuestions.filter(q => q.id !== question.id).length > 0 && (
+                                           <div className="relative">
+                                             <select
+                                               disabled={isGlobalReadOnly}
+                                               onChange={(e) => {
+                                                 if (e.target.value) {
+                                                   const sourceQ = allFormQuestions.find(sq => sq.id === e.target.value);
+                                                   if (sourceQ) {
+                                                     const copiedH = sourceQ.customHierarchy 
+                                                       ? JSON.parse(JSON.stringify(sourceQ.customHierarchy)) 
+                                                       : undefined;
+                                                     updateQuestion(section.id, question.id, {
+                                                       customHierarchy: copiedH
+                                                     });
+                                                     showSuccess(`Copied hierarchy customization from "${sourceQ.text || 'selected question'}"`, "Copy Customization");
+                                                   }
+                                                   e.target.value = "";
+                                                 }
+                                               }}
+                                               className="px-2.5 py-1.5 bg-white dark:bg-gray-800 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-700 rounded-lg text-xs font-bold shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer max-w-[180px] truncate"
+                                               defaultValue=""
+                                             >
+                                               <option value="" disabled>📋 Copy from Q...</option>
+                                               {allFormQuestions.filter(q => q.id !== question.id).map((q, idx) => (
+                                                 <option key={q.id || idx} value={q.id} className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
+                                                   {q.text ? `"${q.text.substring(0, 25)}${q.text.length > 25 ? '...' : ''}"` : `Question ${idx + 1}`} ({q.customHierarchy ? "Customized" : "Default"})
+                                                 </option>
+                                               ))}
+                                             </select>
+                                           </div>
+                                         )}
+                                         <button
+                                            type="button"
+                                            onClick={() => {
+                                              setActiveHierarchyQuestion({
+                                                sectionId: section.id,
+                                                questionId: question.id,
+                                                type: question.type as any,
+                                                text: question.text,
+                                                customHierarchy: question.customHierarchy
+                                              });
+                                              setIsHierarchyModalOpen(true);
+                                            }}
+                                            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-colors shadow-sm flex items-center gap-1 cursor-pointer"
+                                          >
+                                            <Edit2 className="w-3 h-3" />
+                                            Edit Options Tree
+                                          </button>
+                                       </div>
                                      </div>
                                      <div className="space-y-3">
                                        {(() => {

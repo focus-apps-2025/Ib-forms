@@ -488,6 +488,19 @@ export const MultipleChoiceFormBuilder: React.FC<
   const [openOptionMenu, setOpenOptionMenu] = useState<string | null>(null);
   const [isHierarchyModalOpen, setIsHierarchyModalOpen] = useState(false);
   const [activeHierarchyQuestion, setActiveHierarchyQuestion] = useState<{ sectionIndex: number; questionIndex: number; type: string; text: string; customHierarchy: any } | null>(null);
+
+  const allFormQuestions = useMemo(() => {
+    if (!formData || !formData.sections) return [];
+    return formData.sections.flatMap((s) =>
+      (s.questions || []).map((q) => ({
+        id: q.id || Math.random().toString(),
+        text: q.text,
+        type: q.type,
+        customHierarchy: q.customHierarchy,
+        options: q.options,
+      }))
+    );
+  }, [formData]);
   const sectionRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [activeSectionIndex, setActiveSectionIndex] = useState(0);
 
@@ -2540,6 +2553,8 @@ export const MultipleChoiceFormBuilder: React.FC<
           }}
           questionType={activeHierarchyQuestion.type}
           questionText={activeHierarchyQuestion.text}
+          availableQuestions={allFormQuestions}
+          currentQuestionId={formData.sections[activeHierarchyQuestion.sectionIndex]?.questions[activeHierarchyQuestion.questionIndex]?.id}
         />
       )}
     </div>

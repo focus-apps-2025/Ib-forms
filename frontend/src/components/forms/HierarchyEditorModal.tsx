@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Plus, Trash2, X, Save, Edit2, Check, Eye, EyeOff } from "lucide-react";
+import { Plus, Trash2, X, Save, Edit2, Check, Eye, EyeOff, Copy } from "lucide-react";
 import { PRODUCT_NPS_HIERARCHY, PRODUCT_NPS_TGW_HIERARCHY, PRODUCT_NPS_TGR_HIERARCHY, SERVICE_NPS_TGR_HIERARCHY, SERVICE_NPS_TGW_HIERARCHY, DEFAULT_CUSTOM_HIERARCHY } from "../../config/npsHierarchy";
 
 interface TreeNode {
@@ -16,6 +16,13 @@ interface HierarchyEditorModalProps {
   onSave: (newHierarchy: any) => void;
   questionType?: string;
   questionText: string;
+  availableQuestions?: Array<{
+    id: string;
+    text: string;
+    type: string;
+    customHierarchy?: any;
+  }>;
+  currentQuestionId?: string;
 }
 
 export function hierarchyToTree(hierarchy: any): TreeNode[] {
@@ -151,11 +158,43 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
   onSave,
   questionType,
   questionText,
+  availableQuestions,
+  currentQuestionId,
 }) => {
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [selectedPath, setSelectedPath] = useState<string[]>(["", "", "", "", ""]); // L1, L2, L3, L4, L5 selected IDs
   const [editingId, setEditingId] = useState<string>("");
   const [editValue, setEditValue] = useState<string>("");
+  const [copyNotification, setCopyNotification] = useState<string | null>(null);
+
+  const getSourceHierarchy = (q: { type?: string; customHierarchy?: any }) => {
+    if (q.customHierarchy && Object.keys(q.customHierarchy).length > 0) {
+      return JSON.parse(JSON.stringify(q.customHierarchy));
+    }
+    const qType = q.type || "";
+    if (qType === "serviceNPSTGRBuckets") return SERVICE_NPS_TGR_HIERARCHY;
+    if (qType === "serviceNPSTGWBuckets") return SERVICE_NPS_TGW_HIERARCHY;
+    if (qType === "productNPSTGRBuckets") return PRODUCT_NPS_TGR_HIERARCHY;
+    if (qType === "productNPSTGWBuckets") return PRODUCT_NPS_TGW_HIERARCHY;
+    if (qType === "custom-hierarchy" || qType === "hierarchical-choice") return DEFAULT_CUSTOM_HIERARCHY;
+    return PRODUCT_NPS_HIERARCHY;
+  };
+
+  const handleCopyFromQuestion = (sourceId: string) => {
+    const sourceQ = availableQuestions?.find(q => q.id === sourceId);
+    if (!sourceQ) return;
+
+    const sourceH = getSourceHierarchy(sourceQ);
+    setTree(hierarchyToTree(sourceH));
+    setSelectedPath(["", "", "", "", ""]);
+    setEditingId("");
+    setEditValue("");
+    
+    setCopyNotification(`Copied hierarchy customization from "${sourceQ.text || "Question"}"!`);
+    setTimeout(() => {
+      setCopyNotification(null);
+    }, 4000);
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -436,7 +475,7 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
       <div className="bg-white dark:bg-gray-950 w-full max-w-7xl h-[85vh] rounded-2xl flex flex-col shadow-2xl border border-gray-100 dark:border-gray-800">
         
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-4 flex-wrap">
           <div>
             <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
               Edit Hierarchy Structure
@@ -445,14 +484,52 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
               Customize the cascading select options for: <strong className="text-gray-700 dark:text-gray-300">"{questionText || "This Question"}"</strong>
             </p>
           </div>
-          <button 
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+
+          <div className="flex items-center gap-3">
+            {availableQuestions && availableQuestions.filter(q => q.id !== currentQuestionId).length > 0 && (
+              <div className="flex items-center gap-1.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-xl px-3 py-1.5 shadow-sm">
+                <Copy className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <span className="text-xs font-semibold text-blue-800 dark:text-blue-300">Copy Hierarchy from:</span>
+                <select
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      handleCopyFromQuestion(e.target.value);
+                      e.target.value = "";
+                    }
+                  }}
+                  className="bg-white dark:bg-gray-800 text-xs font-bold text-blue-900 dark:text-blue-100 border border-blue-300 dark:border-blue-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer max-w-[220px] truncate"
+                  defaultValue=""
+                >
+                  <option value="" disabled>-- Select Question --</option>
+                  {availableQuestions
+                    .filter(q => q.id !== currentQuestionId)
+                    .map((q, idx) => (
+                      <option key={q.id || idx} value={q.id} className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
+                        {q.text ? `"${q.text.substring(0, 30)}${q.text.length > 30 ? '...' : ''}"` : `Question ${idx + 1}`} ({q.customHierarchy ? "Customized" : "Default"})
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
+
+            <button 
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
+
+        {copyNotification && (
+          <div className="bg-green-500 text-white text-xs font-bold px-6 py-2 flex items-center justify-between animate-fadeIn">
+            <span>✓ {copyNotification}</span>
+            <button type="button" onClick={() => setCopyNotification(null)} className="text-white hover:opacity-80">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Miller Columns Editor Workspace */}
         <div className="flex-1 overflow-x-auto overflow-y-hidden flex p-6 bg-gray-50/50 dark:bg-gray-900/50 gap-4">
