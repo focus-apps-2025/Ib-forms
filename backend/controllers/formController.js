@@ -790,20 +790,19 @@ export const updateForm = async (req, res) => {
     }
 
     // Check permissions
-    if (form.createdBy && req.user._id && form.createdBy.toString() !== req.user._id.toString() && 
-        req.user.role !== 'admin' && req.user.role !== 'superadmin') {
-      return res.status(403).json({
-        success: false,
-        message: 'Access denied. You can only edit your own forms.'
-      });
-    }
+    if (req.user && req.user.role !== 'superadmin') {
+      const isCreator = Boolean(form.createdBy && req.user._id && form.createdBy.toString() === req.user._id.toString());
+      const formTenantStr = form.tenantId ? form.tenantId.toString() : null;
+      const userTenantStr = req.user.tenantId ? req.user.tenantId.toString() : null;
+      const isSameTenant = Boolean(formTenantStr && userTenantStr && formTenantStr === userTenantStr);
+      const isSharedTenant = Boolean(form.sharedWithTenants && userTenantStr && form.sharedWithTenants.some(tId => tId && tId.toString() === userTenantStr));
 
-    // For admin, ensure they can only edit forms in their tenant
-    if (req.user.role === 'admin' && form.tenantId && req.user.tenantId && form.tenantId.toString() !== req.user.tenantId.toString()) {
-      return res.status(403).json({
-        success: false,
-        message: 'Access denied. You can only edit forms in your organization.'
-      });
+      if (!isCreator && !isSameTenant && !isSharedTenant && !form.isGlobal) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. You can only edit forms in your organization or forms you created.'
+        });
+      }
     }
 
     // Global form handling for non-superadmin (Tenant Admin / User)
@@ -2053,9 +2052,10 @@ export const setSectionBranching = async (req, res) => {
     if (req.user && req.user.role !== 'superadmin' && !form.isGlobal) {
       const formTenantStr = form.tenantId ? form.tenantId.toString() : null;
       const userTenantStr = req.user && req.user.tenantId ? req.user.tenantId.toString() : null;
+      const isCreator = Boolean(form.createdBy && req.user._id && form.createdBy.toString() === req.user._id.toString());
       const isOwned = Boolean(formTenantStr && userTenantStr && formTenantStr === userTenantStr);
       const isShared = Boolean(form.sharedWithTenants && userTenantStr && form.sharedWithTenants.some(tId => tId && tId.toString() === userTenantStr));
-      if (!isOwned && !isShared) {
+      if (!isCreator && !isOwned && !isShared) {
         return res.status(403).json({
           success: false,
           message: 'Access denied'
@@ -2116,13 +2116,15 @@ export const setSectionBranching = async (req, res) => {
         isOtherOption: Boolean(rule.isOtherOption)
       }));
 
-    form.sectionBranching = validatedRules;
-    await form.save();
+    await Form.updateOne(
+      { _id: form._id },
+      { $set: { sectionBranching: validatedRules } }
+    );
 
     res.status(200).json({
       success: true,
       message: 'Section branching rules saved successfully',
-      data: { sectionBranching: form.sectionBranching }
+      data: { sectionBranching: validatedRules }
     });
   } catch (error) {
     console.error('Set section branching error:', error);
