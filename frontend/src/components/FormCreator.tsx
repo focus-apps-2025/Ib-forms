@@ -571,13 +571,16 @@ export default function FormCreator() {
       importedData.sections.forEach((section: any) => {
         section.questions.forEach((question: any) => {
           if (question.branchingRules && question.branchingRules.length > 0) {
-            branchingRulesToSet.push({
-              sectionId: section.id,
-              questionId: question.id,
-              rules: question.branchingRules.map((rule: any) => ({
-                optionLabel: rule.optionLabel,
-                targetSectionId: rule.targetSectionId,
-              })),
+            question.branchingRules.forEach((rule: any) => {
+              if (rule.targetSectionId && rule.targetSectionId.toString().trim() !== "") {
+                branchingRulesToSet.push({
+                  sectionId: section.id,
+                  questionId: question.id,
+                  optionLabel: rule.optionLabel,
+                  targetSectionId: rule.targetSectionId,
+                  isOtherOption: rule.isOtherOption || false,
+                });
+              }
             });
           }
         });
