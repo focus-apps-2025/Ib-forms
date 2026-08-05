@@ -79,6 +79,15 @@ jobs:
             echo "AWS_S3_ADMIN_BUCKET secret not set, skipping S3 sync."
           fi
 
+      - name: Deploy Customer Frontend to AWS S3
+        run: |
+          if [ -n "${{ secrets.AWS_S3_CUSTOMER_BUCKET }}" ]; then
+            aws s3 sync customer-frontend/dist s3://${{ secrets.AWS_S3_CUSTOMER_BUCKET }} --delete
+          else
+            echo "AWS_S3_CUSTOMER_BUCKET secret not set, skipping Customer S3 sync."
+          fi
+
+
       - name: Deploy Backend Application
         run: |
           echo "Backend is configured and ready for AWS deployment (App Runner / EC2)."
