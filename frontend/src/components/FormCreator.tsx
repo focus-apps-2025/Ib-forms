@@ -993,6 +993,7 @@ export default function FormCreator() {
       tenantId: tenantId,
       isGlobal: isGlobal,
       sharedWithTenants: sharedWithTenants,
+      sectionBranching: formSectionBranching,
       sections: form.sections.map((section) => {
         const allQuestions: Question[] = [];
 
