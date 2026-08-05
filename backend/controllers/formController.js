@@ -2049,22 +2049,72 @@ export const setSectionBranching = async (req, res) => {
       });
     }
 
-    // Validate tenant access (allow superadmin access to all)
-    if (req.user.role !== 'superadmin' && form.tenantId.toString() !== req.user.tenantId.toString()) {
-      return res.status(403).json({
-        success: false,
-        message: 'Access denied'
-      });
+    // Validate tenant access safely (allow superadmin access to all)
+    if (req.user && req.user.role !== 'superadmin' && !form.isGlobal) {
+      const formTenantStr = form.tenantId ? form.tenantId.toString() : null;
+      const userTenantStr = req.user && req.user.tenantId ? req.user.tenantId.toString() : null;
+      const isOwned = Boolean(formTenantStr && userTenantStr && formTenantStr === userTenantStr);
+      const isShared = Boolean(form.sharedWithTenants && userTenantStr && form.sharedWithTenants.some(tId => tId && tId.toString() === userTenantStr));
+      if (!isOwned && !isShared) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied'
+        });
+      }
     }
 
-    const validatedRules = rules.map(rule => ({
-      questionId: rule.questionId,
-      sectionId: rule.sectionId,
-      optionLabel: rule.optionLabel,
-      optionIndex: rule.optionIndex,
-      targetSectionId: rule.targetSectionId,
-      isOtherOption: rule.isOtherOption || false
-    }));
+    // Unpack nested or flat rules
+    const flatRules = [];
+    rules.forEach(rule => {
+      if (!rule) return;
+      if (Array.isArray(rule.rules)) {
+        rule.rules.forEach(innerRule => {
+          if (innerRule) {
+            flatRules.push({
+              questionId: rule.questionId,
+              sectionId: rule.sectionId,
+              optionLabel: innerRule.optionLabel,
+              optionIndex: innerRule.optionIndex,
+              targetSectionId: innerRule.targetSectionId,
+              isOtherOption: innerRule.isOtherOption || false
+            });
+          }
+        });
+      } else if (Array.isArray(rule.branchingRules)) {
+        rule.branchingRules.forEach(innerRule => {
+          if (innerRule) {
+            flatRules.push({
+              questionId: rule.questionId,
+              sectionId: rule.sectionId,
+              optionLabel: innerRule.optionLabel,
+              optionIndex: innerRule.optionIndex,
+              targetSectionId: innerRule.targetSectionId,
+              isOtherOption: innerRule.isOtherOption || false
+            });
+          }
+        });
+      } else {
+        flatRules.push(rule);
+      }
+    });
+
+    // Clean and validate rules - only keep rules with non-empty required fields
+    const validatedRules = flatRules
+      .filter(rule => 
+        rule &&
+        rule.questionId && String(rule.questionId).trim() !== '' &&
+        rule.sectionId && String(rule.sectionId).trim() !== '' &&
+        rule.optionLabel && String(rule.optionLabel).trim() !== '' &&
+        rule.targetSectionId && String(rule.targetSectionId).trim() !== ''
+      )
+      .map(rule => ({
+        questionId: String(rule.questionId).trim(),
+        sectionId: String(rule.sectionId).trim(),
+        optionLabel: String(rule.optionLabel).trim(),
+        optionIndex: typeof rule.optionIndex === 'number' ? rule.optionIndex : undefined,
+        targetSectionId: String(rule.targetSectionId).trim(),
+        isOtherOption: Boolean(rule.isOtherOption)
+      }));
 
     form.sectionBranching = validatedRules;
     await form.save();
@@ -2078,7 +2128,7 @@ export const setSectionBranching = async (req, res) => {
     console.error('Set section branching error:', error);
     res.status(500).json({
       success: false,
-      message: 'Internal server error'
+      message: error.message || 'Internal server error'
     });
   }
 };
@@ -2124,9 +2174,11 @@ export const getSectionBranching = async (req, res) => {
     }
 
     // Validate tenant access (allow superadmin access to all)
-    if (req.user.role !== 'superadmin' && !form.isGlobal) {
-      const isOwned = form.tenantId && form.tenantId.toString() === req.user.tenantId.toString();
-      const isShared = form.sharedWithTenants && form.sharedWithTenants.some(tId => tId && tId.toString() === req.user.tenantId.toString());
+    if (req.user && req.user.role !== 'superadmin' && !form.isGlobal) {
+      const formTenantStr = form.tenantId ? form.tenantId.toString() : null;
+      const userTenantStr = req.user && req.user.tenantId ? req.user.tenantId.toString() : null;
+      const isOwned = Boolean(formTenantStr && userTenantStr && formTenantStr === userTenantStr);
+      const isShared = Boolean(form.sharedWithTenants && userTenantStr && form.sharedWithTenants.some(tId => tId && tId.toString() === userTenantStr));
       if (!isOwned && !isShared) {
         return res.status(403).json({
           success: false,
