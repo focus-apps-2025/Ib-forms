@@ -28,13 +28,15 @@ import pdfService from './services/pdfService.js';  // Add this for cleanup
 import pdfRoutes from './routes/pdfRoutes.js'; 
 import githubWebhookRoutes from "./routes/githubWebhook.js";
 import formInviteRoutes from './routes/formInviteRoutes.js';
-
 import uploadRoutes from './routes/upload.js';
+import compression from 'compression';
 
 // Connect to database (non-blocking server start)
 connectDB().catch(console.error);
 
 const app = express();
+app.use(compression());
+
 
 // Set server timeout for file uploads (default 10 minutes, configurable via env)
 const requestTimeout = parseInt(process.env.REQUEST_TIMEOUT || '600000');

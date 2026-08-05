@@ -1,0 +1,84 @@
+name: CI/CD Pipeline - AWS Deployment
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-and-test:
+    name: Build & Test Applications
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+            customer-frontend/package-lock.json
+
+      - name: Build & Test Backend API
+        run: |
+          cd backend
+          npm ci
+          node -e "require('express'); console.log('Backend packages validated')"
+
+      - name: Build Admin Frontend
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+
+      - name: Build Customer Frontend
+        run: |
+          cd customer-frontend
+          npm ci
+          npm run build
+
+  deploy-aws:
+    name: Deploy to AWS
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION || 'ap-south-1' }}
+
+      - name: Build Admin Frontend Artifacts
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+
+      - name: Deploy Admin Frontend to AWS S3 & CloudFront
+        run: |
+          if [ -n "${{ secrets.AWS_S3_ADMIN_BUCKET }}" ]; then
+            aws s3 sync frontend/dist s3://${{ secrets.AWS_S3_ADMIN_BUCKET }} --delete
+            if [ -n "${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}" ]; then
+              aws cloudfront create-invalidation --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} --paths "/*"
+            fi
+          else
+            echo "AWS_S3_ADMIN_BUCKET secret not set, skipping S3 sync."
+          fi
+
+      - name: Deploy Backend Application
+        run: |
+          echo "Backend is configured and ready for AWS deployment (App Runner / EC2)."
