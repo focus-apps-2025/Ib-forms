@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useForms, useResponses, useMutation } from "../../hooks/useApi";
 import { apiClient } from "../../api/client";
+import { useAuth } from "../../context/AuthContext";
 
 interface FormItem {
   _id: string;
@@ -25,6 +26,7 @@ interface FormItem {
   description?: string;
   isVisible?: boolean;
   isActive?: boolean;
+  isGlobal?: boolean;
   sections?: any[];
   questions?: any[];
   createdAt?: string;
@@ -39,6 +41,8 @@ interface ResponseData {
 
 export default function FormsAnalytics() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "superadmin";
   const [searchTerm, setSearchTerm] = useState("");
 
   const { data: formsData, loading, error, execute: refetchForms } = useForms();
@@ -292,9 +296,16 @@ export default function FormsAnalytics() {
               >
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex-1">
-                    <h3 className="font-medium text-primary-800 mb-2 line-clamp-2">
-                      {parent.title}
-                    </h3>
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                      <h3 className="font-medium text-primary-800 line-clamp-2">
+                        {parent.title}
+                      </h3>
+                      {parent.isGlobal && (
+                        <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-full border border-emerald-200">
+                          Global Form
+                        </span>
+                      )}
+                    </div>
                     <p className="text-sm text-primary-600 line-clamp-2">
                       {parent.description}
                     </p>
@@ -391,14 +402,16 @@ export default function FormsAnalytics() {
                     >
                       <Copy className="w-4 h-4" />
                     </button>
-                    <button
-                      onClick={() => handleDelete(formId, parent.title)}
-                      className="p-2 text-white bg-red-600 rounded-lg transition-colors hover:bg-red-700"
-                      title="Delete form"
-                      disabled={deleteMutation.loading}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {(!parent.isGlobal || isSuperAdmin) && (
+                      <button
+                        onClick={() => handleDelete(formId, parent.title)}
+                        className="p-2 text-white bg-red-600 rounded-lg transition-colors hover:bg-red-700"
+                        title="Delete form"
+                        disabled={deleteMutation.loading}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -462,15 +475,17 @@ export default function FormsAnalytics() {
                                 >
                                   <List className="w-4 h-4" />
                                 </button>
-                                <button
-                                  onClick={() =>
-                                    handleDelete(childId, child.title || "")
-                                  }
-                                  className="p-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
-                                  title="Delete form"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
+                                {(!child.isGlobal || isSuperAdmin) && (
+                                  <button
+                                    onClick={() =>
+                                      handleDelete(childId, child.title || "")
+                                    }
+                                    className="p-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
+                                    title="Delete form"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                )}
                               </div>
                             </div>
 
@@ -482,6 +497,11 @@ export default function FormsAnalytics() {
                               <span className="inline-flex items-center px-2 py-1 rounded-lg text-xs font-medium bg-primary-50 text-primary-600 border border-primary-200">
                                 Child Form
                               </span>
+                              {child.isGlobal && (
+                                <span className="inline-flex items-center px-2 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                  Global Form
+                                </span>
+                              )}
                               <span className="text-xs text-primary-500">
                                 {childResponseCount} responses
                               </span>

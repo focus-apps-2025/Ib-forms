@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   FileText,
   Plus,
@@ -15,7 +15,11 @@ import {
   Users,
   TrendingUp,
   Eye,
-  Edit2
+  Edit2,
+  Copy,
+  MoreVertical,
+  Globe,
+  Layers
 } from "lucide-react";
 import { useNotification } from "../../context/NotificationContext";
 import { apiClient } from "../../api/client";
@@ -57,8 +61,51 @@ export default function GlobalFormManagement() {
   const [selectedForm, setSelectedForm] = useState<Form | null>(null);
   const [selectedTenants, setSelectedTenants] = useState<string[]>([]);
   const [formStats, setFormStats] = useState<GlobalFormStat[]>([]);
-  const [loadingStats, setLoadingStats] = useState(false);
-  const { showSuccess, showError } = useNotification();
+  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const { showSuccess, showError, showConfirm } = useNotification();
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setOpenDropdownId(null);
+      }
+    };
+    if (openDropdownId) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [openDropdownId]);
+
+  const handleDuplicate = async (form: Form) => {
+    try {
+      await apiClient.duplicateForm(form.id || form._id);
+      showSuccess(`Global form "${form.title}" duplicated successfully`);
+      fetchData();
+    } catch (error: any) {
+      showError(error.response?.message || error.message || "Failed to duplicate form");
+    }
+  };
+
+  const handleDelete = (form: Form) => {
+    showConfirm(
+      `Are you sure you want to delete "${form.title}"? This action cannot be undone.`,
+      async () => {
+        try {
+          await apiClient.deleteForm(form.id || form._id);
+          showSuccess(`Global form "${form.title}" deleted successfully`);
+          fetchData();
+        } catch (error: any) {
+          showError(error.response?.message || error.message || "Failed to delete form");
+        }
+      },
+      "Delete Global Form",
+      "Delete",
+      "Cancel"
+    );
+  };
 
   useEffect(() => {
     fetchData();
@@ -137,41 +184,76 @@ export default function GlobalFormManagement() {
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-primary-50 to-primary-100 rounded-xl p-4 sm:p-6 border border-primary-200">
+      <div className="bg-gradient-to-r from-primary-50 to-primary-100 dark:from-primary-950/40 dark:to-primary-900/20 rounded-2xl p-5 sm:p-6 border border-primary-200 dark:border-primary-800">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3 sm:gap-4">
-            <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary-600 rounded-xl flex items-center justify-center shadow-lg flex-shrink-0">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary-600 rounded-xl flex items-center justify-center shadow-md flex-shrink-0">
               <FileText className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-xl sm:text-3xl font-bold text-primary-900 tracking-tight">
+              <h1 className="text-xl sm:text-3xl font-bold text-primary-900 dark:text-primary-100 tracking-tight">
                 Global Form Management
               </h1>
-              <p className="text-primary-600 mt-0.5 text-xs sm:text-base">
+              <p className="text-primary-600 dark:text-primary-400 mt-0.5 text-xs sm:text-sm">
                 Create forms and assign them to multiple tenants
               </p>
             </div>
           </div>
           <Link
             to="/forms/create?isGlobal=true"
-            className="bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-700 hover:to-primary-800 text-white font-semibold px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2 sm:gap-3 w-full sm:w-auto"
+            className="bg-primary-600 hover:bg-primary-700 text-white font-semibold px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl shadow-md hover:shadow-lg transition-all duration-200 flex items-center justify-center gap-2 w-full sm:w-auto text-sm"
           >
-            <Plus className="w-5 h-5" />
+            <Plus className="w-4 h-4" />
             <span>Create Global Form</span>
           </Link>
         </div>
       </div>
 
+      {/* Summary Metrics */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white dark:bg-gray-900 p-4 sm:p-5 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-4">
+          <div className="w-11 h-11 rounded-xl bg-primary-50 dark:bg-primary-900/30 text-primary-600 flex items-center justify-center flex-shrink-0">
+            <Globe className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">{forms.length}</p>
+            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Total Global Forms</p>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-gray-900 p-4 sm:p-5 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-4">
+          <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center justify-center flex-shrink-0">
+            <Building2 className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
+              {forms.reduce((acc, f) => acc + (f.sharedWithTenants?.length || 0), 0)}
+            </p>
+            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Tenant Assignments</p>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-gray-900 p-4 sm:p-5 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-4">
+          <div className="w-11 h-11 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 flex items-center justify-center flex-shrink-0">
+            <Users className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">{tenants.length}</p>
+            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Active Tenants</p>
+          </div>
+        </div>
+      </div>
+
       {/* Filters */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-neutral-200 dark:border-gray-700 p-4 sm:p-6 shadow-sm">
+      <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-4 shadow-sm">
         <div className="relative">
-          <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-primary-400" />
+          <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
           <input
             type="text"
-            placeholder="Search forms by title or description..."
+            placeholder="Search global forms by title or description..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-12 pr-4 py-3 border-2 border-neutral-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all duration-200 text-sm font-medium placeholder:text-neutral-400"
+            className="w-full pl-11 pr-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all duration-200 text-sm font-medium placeholder:text-gray-400 bg-gray-50/50 dark:bg-gray-800/40 text-gray-900 dark:text-white"
           />
         </div>
       </div>
@@ -186,75 +268,117 @@ export default function GlobalFormManagement() {
           {filteredForms.map((form) => (
             <div
               key={form._id}
-              className="bg-white dark:bg-gray-900 rounded-xl border border-neutral-200 dark:border-gray-700 p-4 sm:p-6 shadow-sm hover:shadow-md transition-all duration-200"
+              className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5 sm:p-6 shadow-sm hover:shadow-md transition-all duration-200"
             >
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="flex items-start gap-3 sm:gap-4">
-                  <div className="w-10 h-10 bg-primary-50 dark:bg-primary-900/20 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <FileText className="w-5 h-5 text-primary-600" />
+                <div className="flex items-start gap-4 min-w-0 flex-1">
+                  <div className="w-11 h-11 bg-primary-50 dark:bg-primary-900/30 text-primary-600 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm border border-primary-100 dark:border-primary-800/60 mt-0.5">
+                    <FileText className="w-5.5 h-5.5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white truncate">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white tracking-tight truncate">
                         {form.title}
                       </h3>
                       {form.isGlobal && (
-                        <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs font-semibold rounded-full">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold rounded-full border border-emerald-200 dark:border-emerald-800/60">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                           Global
                         </span>
                       )}
                     </div>
-                    <p className="text-gray-500 dark:text-gray-400 text-xs sm:text-sm mt-1 line-clamp-2 sm:line-clamp-1">
-                      {form.description}
+                    <p className="text-gray-500 dark:text-gray-400 text-xs sm:text-sm mt-1 line-clamp-2 leading-relaxed">
+                      {form.description || "No description provided."}
                     </p>
-                    <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-2">
-                      <span className="text-xs text-gray-400 flex items-center gap-1">
-                        <Building2 className="w-3 h-3" />
-                        Assigned to {form.sharedWithTenants?.length || 0} tenants
+                    <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-3 text-xs text-gray-500 dark:text-gray-400">
+                      <span className="inline-flex items-center gap-1.5 font-medium px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
+                        <Building2 className="w-3.5 h-3.5 text-primary-500" />
+                        <span>Assigned to <strong className="text-gray-900 dark:text-gray-100 font-semibold">{form.sharedWithTenants?.length || 0}</strong> tenants</span>
                       </span>
-                      <span className="text-xs text-gray-400">
-                        Created: {new Date(form.createdAt).toLocaleDateString()}
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Clock className="w-3.5 h-3.5 text-gray-400" />
+                        Created {new Date(form.createdAt).toLocaleDateString()}
                       </span>
                     </div>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto pt-2 lg:pt-0 border-t lg:border-t-0 border-gray-100 dark:border-gray-800">
+
+                {/* Right Action Buttons */}
+                <div className="flex items-center gap-2 pt-3 lg:pt-0 border-t lg:border-t-0 border-gray-100 dark:border-gray-800 flex-shrink-0 justify-end">
                   <Link
                     to={`/forms/${form.id || form._id}/preview`}
-                    className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
+                    className="p-2 sm:px-3 py-2 text-gray-600 hover:text-primary-600 hover:bg-primary-50 dark:text-gray-300 dark:hover:bg-primary-900/30 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-1.5 border border-gray-200 dark:border-gray-700"
                     title="Preview Form"
                   >
-                    <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    <span>Preview</span>
+                    <Eye className="w-4 h-4" />
+                    <span className="hidden sm:inline">Preview</span>
                   </Link>
-                  <button
-                    onClick={() => handleViewStats(form)}
-                    className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-primary-50 text-primary-600 hover:bg-primary-100 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
-                  >
-                    <BarChart3 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    <span>Stats</span>
-                  </button>
-                  <button
-                    onClick={() => handleOpenAssign(form)}
-                    className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-primary-50 text-primary-600 hover:bg-primary-100 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
-                  >
-                    <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    <span>Assign</span>
-                  </button>
-                  <Link
-                    to={`/forms/${form.id || form._id}/analytics`}
-                    className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-purple-50 text-purple-600 hover:bg-purple-100 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
-                  >
-                    <BarChart3 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    <span>Analytics</span>
-                  </Link>
+
                   <Link
                     to={`/forms/${form.id || form._id}/edit`}
-                    className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-gray-50 text-gray-600 hover:bg-gray-100 dark:bg-gray-800 dark:text-gray-300 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
+                    className="px-3 sm:px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-800 dark:hover:bg-gray-750 dark:text-gray-200 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-1.5"
                   >
-                    <Edit2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                    <span>Edit Form</span>
+                    <Edit2 className="w-4 h-4" />
+                    <span>Edit</span>
                   </Link>
+
+                  <button
+                    onClick={() => handleOpenAssign(form)}
+                    className="px-3 sm:px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-sm hover:shadow-md transition-all duration-200 flex items-center gap-1.5"
+                  >
+                    <Settings className="w-4 h-4" />
+                    <span>Assign</span>
+                  </button>
+
+                  {/* Dropdown Menu for Extra Actions */}
+                  <div className="relative" ref={openDropdownId === form._id ? dropdownRef : null}>
+                    <button
+                      onClick={() => setOpenDropdownId(openDropdownId === form._id ? null : form._id)}
+                      className="p-2 text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-all duration-200 border border-gray-200 dark:border-gray-700"
+                      title="More Options"
+                    >
+                      <MoreVertical className="w-4 h-4" />
+                    </button>
+
+                    {openDropdownId === form._id && (
+                      <div className="absolute right-0 top-11 w-48 bg-white dark:bg-gray-900 rounded-xl shadow-xl border border-gray-200 dark:border-gray-700 py-1.5 z-30 animate-in fade-in zoom-in-95 duration-150">
+                        <button
+                          onClick={() => { handleViewStats(form); setOpenDropdownId(null); }}
+                          className="w-full px-4 py-2 text-xs sm:text-sm text-gray-700 dark:text-gray-200 hover:bg-primary-50 dark:hover:bg-primary-900/20 flex items-center gap-2.5 font-medium transition-colors"
+                        >
+                          <BarChart3 className="w-4 h-4 text-primary-600" />
+                          <span>View Stats</span>
+                        </button>
+
+                        <Link
+                          to={`/forms/${form.id || form._id}/analytics`}
+                          onClick={() => setOpenDropdownId(null)}
+                          className="w-full px-4 py-2 text-xs sm:text-sm text-gray-700 dark:text-gray-200 hover:bg-purple-50 dark:hover:bg-purple-900/20 flex items-center gap-2.5 font-medium transition-colors"
+                        >
+                          <TrendingUp className="w-4 h-4 text-purple-600" />
+                          <span>Form Analytics</span>
+                        </Link>
+
+                        <button
+                          onClick={() => { handleDuplicate(form); setOpenDropdownId(null); }}
+                          className="w-full px-4 py-2 text-xs sm:text-sm text-gray-700 dark:text-gray-200 hover:bg-blue-50 dark:hover:bg-blue-900/20 flex items-center gap-2.5 font-medium transition-colors"
+                        >
+                          <Copy className="w-4 h-4 text-blue-600" />
+                          <span>Duplicate Form</span>
+                        </button>
+
+                        <div className="my-1 border-t border-gray-100 dark:border-gray-800" />
+
+                        <button
+                          onClick={() => { handleDelete(form); setOpenDropdownId(null); }}
+                          className="w-full px-4 py-2 text-xs sm:text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center gap-2.5 font-semibold transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4 text-red-600" />
+                          <span>Delete Form</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

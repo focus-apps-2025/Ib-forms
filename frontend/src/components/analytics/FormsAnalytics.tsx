@@ -37,6 +37,7 @@ import {
 import { useForms, useResponses, useMutation } from "../../hooks/useApi";
 import { apiClient } from "../../api/client";
 import { useNotification } from "../../context/NotificationContext";
+import { useAuth } from "../../context/AuthContext";
 import {
   downloadFormImportTemplate,
   downloadNestedFormImportTemplate,
@@ -65,6 +66,7 @@ interface FormItem {
   isVisible?: boolean;
   locationEnabled?: boolean;
   isActive?: boolean;
+  isGlobal?: boolean;
   viewType?: "section-wise" | "question-wise";
   sections?: any[];
   questions?: any[];
@@ -86,6 +88,8 @@ interface ResponseData {
 export default function FormsAnalytics() {
   const navigate = useNavigate();
   const { showSuccess, showError, showConfirm } = useNotification();
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "superadmin";
   const [searchTerm, setSearchTerm] = useState("");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -901,9 +905,16 @@ export default function FormsAnalytics() {
               >
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex-1">
-                    <h3 className="font-medium text-primary-800 mb-2 line-clamp-2">
-                      {parent.title}
-                    </h3>
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                      <h3 className="font-medium text-primary-800 line-clamp-2">
+                        {parent.title}
+                      </h3>
+                      {parent.isGlobal && (
+                        <span className="px-2.5 py-0.5 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold rounded-full border border-emerald-300 dark:border-emerald-800">
+                          Global Form
+                        </span>
+                      )}
+                    </div>
                     <p className="text-sm text-primary-600 line-clamp-2">
                       {parent.description}
                     </p>
@@ -1073,6 +1084,11 @@ export default function FormsAnalytics() {
 
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
                   <div className="flex flex-wrap items-center gap-2">
+                    {parent.isGlobal && (
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                        Global Form
+                      </span>
+                    )}
                     <span
                       className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
                         parent.isVisible
@@ -1241,15 +1257,17 @@ export default function FormsAnalytics() {
                       <Copy className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       Duplicate
                     </button>
-                    <button
-                      onClick={() => handleDelete(formId, parent.title)}
-                      className="px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-white bg-red-600 rounded-lg transition-colors hover:bg-red-700 flex items-center gap-1.5"
-                      title="Delete form"
-                      disabled={deleteMutation.loading}
-                    >
-                      <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                      Delete
-                    </button>
+                    {(!parent.isGlobal || isSuperAdmin) && (
+                      <button
+                        onClick={() => handleDelete(formId, parent.title)}
+                        className="px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-white bg-red-600 rounded-lg transition-colors hover:bg-red-700 flex items-center gap-1.5"
+                        title="Delete form"
+                        disabled={deleteMutation.loading}
+                      >
+                        <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                        Delete
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1302,6 +1320,11 @@ export default function FormsAnalytics() {
                                   <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-gradient-to-r from-primary-100 to-purple-100 text-primary-700 border border-primary-200">
                                     ✦ Child
                                   </span>
+                                  {child.isGlobal && (
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                                      Global Form
+                                    </span>
+                                  )}
                                 </div>
                               </div>
 
@@ -1379,15 +1402,17 @@ export default function FormsAnalytics() {
                                 >
                                   <List className="w-3.5 h-3.5" />
                                 </button>
-                                <button
-                                  onClick={() =>
-                                    handleDelete(childId, child.title || "")
-                                  }
-                                  className="p-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors"
-                                  title="Delete"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
+                                {(!child.isGlobal || isSuperAdmin) && (
+                                  <button
+                                    onClick={() =>
+                                      handleDelete(childId, child.title || "")
+                                    }
+                                    className="p-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors"
+                                    title="Delete"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
                               </div>
                             </div>
                           </div>
