@@ -464,6 +464,98 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
     setTree(newTree);
   };
 
+  const getUniqueDuplicateName = (originalName: string, siblings: TreeNode[]): string => {
+    const cleanBaseName = originalName.replace(/\s\(Copy(\s\d+)?\)$/, "");
+    const existingNames = new Set(siblings.map(s => s.name.trim()));
+    
+    let candidate = `${cleanBaseName} (Copy)`;
+    if (!existingNames.has(candidate)) {
+      return candidate;
+    }
+    
+    let counter = 2;
+    while (existingNames.has(`${cleanBaseName} (Copy ${counter})`)) {
+      counter++;
+    }
+    return `${cleanBaseName} (Copy ${counter})`;
+  };
+
+  const cloneTreeBranch = (node: TreeNode, newName?: string): TreeNode => {
+    return {
+      id: Math.random().toString(),
+      name: newName !== undefined ? newName : node.name,
+      isHidden: node.isHidden,
+      children: (node.children || []).map(child => cloneTreeBranch(child)),
+    };
+  };
+
+  const handleDuplicate = (levelNum: number, id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const newTree = JSON.parse(JSON.stringify(tree));
+
+    const getSiblingsAndParent = (): { siblings: TreeNode[]; index: number } | null => {
+      if (levelNum === 1) {
+        const idx = newTree.findIndex((n: TreeNode) => n.id === id);
+        if (idx !== -1) return { siblings: newTree, index: idx };
+      } else if (levelNum === 2) {
+        const l1Node = newTree.find((n: TreeNode) => n.id === selectedPath[0]);
+        if (l1Node) {
+          const idx = l1Node.children.findIndex((n: TreeNode) => n.id === id);
+          if (idx !== -1) return { siblings: l1Node.children, index: idx };
+        }
+      } else if (levelNum === 3) {
+        const l1Node = newTree.find((n: TreeNode) => n.id === selectedPath[0]);
+        const l2Node = l1Node?.children.find((n: TreeNode) => n.id === selectedPath[1]);
+        if (l2Node) {
+          const idx = l2Node.children.findIndex((n: TreeNode) => n.id === id);
+          if (idx !== -1) return { siblings: l2Node.children, index: idx };
+        }
+      } else if (levelNum === 4) {
+        const l1Node = newTree.find((n: TreeNode) => n.id === selectedPath[0]);
+        const l2Node = l1Node?.children.find((n: TreeNode) => n.id === selectedPath[1]);
+        const l3Node = l2Node?.children.find((n: TreeNode) => n.id === selectedPath[2]);
+        if (l3Node) {
+          const idx = l3Node.children.findIndex((n: TreeNode) => n.id === id);
+          if (idx !== -1) return { siblings: l3Node.children, index: idx };
+        }
+      } else if (levelNum === 5) {
+        const l1Node = newTree.find((n: TreeNode) => n.id === selectedPath[0]);
+        const l2Node = l1Node?.children.find((n: TreeNode) => n.id === selectedPath[1]);
+        const l3Node = l2Node?.children.find((n: TreeNode) => n.id === selectedPath[2]);
+        const l4Node = l3Node?.children.find((n: TreeNode) => n.id === selectedPath[3]);
+        if (l4Node) {
+          const idx = l4Node.children.findIndex((n: TreeNode) => n.id === id);
+          if (idx !== -1) return { siblings: l4Node.children, index: idx };
+        }
+      } else if (levelNum === 6) {
+        const l1Node = newTree.find((n: TreeNode) => n.id === selectedPath[0]);
+        const l2Node = l1Node?.children.find((n: TreeNode) => n.id === selectedPath[1]);
+        const l3Node = l2Node?.children.find((n: TreeNode) => n.id === selectedPath[2]);
+        const l4Node = l3Node?.children.find((n: TreeNode) => n.id === selectedPath[3]);
+        const l5Node = l4Node?.children.find((n: TreeNode) => n.id === selectedPath[4]);
+        if (l5Node) {
+          const idx = l5Node.children.findIndex((n: TreeNode) => n.id === id);
+          if (idx !== -1) return { siblings: l5Node.children, index: idx };
+        }
+      }
+      return null;
+    };
+
+    const target = getSiblingsAndParent();
+    if (!target) return;
+
+    const { siblings, index } = target;
+    const originalNode = siblings[index];
+    const newName = getUniqueDuplicateName(originalNode.name, siblings);
+    const clonedNode = cloneTreeBranch(originalNode, newName);
+
+    siblings.splice(index + 1, 0, clonedNode);
+    setTree(newTree);
+
+    handleSelect(levelNum, clonedNode.id);
+  };
+
+
   const handleSaveAll = () => {
     const finalHierarchy = treeToHierarchy(tree);
     onSave(finalHierarchy);
@@ -611,8 +703,17 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
                               </button>
                               <button
                                 type="button"
+                                onClick={e => handleDuplicate(levelNum, item.id, e)}
+                                className="p-1 text-gray-400 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-gray-800 rounded"
+                                title="Duplicate option & sub-levels"
+                              >
+                                <Copy className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
                                 onClick={e => startEdit(item.id, item.name, e)}
                                 className="p-1 text-gray-400 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-gray-800 rounded"
+                                title="Edit Option"
                               >
                                 <Edit2 className="w-3 h-3" />
                               </button>
@@ -620,6 +721,7 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
                                 type="button"
                                 onClick={e => handleDelete(levelNum, item.id, e)}
                                 className="p-1 text-gray-400 hover:text-red-600 hover:bg-gray-100 dark:hover:bg-gray-800 rounded"
+                                title="Delete Option"
                               >
                                 <Trash2 className="w-3 h-3" />
                               </button>

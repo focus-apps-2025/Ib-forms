@@ -13,7 +13,9 @@ import {
   BarChart3,
   Clock,
   Users,
-  TrendingUp
+  TrendingUp,
+  Eye,
+  Edit2
 } from "lucide-react";
 import { useNotification } from "../../context/NotificationContext";
 import { apiClient } from "../../api/client";
@@ -217,6 +219,14 @@ export default function GlobalFormManagement() {
                   </div>
                 </div>
                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto pt-2 lg:pt-0 border-t lg:border-t-0 border-gray-100 dark:border-gray-800">
+                  <Link
+                    to={`/forms/${form.id || form._id}/preview`}
+                    className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
+                    title="Preview Form"
+                  >
+                    <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    <span>Preview</span>
+                  </Link>
                   <button
                     onClick={() => handleViewStats(form)}
                     className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-primary-50 text-primary-600 hover:bg-primary-100 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
@@ -232,16 +242,17 @@ export default function GlobalFormManagement() {
                     <span>Assign</span>
                   </button>
                   <Link
-                    to={`/forms/${form.id}/analytics`}
+                    to={`/forms/${form.id || form._id}/analytics`}
                     className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-purple-50 text-purple-600 hover:bg-purple-100 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
                   >
                     <BarChart3 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                     <span>Analytics</span>
                   </Link>
                   <Link
-                    to={`/forms/${form.id}/edit`}
-                    className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-gray-50 text-gray-600 hover:bg-gray-100 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
+                    to={`/forms/${form.id || form._id}/edit`}
+                    className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-gray-50 text-gray-600 hover:bg-gray-100 dark:bg-gray-800 dark:text-gray-300 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
                   >
+                    <Edit2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                     <span>Edit Form</span>
                   </Link>
                 </div>
