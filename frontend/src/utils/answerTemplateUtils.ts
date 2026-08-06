@@ -36,7 +36,21 @@ export function isImageUrl(url: string): boolean {
     return false;
   }
 
-  const trimmed = url.trim().toLowerCase();
+  let trimmed = url.trim();
+
+  // If it looks like a JSON object, try parsing it
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed.url === "string") {
+        trimmed = parsed.url.trim();
+      }
+    } catch (e) {
+      // Ignore parsing errors and treat as normal string
+    }
+  }
+
+  const lowercaseUrl = trimmed.toLowerCase();
 
   const imageExtensions = [
     ".jpg",
@@ -47,19 +61,19 @@ export function isImageUrl(url: string): boolean {
     ".bmp",
     ".svg",
   ];
-  if (imageExtensions.some((ext) => trimmed.endsWith(ext))) {
+  if (imageExtensions.some((ext) => lowercaseUrl.endsWith(ext))) {
     return true;
   }
 
-  if (trimmed.includes("drive.google.com")) {
+  if (lowercaseUrl.includes("drive.google.com")) {
     return true;
   }
 
   if (
-    trimmed.includes("imgur.com") ||
-    trimmed.includes("cloudinary.com") ||
-    trimmed.includes("s3.amazonaws.com") ||
-    trimmed.includes("cdn.")
+    lowercaseUrl.includes("imgur.com") ||
+    lowercaseUrl.includes("cloudinary.com") ||
+    lowercaseUrl.includes("s3.amazonaws.com") ||
+    lowercaseUrl.includes("cdn.")
   ) {
     return true;
   }

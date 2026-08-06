@@ -1819,8 +1819,16 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
       if (!input) {
         return null;
       }
-      const candidate =
+      let candidate =
         Array.isArray(input) && input.length === 1 ? input[0] : input;
+      
+      // Parse JSON if it's a JSON string representing camera data
+      if (typeof candidate === "string" && candidate.trim().startsWith("{")) {
+        try {
+          candidate = JSON.parse(candidate);
+        } catch (e) {}
+      }
+
       if (typeof candidate === "string") {
         if (candidate.startsWith("data:")) {
           return {
@@ -1880,7 +1888,7 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
       return null;
     };
 
-    if (question?.type === "file" || question?.type === "radio-image") {
+    if (question?.type === "file" || question?.type === "radio-image" || question?.type === "camera") {
       const fileData = resolveFileData(value);
       if (fileData?.data) {
         return (
@@ -1897,44 +1905,55 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
     }
 
     if (typeof value === "string") {
-      if (value.startsWith("data:")) {
+      // Parse JSON if it's a JSON string representing camera data
+      let processedValue = value;
+      if (value.trim().startsWith("{")) {
+        try {
+          const parsed = JSON.parse(value);
+          if (parsed && typeof parsed.url === "string") {
+            processedValue = parsed.url;
+          }
+        } catch (e) {}
+      }
+
+      if (processedValue.startsWith("data:")) {
         return (
           <FilePreview
-            data={value}
+            data={processedValue}
             fileName={question?.fileName || question?.name}
           />
         );
       }
-      if (question?.type === "file" || question?.type === "radio-image") {
+      if (question?.type === "file" || question?.type === "radio-image" || question?.type === "camera") {
         if (
-          value.startsWith("http") ||
-          value.startsWith("//") ||
-          value.startsWith("/") ||
-          value.startsWith("uploads/")
+          processedValue.startsWith("http") ||
+          processedValue.startsWith("//") ||
+          processedValue.startsWith("/") ||
+          processedValue.startsWith("uploads/")
         ) {
-          const absolute = ensureAbsoluteFileSource(value);
+          const absolute = ensureAbsoluteFileSource(processedValue);
           return (
             <FilePreview
               url={absolute}
               fileName={
-                question?.fileName || question?.name || extractFileName(value)
+                question?.fileName || question?.name || extractFileName(processedValue)
               }
             />
           );
         }
       }
-      if (value.startsWith("http://") || value.startsWith("https://")) {
-        if (isImageUrl(value)) {
-          return <ImageLink text={value} />;
+      if (processedValue.startsWith("http://") || processedValue.startsWith("https://")) {
+        if (isImageUrl(processedValue)) {
+          return <ImageLink text={processedValue} />;
         }
         return (
           <a
-            href={value}
+            href={processedValue}
             target="_blank"
             rel="noopener noreferrer"
             className="text-blue-600 hover:text-blue-800"
           >
-            {value}
+            {processedValue}
           </a>
         );
       }
