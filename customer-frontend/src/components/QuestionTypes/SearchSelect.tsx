@@ -35,13 +35,23 @@ export default function SearchSelect({
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [openUpward, setOpenUpward] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [dropdownStyles, setDropdownStyles] = useState<React.CSSProperties>({});
 
   const isSmall = size === "sm";
 
   useEffect(() => {
-    if (isOpen && dropdownRef.current) {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen && dropdownRef.current && !isMobile) {
       const rect = dropdownRef.current.getBoundingClientRect();
       const windowHeight = window.innerHeight;
       const dropdownHeight = isSmall ? 280 : 380;
@@ -58,12 +68,13 @@ export default function SearchSelect({
         zIndex: 99999
       });
     }
-  }, [isOpen, isSmall, searchTerm]);
+  }, [isOpen, isSmall, searchTerm, isMobile]);
 
   useEffect(() => {
     if (!isOpen) return;
 
     const handleScroll = (e: Event) => {
+      if (isMobile) return;
       const isDropdownScroll = (e.target as HTMLElement)?.closest?.('.search-select-dropdown');
       if (!isDropdownScroll) {
         setIsOpen(false);
@@ -71,6 +82,7 @@ export default function SearchSelect({
     };
 
     const handleResize = () => {
+      if (isMobile) return;
       if (dropdownRef.current) {
         const rect = dropdownRef.current.getBoundingClientRect();
         setDropdownStyles(prev => ({
@@ -87,7 +99,7 @@ export default function SearchSelect({
       window.removeEventListener('scroll', handleScroll, true);
       window.removeEventListener('resize', handleResize);
     };
-  }, [isOpen]);
+  }, [isOpen, isMobile]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -205,81 +217,177 @@ export default function SearchSelect({
       </div>
 
       {isOpen && typeof document !== 'undefined' && createPortal(
-        <div
-          className={`search-select-dropdown fixed bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden animate-in fade-in duration-200 ${
-            openUpward 
-              ? `${isSmall ? "rounded-xl mb-1" : "rounded-2xl mb-2"}` 
-              : `${isSmall ? "rounded-xl mt-1" : "rounded-2xl mt-2"}`
-          }`}
-          style={dropdownStyles}
-        >
-          <div className={`${isSmall ? "p-2" : "p-3"} bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700`}>
-            <div className="relative flex items-center">
-              <Search className={`absolute text-blue-500 ${isSmall ? "left-2.5 w-4 h-4" : "left-3 w-4 h-4"}`} />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Type to search..."
-                className={`w-full text-xs sm:text-sm font-semibold transition-all border ${
-                  isSmall ? "pl-8 pr-7 py-1.5 rounded-lg" : "pl-9 pr-8 py-2 rounded-xl border"
-                } ${
-                  darkMode 
-                    ? 'bg-slate-900 border-slate-700 text-white focus:border-blue-500 focus:outline-none placeholder-slate-500' 
-                    : 'bg-white border-slate-300 text-slate-900 focus:border-blue-500 focus:outline-none placeholder-slate-400'
-                }`}
-                onClick={(e) => e.stopPropagation()}
-                autoFocus
-              />
-              {searchTerm && (
+        isMobile ? (
+          <>
+            <div 
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[99999] transition-opacity duration-300"
+              onClick={() => setIsOpen(false)}
+            />
+            <div 
+              className="fixed bottom-0 left-0 right-0 max-h-[85vh] bg-white dark:bg-slate-900 rounded-t-[2rem] border-t border-slate-200 dark:border-slate-800 shadow-2xl z-[100000] flex flex-col animate-in slide-in-from-bottom duration-300 ease-out"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w-12 h-1.5 bg-slate-350 dark:bg-slate-700 rounded-full mx-auto mt-4 mb-2 flex-shrink-0" />
+              <div className="px-6 py-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/60 flex-shrink-0">
+                <div>
+                  <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
+                    Select Option
+                  </h3>
+                  {placeholder && (
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+                      {placeholder}
+                    </p>
+                  )}
+                </div>
                 <button
                   type="button"
-                  onClick={() => setSearchTerm("")}
-                  className={`absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200`}
+                  onClick={() => setIsOpen(false)}
+                  className="p-2 rounded-full bg-slate-100 dark:bg-slate-850 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
+              </div>
+              <div className="p-4 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-100 dark:border-slate-850 flex-shrink-0">
+                <div className="relative flex items-center">
+                  <Search className="absolute left-4 text-blue-500 w-4 h-4" />
+                  <input
+                    type="text"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder="Type to search..."
+                    className={`w-full text-sm font-bold pl-11 pr-10 py-3 rounded-2xl border transition-all ${
+                      darkMode 
+                        ? 'bg-slate-950 border-slate-800 text-white focus:border-blue-500 focus:outline-none placeholder-slate-600' 
+                        : 'bg-white border-slate-200 text-slate-900 focus:border-blue-500 focus:outline-none placeholder-slate-400'
+                    }`}
+                    onClick={(e) => e.stopPropagation()}
+                    autoFocus
+                  />
+                  {searchTerm && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchTerm("")}
+                      className="absolute right-4 text-slate-400 hover:text-slate-650"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="overflow-y-auto p-4 flex-1 space-y-1.5 custom-scrollbar pb-10">
+                {filteredOptions.length > 0 ? (
+                  filteredOptions.map((option) => {
+                    const isSelected = multiple
+                      ? Array.isArray(value) && value.includes(option.value)
+                      : value === option.value;
+                    
+                    return (
+                      <div
+                        key={option.value}
+                        className={`text-sm font-black cursor-pointer transition-all duration-150 flex items-center justify-between px-5 py-4 rounded-2xl active:scale-[0.98] ${
+                          isSelected
+                            ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+                            : darkMode 
+                              ? 'text-slate-300 hover:bg-slate-800 active:bg-slate-850' 
+                              : 'text-slate-700 hover:bg-blue-50 active:bg-blue-100/50'
+                        }`}
+                        onClick={() => handleSelect(option)}
+                      >
+                        <span className="tracking-tight truncate pr-4">{option.label}</span>
+                        {isSelected && (
+                          <div className="w-5 h-5 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
+                            <span className="text-[10px] font-black text-white">✓</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="py-12 flex flex-col items-center justify-center text-slate-400 dark:text-slate-500">
+                    <Search className="w-12 h-12 mb-3 opacity-20" />
+                    <p className="text-xs font-bold">No results found</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </>
+        ) : (
+          <div
+            className={`search-select-dropdown fixed bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden animate-in fade-in duration-200 ${
+              openUpward 
+                ? `${isSmall ? "rounded-xl mb-1" : "rounded-2xl mb-2"}` 
+                : `${isSmall ? "rounded-xl mt-1" : "rounded-2xl mt-2"}`
+            }`}
+            style={dropdownStyles}
+          >
+            <div className={`${isSmall ? "p-2" : "p-3"} bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700`}>
+              <div className="relative flex items-center">
+                <Search className={`absolute text-blue-500 ${isSmall ? "left-2.5 w-4 h-4" : "left-3 w-4 h-4"}`} />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Type to search..."
+                  className={`w-full text-xs sm:text-sm font-semibold transition-all border ${
+                    isSmall ? "pl-8 pr-7 py-1.5 rounded-lg" : "pl-9 pr-8 py-2 rounded-xl border"
+                  } ${
+                    darkMode 
+                      ? 'bg-slate-900 border-slate-700 text-white focus:border-blue-500 focus:outline-none placeholder-slate-500' 
+                      : 'bg-white border-slate-300 text-slate-900 focus:border-blue-500 focus:outline-none placeholder-slate-400'
+                  }`}
+                  onClick={(e) => e.stopPropagation()}
+                  autoFocus
+                />
+                {searchTerm && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchTerm("")}
+                    className={`absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200`}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className={`${isSmall ? "max-h-48" : "max-h-64"} overflow-y-auto p-1 custom-scrollbar`}>
+              {filteredOptions.length > 0 ? (
+                <div className="grid grid-cols-1 gap-0.5">
+                  {filteredOptions.map((option) => {
+                    const isSelected = multiple
+                      ? Array.isArray(value) && value.includes(option.value)
+                      : value === option.value;
+                    
+                    return (
+                      <div
+                        key={option.value}
+                        className={`text-xs sm:text-sm font-bold cursor-pointer transition-all duration-150 flex items-center justify-between group/opt ${
+                          isSmall ? "px-2.5 py-1.5 rounded-lg" : "px-4 py-2.5 rounded-xl"
+                        } ${
+                          isSelected
+                            ? 'bg-blue-600 text-white shadow-md'
+                            : darkMode ? 'text-slate-300 hover:bg-slate-800 hover:text-white' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-700'
+                        }`}
+                        onClick={() => handleSelect(option)}
+                      >
+                        <span className="tracking-tight truncate">{option.label}</span>
+                        {isSelected && (
+                          <div className="w-4 h-4 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0 ml-2">
+                            <span className="text-[9px] font-black text-white">✓</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className={`${isSmall ? "py-4" : "py-8"} flex flex-col items-center justify-center text-slate-400`}>
+                  <Search className={`${isSmall ? "w-6 h-6 mb-1.5" : "w-8 h-8 mb-2"} opacity-30`} />
+                  <p className="text-xs font-semibold">No results found</p>
+                </div>
               )}
             </div>
           </div>
-          <div className={`${isSmall ? "max-h-48" : "max-h-64"} overflow-y-auto p-1 custom-scrollbar`}>
-            {filteredOptions.length > 0 ? (
-              <div className="grid grid-cols-1 gap-0.5">
-                {filteredOptions.map((option) => {
-                  const isSelected = multiple
-                    ? Array.isArray(value) && value.includes(option.value)
-                    : value === option.value;
-                  
-                  return (
-                    <div
-                      key={option.value}
-                      className={`text-xs sm:text-sm font-bold cursor-pointer transition-all duration-150 flex items-center justify-between group/opt ${
-                        isSmall ? "px-2.5 py-1.5 rounded-lg" : "px-4 py-2.5 rounded-xl"
-                      } ${
-                        isSelected
-                          ? darkMode ? 'bg-blue-600 text-white shadow-md' : 'bg-blue-600 text-white shadow-md'
-                          : darkMode ? 'text-slate-300 hover:bg-slate-800 hover:text-white' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-700'
-                      }`}
-                      onClick={() => handleSelect(option)}
-                    >
-                      <span className="tracking-tight truncate">{option.label}</span>
-                      {isSelected && (
-                        <div className="w-4 h-4 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0 ml-2">
-                          <span className="text-[9px] font-black text-white">✓</span>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className={`${isSmall ? "py-4" : "py-8"} flex flex-col items-center justify-center text-slate-400`}>
-                <Search className={`${isSmall ? "w-6 h-6 mb-1.5" : "w-8 h-8 mb-2"} opacity-30`} />
-                <p className="text-xs font-semibold">No results found</p>
-              </div>
-            )}
-          </div>
-        </div>,
+        ),
         document.body
       )}
 
