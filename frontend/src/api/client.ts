@@ -1,5 +1,8 @@
 // Automatically detect environment and set API base URL
 const API_BASE_URL = (() => {
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return import.meta.env.VITE_API_BASE_URL;
+  }
   const hostname = window.location.hostname;
   const isLocal =
     hostname === "localhost" ||
@@ -8,17 +11,15 @@ const API_BASE_URL = (() => {
     hostname.startsWith("10.") ||
     hostname.startsWith("172.");
 
-  const baseUrl = isLocal
-    ? "http://127.0.0.1:5000/api"
-    : "https://formsapi.focusengineeringapp.com/api";
+  if (isLocal) return "http://127.0.0.1:5000/api";
 
-  console.log(
-    `🔗 API Base URL: ${baseUrl} (Environment: ${
-      isLocal ? "Local" : "Production"
-    })`,
-  );
-  return baseUrl;
+  if (hostname.includes("s3-website") || hostname.includes("amazonaws.com")) {
+    return "http://15.252.76.16:5000/api";
+  }
+
+  return "https://formsapi.focusengineeringapp.com/api";
 })();
+
 interface ApiResponse<T> {
   success: boolean;
   message?: string;
