@@ -125,6 +125,10 @@ ResponseSchema.index({ assignedTo: 1 });
 ResponseSchema.index({ status: 1 });
 ResponseSchema.index({ createdAt: -1 });
 ResponseSchema.index({ tenantId: 1 });
+ResponseSchema.index({ tenantId: 1, questionId: 1, createdAt: -1 });
+ResponseSchema.index({ tenantId: 1, status: 1, createdAt: -1 });
+ResponseSchema.index({ tenantId: 1, createdAt: -1 });
+ResponseSchema.index({ questionId: 1, createdAt: -1 });
 
 const Response = mongoose.model('Response', ResponseSchema);
 

@@ -96,6 +96,9 @@ userSchema.methods.toJSON = function() {
   return userObject;
 };
 
+userSchema.index({ tenantId: 1, role: 1 });
+userSchema.index({ tenantId: 1, isActive: 1 });
+
 const User = mongoose.model('User', userSchema);
 
 export default User;

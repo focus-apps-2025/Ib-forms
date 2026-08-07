@@ -312,21 +312,13 @@ export const createResponse = async (req, res) => {
       collectFromQuestions(formObj.followUpQuestions);
     }
 
-    console.log(`[RANK DEBUG] Calculating ranks for ${allQs.length} total questions in form ${questionId}`);
-    
-    for (const question of allQs) {
+    const rankPromises = allQs.map(async (question) => {
       const qId = question.id;
-      
-      // Check for trackResponseRank (handle both boolean and string "true")
       const isTrackingEnabled = question.trackResponseRank === true || question.trackResponseRank === "true";
       
       if (isTrackingEnabled) {
         const answer = answers[qId];
-        console.log(`[RANK DEBUG] Question "${question.text}" (ID: ${qId}) HAS tracking enabled. Answer: "${answer}"`);
-        
         if (answer !== undefined && answer !== null && answer !== "") {
-          // Count existing responses with the SAME answer for this form
-          // We filter by tenantId to avoid cross-business rank contamination
           const query = {
             questionId: questionId,
             [`answers.${qId}`]: answer,
@@ -336,14 +328,15 @@ export const createResponse = async (req, res) => {
           
           try {
             const count = await Response.countDocuments(query);
-            console.log(`[RANK DEBUG] Found ${count} existing final responses for form ${questionId}, question ${qId}, answer "${answer}". New rank: ${count + 1}`);
             responseRanks[qId] = count + 1;
           } catch (countError) {
             console.error(`[RANK ERROR] Failed to count documents for question ${qId}:`, countError);
           }
         }
       }
-    }
+    });
+
+    await Promise.all(rankPromises);
 
     // ======== UPDATED : Process images with Google Drive backup ==========
 // ========== UPDATED: Process ALL images with OAuth 2.0 Google Drive backup ==========

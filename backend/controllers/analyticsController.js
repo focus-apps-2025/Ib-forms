@@ -44,104 +44,56 @@ export const getDashboardStats = async (req, res) => {
       };
     }
 
-    const totalForms = await Form.countDocuments(effectiveFormFilter);
-    const totalResponses = await Response.countDocuments(req.tenantFilter);
-    const totalUsers = await User.countDocuments({ ...req.tenantFilter, role: { $ne: 'admin' } });
-    const publicForms = await Form.countDocuments({ ...effectiveFormFilter, isVisible: true });
-
-    // Get period-specific data
-    const formsInPeriod = await Form.countDocuments({
-      ...effectiveFormFilter,
-      createdAt: { $gte: startDate }
-    });
-    
-    const responsesInPeriod = await Response.countDocuments({
-      ...req.tenantFilter,
-      createdAt: { $gte: startDate }
-    });
-
-    // Get response status distribution
-    const statusDistribution = await Response.aggregate([
-      { $match: req.tenantFilter },
-      {
-        $group: {
-          _id: '$status',
-          count: { $sum: 1 }
-        }
-      }
+    const [
+      totalForms,
+      totalResponses,
+      totalUsers,
+      publicForms,
+      formsInPeriod,
+      responsesInPeriod,
+      statusDistribution,
+      topForms,
+      dailyResponses,
+      recentForms,
+      recentResponses
+    ] = await Promise.all([
+      Form.countDocuments(effectiveFormFilter),
+      Response.countDocuments(req.tenantFilter),
+      User.countDocuments({ ...req.tenantFilter, role: { $ne: 'admin' } }),
+      Form.countDocuments({ ...effectiveFormFilter, isVisible: true }),
+      Form.countDocuments({ ...effectiveFormFilter, createdAt: { $gte: startDate } }),
+      Response.countDocuments({ ...req.tenantFilter, createdAt: { $gte: startDate } }),
+      Response.aggregate([
+        { $match: req.tenantFilter },
+        { $group: { _id: '$status', count: { $sum: 1 } } }
+      ]),
+      Response.aggregate([
+        { $match: req.tenantFilter },
+        { $group: { _id: '$questionId', responseCount: { $sum: 1 } } },
+        { $sort: { responseCount: -1 } },
+        { $limit: 5 },
+        { $lookup: { from: 'forms', localField: '_id', foreignField: 'id', as: 'form' } },
+        { $unwind: '$form' },
+        { $project: { formId: '$_id', title: '$form.title', responseCount: 1 } }
+      ]),
+      Response.aggregate([
+        { $match: { ...req.tenantFilter, createdAt: { $gte: startDate } } },
+        { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 } } },
+        { $sort: { '_id': 1 } }
+      ]),
+      Form.find(effectiveFormFilter)
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .populate('createdBy', 'username firstName lastName')
+        .select('id title description createdAt createdBy')
+        .lean(),
+      Response.find(req.tenantFilter)
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .populate('assignedTo', 'username firstName lastName')
+        .select('id questionId submittedBy status createdAt assignedTo answers')
+        .lean()
     ]);
-
-    // Get top forms by responses
-    const topForms = await Response.aggregate([
-      { $match: req.tenantFilter },
-      {
-        $group: {
-          _id: '$questionId',
-          responseCount: { $sum: 1 }
-        }
-      },
-      {
-        $sort: { responseCount: -1 }
-      },
-      {
-        $limit: 5
-      },
-      {
-        $lookup: {
-          from: 'forms',
-          localField: '_id',
-          foreignField: 'id',
-          as: 'form'
-        }
-      },
-      {
-        $unwind: '$form'
-      },
-      {
-        $project: {
-          formId: '$_id',
-          title: '$form.title',
-          responseCount: 1
-        }
-      }
-    ]);
-
-    // Get daily response counts for the period
-    const dailyResponses = await Response.aggregate([
-      {
-        $match: {
-          ...req.tenantFilter,
-          createdAt: { $gte: startDate }
-        }
-      },
-      {
-        $group: {
-          _id: {
-            $dateToString: {
-              format: '%Y-%m-%d',
-              date: '$createdAt'
-            }
-          },
-          count: { $sum: 1 }
-        }
-      },
-      {
-        $sort: { '_id': 1 }
-      }
-    ]);
-
-    // Get recent activity
-    const recentForms = await Form.find(effectiveFormFilter)
-      .sort({ createdAt: -1 })
-      .limit(5)
-      .populate('createdBy', 'username firstName lastName')
-      .select('id title description createdAt createdBy');
-
-    const recentResponses = await Response.find(req.tenantFilter)
-      .sort({ createdAt: -1 })
-      .limit(5)
-      .populate('assignedTo', 'username firstName lastName')
-      .select('id questionId submittedBy status createdAt assignedTo');
 
     res.json({
       success: true,
@@ -166,8 +118,8 @@ export const getDashboardStats = async (req, res) => {
         recentActivity: {
           forms: recentForms,
           responses: recentResponses.map(response => ({
-            ...response.toObject(),
-            answers: response.answers ? Object.fromEntries(response.answers) : {}
+            ...response,
+            answers: response.answers ? (response.answers instanceof Map ? Object.fromEntries(response.answers) : response.answers) : {}
           }))
         },
         period

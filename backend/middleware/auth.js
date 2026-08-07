@@ -26,7 +26,8 @@ export const authenticate = async (req, res, next) => {
     const decoded = jwt.verify(token, getJwtSecret());
     const user = await User.findById(decoded.userId)
       .select('-password')
-      .populate('customRole');
+      .populate('customRole')
+      .lean();
     
     if (!user) {
       return res.status(401).json({ 
@@ -41,9 +42,6 @@ export const authenticate = async (req, res, next) => {
         message: 'Account has been deactivated.' 
       });
     }
-
-    user.lastLogin = new Date();
-    await user.save();
 
     req.user = user;
     next();
@@ -69,7 +67,8 @@ export const authenticateOptional = async (req, res, next) => {
     const decoded = jwt.verify(token, getJwtSecret());
     const user = await User.findById(decoded.userId)
       .select('-password')
-      .populate('customRole');
+      .populate('customRole')
+      .lean();
 
     if (!user) {
       return res.status(401).json({
@@ -84,9 +83,6 @@ export const authenticateOptional = async (req, res, next) => {
         message: 'Account has been deactivated.'
       });
     }
-
-    user.lastLogin = new Date();
-    await user.save();
 
     req.user = user;
     next();

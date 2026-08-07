@@ -63,9 +63,22 @@ export const getClientIp = (req) => {
          'Unknown';
 };
 
+// Simple in-memory cache for IP locations & geocoding to prevent repetitive network requests
+const ipCache = new Map();
+const geocodeCache = new Map();
+const MAX_CACHE_SIZE = 1000;
+
+function setCache(cacheMap, key, value) {
+  if (cacheMap.size >= MAX_CACHE_SIZE) {
+    const firstKey = cacheMap.keys().next().value;
+    cacheMap.delete(firstKey);
+  }
+  cacheMap.set(key, value);
+}
+
 /**
  * Get location data from IP address using free IP geolocation API
- * Using ip-api.com (free, no API key required, 45 requests/minute)
+ * Uses fast 600ms timeout and in-memory cache to prevent blocking request handlers
  */
 export const getLocationFromIp = async (ipAddress) => {
   try {
@@ -89,13 +102,17 @@ export const getLocationFromIp = async (ipAddress) => {
       };
     }
 
-    // Call free IP geolocation API
+    if (ipCache.has(ipAddress)) {
+      return ipCache.get(ipAddress);
+    }
+
+    // Call free IP geolocation API with tight 600ms timeout
     const response = await axios.get(`http://ip-api.com/json/${ipAddress}`, {
-      timeout: 5000 // 5 second timeout
+      timeout: 600
     });
 
     if (response.data && response.data.status === 'success') {
-      return {
+      const result = {
         country: response.data.country || 'Unknown',
         countryCode: response.data.countryCode || 'XX',
         region: response.data.regionName || 'Unknown',
@@ -105,11 +122,13 @@ export const getLocationFromIp = async (ipAddress) => {
         timezone: response.data.timezone || 'UTC',
         isp: response.data.isp || 'Unknown'
       };
+      setCache(ipCache, ipAddress, result);
+      return result;
     }
 
     return null;
   } catch (error) {
-    console.error('Location lookup error:', error.message);
+    // Non-critical, fall back silently
     return null;
   }
 };
@@ -147,29 +166,36 @@ export const collectSubmissionMetadata = async (req, { includeLocation = true } 
 };
 
 /**
- * Reverse geocode coordinates to place name on backend
+ * Reverse geocode coordinates to place name on backend (with caching & tight 600ms timeout)
  */
 export const reverseGeocodeCoords = async (latitude, longitude) => {
   if (latitude == null || longitude == null) return null;
+  const cacheKey = `${Number(latitude).toFixed(3)},${Number(longitude).toFixed(3)}`;
+  if (geocodeCache.has(cacheKey)) {
+    return geocodeCache.get(cacheKey);
+  }
+
   try {
     const res = await axios.get(
       `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`,
-      { timeout: 4000 }
+      { timeout: 600 }
     );
     if (res.data) {
       const city = res.data.locality || res.data.city || '';
       const region = res.data.principalSubdivision || '';
       const country = res.data.countryName || '';
       const parts = Array.from(new Set([city, region, country].filter(Boolean)));
-      return {
+      const result = {
         city: city || null,
         region: region || null,
         country: country || null,
         displayName: parts.length > 0 ? parts.join(', ') : null
       };
+      setCache(geocodeCache, cacheKey, result);
+      return result;
     }
   } catch (err) {
-    console.warn('Backend reverse geocode error:', err.message);
+    // Non-critical background feature, skip silently
   }
   return null;
 };

@@ -403,6 +403,9 @@ FormSchema.index({ createdBy: 1 });
 FormSchema.index({ isVisible: 1 });
 FormSchema.index({ isActive: 1 });
 FormSchema.index({ tenantId: 1 });
+FormSchema.index({ tenantId: 1, isActive: 1, createdAt: -1 });
+FormSchema.index({ tenantId: 1, isVisible: 1 });
+FormSchema.index({ isGlobal: 1, isVisible: 1 });
 
 const Form = mongoose.model('Form', FormSchema);
 

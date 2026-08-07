@@ -30,9 +30,11 @@ import githubWebhookRoutes from "./routes/githubWebhook.js";
 import formInviteRoutes from './routes/formInviteRoutes.js';
 import uploadRoutes from './routes/upload.js';
 import compression from 'compression';
+import initRedis from './config/redis.js';
 
 // Connect to database (non-blocking server start)
 connectDB().catch(console.error);
+initRedis();
 
 const app = express();
 app.use(compression());
