@@ -335,10 +335,10 @@ export const getAllForms = async (req, res) => {
     let query = { ...req.tenantFilter };
 
     // If not superadmin, also include global forms shared with this tenant
-    if (req.user.role !== 'superadmin' && req.user.tenantId) {
+    if (req.user.role !== 'superadmin' && req.user.tenantId && mongoose.Types.ObjectId.isValid(req.user.tenantId)) {
       const tenantId = req.user.tenantId instanceof mongoose.Types.ObjectId 
         ? req.user.tenantId 
-        : new mongoose.Types.ObjectId(req.user.tenantId);
+        : new mongoose.Types.ObjectId(String(req.user.tenantId));
         
       query = {
         $or: [
@@ -504,11 +504,11 @@ export const getPublicForms = async (req, res) => {
           { sharedWithTenants: tenant._id }
         ]
       };
-    } else if (req.tenantFilter && req.user && req.user.role !== 'superadmin') {
+    } else if (req.tenantFilter && req.user && req.user.role !== 'superadmin' && req.user.tenantId && mongoose.Types.ObjectId.isValid(req.user.tenantId)) {
       // Authenticated user - include shared global forms
       const tenantId = req.user.tenantId instanceof mongoose.Types.ObjectId 
         ? req.user.tenantId 
-        : new mongoose.Types.ObjectId(req.user.tenantId);
+        : new mongoose.Types.ObjectId(String(req.user.tenantId));
         
       query = {
         ...query,

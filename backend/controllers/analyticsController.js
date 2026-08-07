@@ -31,10 +31,10 @@ export const getDashboardStats = async (req, res) => {
     // Get basic counts with tenant filter
     // For forms, we also include global forms shared with this tenant
     let effectiveFormFilter = { ...req.tenantFilter };
-    if (req.user.role !== 'superadmin' && req.user.tenantId) {
+    if (req.user.role !== 'superadmin' && req.user.tenantId && mongoose.Types.ObjectId.isValid(req.user.tenantId)) {
       const tenantId = req.user.tenantId instanceof mongoose.Types.ObjectId 
         ? req.user.tenantId 
-        : new mongoose.Types.ObjectId(req.user.tenantId);
+        : new mongoose.Types.ObjectId(String(req.user.tenantId));
         
       effectiveFormFilter = {
         $or: [

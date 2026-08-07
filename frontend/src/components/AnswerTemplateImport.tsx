@@ -97,7 +97,11 @@ export default function AnswerTemplateImport({
         return "http://localhost:5000";
       }
 
-      return `${protocol}//${hostname}${port ? ":" + port : ""}`;
+      if (hostname.includes("s3-website") || hostname.includes("amazonaws.com")) {
+        return "http://15.252.76.16:5000";
+      }
+
+      return "https://formsapi.focusengineeringapp.com";
     };
 
     const socketUrl = getSocketUrl();

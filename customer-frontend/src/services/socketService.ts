@@ -1,6 +1,25 @@
 import { io, Socket } from "socket.io-client";
 
-const SOCKET_URL = "http://localhost:5000";
+const SOCKET_URL = (() => {
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return import.meta.env.VITE_API_BASE_URL.replace(/\/api\/?$/, "");
+  }
+  const hostname = window.location.hostname;
+  const isLocal =
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname.startsWith("192.168.") ||
+    hostname.startsWith("10.") ||
+    hostname.startsWith("172.");
+
+  if (isLocal) return "http://127.0.0.1:5000";
+
+  if (hostname.includes("s3-website") || hostname.includes("amazonaws.com")) {
+    return "http://15.252.76.16:5000";
+  }
+
+  return "https://formsapi.focusengineeringapp.com";
+})();
 
 class SocketService {
   private socket: Socket | null = null;

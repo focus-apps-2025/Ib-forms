@@ -168,27 +168,37 @@ export const getFile = async (req, res) => {
   try {
     const { filename } = req.params;
 
-    // Check if filename is a valid ObjectId (database file ID)
+    const baseName = filename.replace(/\.[^/.]+$/, '');
     const mongoose = (await import('mongoose')).default;
     let fileRecord;
 
     if (mongoose.Types.ObjectId.isValid(filename)) {
-      // If it's an ObjectId, find by _id
-      fileRecord = await File.findById(filename);
-    } else {
-      // Otherwise, find by filename
-      fileRecord = await File.findOne({ filename });
+      fileRecord = await File.findById(filename).lean();
+    } else if (mongoose.Types.ObjectId.isValid(baseName)) {
+      fileRecord = await File.findById(baseName).lean();
     }
 
-    if (!fileRecord || !fileRecord.cloudinaryUrl) {
+    if (!fileRecord) {
+      fileRecord = await File.findOne({
+        $or: [
+          { filename: filename },
+          { filename: baseName },
+          { originalName: filename },
+          { cloudinaryPublicId: filename },
+          { cloudinaryPublicId: { $regex: baseName, $options: 'i' } }
+        ]
+      }).lean();
+    }
+
+    if (!fileRecord || (!fileRecord.cloudinaryUrl && !fileRecord.url)) {
       return res.status(404).json({
         success: false,
         message: 'File not found'
       });
     }
 
-    // Redirect to Cloudinary URL
-    res.redirect(fileRecord.cloudinaryUrl);
+    const redirectUrl = fileRecord.cloudinaryUrl || fileRecord.url;
+    return res.redirect(redirectUrl);
 
   } catch (error) {
     console.error('Get file error:', error);
