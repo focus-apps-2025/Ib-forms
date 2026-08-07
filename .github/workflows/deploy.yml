@@ -62,9 +62,17 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION || 'ap-south-1' }}
 
-      - name: Build Admin Frontend Artifacts
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build Admin & Customer Frontend Artifacts
         run: |
           cd frontend
+          npm ci
+          npm run build
+          cd ../customer-frontend
           npm ci
           npm run build
 
@@ -87,7 +95,7 @@ jobs:
             echo "AWS_S3_CUSTOMER_BUCKET secret not set, skipping Customer S3 sync."
           fi
 
-
       - name: Deploy Backend Application
         run: |
-          echo "Backend is configured and ready for AWS deployment (App Runner / EC2)."
+          echo "Backend is configured and running on EC2 instance."
+

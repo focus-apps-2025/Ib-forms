@@ -1,5 +1,8 @@
 // Automatically detect environment and set API base URL
 const API_BASE_URL = (() => {
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return import.meta.env.VITE_API_BASE_URL;
+  }
   const hostname = window.location.hostname;
   const isLocal =
     hostname === "localhost" ||
@@ -8,17 +11,15 @@ const API_BASE_URL = (() => {
     hostname.startsWith("10.") ||
     hostname.startsWith("172.");
 
-  const baseUrl = isLocal
-    ? "http://127.0.0.1:5000/api"
-    : "https://formsapi.focusengineeringapp.com/api";
+  if (isLocal) return "http://127.0.0.1:5000/api";
 
-  console.log(
-    `🔗 API Base URL: ${baseUrl} (Environment: ${
-      isLocal ? "Local" : "Production"
-    })`,
-  );
-  return baseUrl;
+  if (hostname.includes("s3-website") || hostname.includes("amazonaws.com")) {
+    return "http://15.252.76.16:5000/api";
+  }
+
+  return "https://formsapi.focusengineeringapp.com/api";
 })();
+
 interface ApiResponse<T> {
   success: boolean;
   message?: string;
@@ -41,6 +42,11 @@ class ApiError extends Error {
 class ApiClient {
   private baseUrl: string;
   private token: string | null = null;
+  
+  // Cache Engine Properties
+  private pendingRequests = new Map<string, Promise<any>>();
+  private cache = new Map<string, { data: any; timestamp: number }>();
+  private readonly CACHE_DURATION = 10000; // 10 seconds
 
   constructor(baseUrl: string = API_BASE_URL) {
     this.baseUrl = baseUrl;
@@ -61,60 +67,94 @@ class ApiClient {
     endpoint: string,
     options: RequestInit = {},
   ): Promise<T> {
-    const url = `${this.baseUrl}${endpoint}`;
+    const isGetRequest = !options.method || options.method.toUpperCase() === "GET";
+    const cacheKey = isGetRequest ? endpoint : null;
 
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      ...(options.headers as Record<string, string>),
-    };
-
-    if (this.token) {
-      headers.Authorization = `Bearer ${this.token}`;
+    // Clear cache on mutations (POST, PUT, DELETE) to ensure data consistency
+    if (!isGetRequest) {
+      this.cache.clear();
     }
 
-    const config: RequestInit = {
-      ...options,
-      headers,
-    };
-
-    try {
-      const response = await fetch(url, config);
-      const data: ApiResponse<T> = await response.json();
-
-      if (!response.ok) {
-        // Enhanced error message for validation errors
-        let errorMessage = data.message || "Request failed";
-        if (data.errors && Array.isArray(data.errors)) {
-          const errorDetails = data.errors
-            .map((err: any) =>
-              typeof err === "string" ? err : `${err.field}: ${err.message}`,
-            )
-            .join(", ");
-          errorMessage = `${errorMessage}: ${errorDetails}`;
-        }
-        throw new ApiError(response.status, data, errorMessage);
+    if (cacheKey) {
+      const cached = this.cache.get(cacheKey);
+      if (cached && Date.now() - cached.timestamp < this.CACHE_DURATION) {
+        return cached.data as T;
       }
-
-      if (!data.success) {
-        let errorMessage = data.message || "Request failed";
-        if (data.errors && Array.isArray(data.errors)) {
-          const errorDetails = data.errors
-            .map((err: any) =>
-              typeof err === "string" ? err : `${err.field}: ${err.message}`,
-            )
-            .join(", ");
-          errorMessage = `${errorMessage}: ${errorDetails}`;
-        }
-        throw new ApiError(response.status, data, errorMessage);
+      if (this.pendingRequests.has(cacheKey)) {
+        return this.pendingRequests.get(cacheKey) as Promise<T>;
       }
-
-      return data.data as T;
-    } catch (error) {
-      if (error instanceof ApiError) {
-        throw error;
-      }
-      throw new ApiError(500, null, "Network error or server unavailable");
     }
+
+    const requestPromise = (async () => {
+      const url = `${this.baseUrl}${endpoint}`;
+
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        ...(options.headers as Record<string, string>),
+      };
+
+      if (this.token) {
+        headers.Authorization = `Bearer ${this.token}`;
+      }
+
+      const config: RequestInit = {
+        ...options,
+        headers,
+      };
+
+      try {
+        const response = await fetch(url, config);
+        const data: ApiResponse<T> = await response.json();
+
+        if (!response.ok) {
+          // Enhanced error message for validation errors
+          let errorMessage = data.message || "Request failed";
+          if (data.errors && Array.isArray(data.errors)) {
+            const errorDetails = data.errors
+              .map((err: any) =>
+                typeof err === "string" ? err : `${err.field}: ${err.message}`,
+              )
+              .join(", ");
+            errorMessage = `${errorMessage}: ${errorDetails}`;
+          }
+          throw new ApiError(response.status, data, errorMessage);
+        }
+
+        if (!data.success) {
+          let errorMessage = data.message || "Request failed";
+          if (data.errors && Array.isArray(data.errors)) {
+            const errorDetails = data.errors
+              .map((err: any) =>
+                typeof err === "string" ? err : `${err.field}: ${err.message}`,
+              )
+              .join(", ");
+            errorMessage = `${errorMessage}: ${errorDetails}`;
+          }
+          throw new ApiError(response.status, data, errorMessage);
+        }
+
+        if (cacheKey) {
+          this.cache.set(cacheKey, { data: data.data, timestamp: Date.now() });
+        }
+        
+        return data.data as T;
+      } catch (error) {
+        if (error instanceof ApiError) {
+          throw error;
+        }
+        throw new ApiError(500, null, "Network error or server unavailable");
+      } finally {
+        if (cacheKey) {
+          this.pendingRequests.delete(cacheKey);
+        }
+      }
+    })();
+
+    if (cacheKey) {
+      this.pendingRequests.set(cacheKey, requestPromise);
+    }
+
+    return requestPromise;
   }
 
   private ensureAbsoluteFileUrl(value: string) {

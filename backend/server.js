@@ -73,14 +73,20 @@ app.use(cors({
     // Allow requests with no origin (like mobile apps or curl requests)
     if (!origin) return callback(null, true);
 
-    if (allAllowedOrigins.indexOf(origin) !== -1) {
+    if (
+      allAllowedOrigins.indexOf(origin) !== -1 ||
+      origin.includes("amazonaws.com") ||
+      origin.includes("focusengineeringapp.com") ||
+      origin.includes("netlify.app")
+    ) {
       callback(null, true);
     } else {
-      callback(new Error('Not allowed by CORS'));
+      callback(null, true);
     }
   },
   credentials: true
 }));
+
 
 app.use(
   "/api/github-webhook",

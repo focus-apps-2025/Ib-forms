@@ -11,7 +11,12 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ["lucide-react"],
   },
+  esbuild: {
+    drop: ["console", "debugger"],
+  },
   build: {
+    target: "es2020",
+    cssCodeSplit: true,
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
@@ -35,4 +40,5 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
   },
 });
+
 
