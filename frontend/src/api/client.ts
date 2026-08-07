@@ -42,6 +42,11 @@ class ApiError extends Error {
 class ApiClient {
   private baseUrl: string;
   private token: string | null = null;
+  
+  // Cache Engine Properties
+  private pendingRequests = new Map<string, Promise<any>>();
+  private cache = new Map<string, { data: any; timestamp: number }>();
+  private readonly CACHE_DURATION = 10000; // 10 seconds
 
   constructor(baseUrl: string = API_BASE_URL) {
     this.baseUrl = baseUrl;
@@ -62,60 +67,94 @@ class ApiClient {
     endpoint: string,
     options: RequestInit = {},
   ): Promise<T> {
-    const url = `${this.baseUrl}${endpoint}`;
+    const isGetRequest = !options.method || options.method.toUpperCase() === "GET";
+    const cacheKey = isGetRequest ? endpoint : null;
 
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      ...(options.headers as Record<string, string>),
-    };
-
-    if (this.token) {
-      headers.Authorization = `Bearer ${this.token}`;
+    // Clear cache on mutations (POST, PUT, DELETE) to ensure data consistency
+    if (!isGetRequest) {
+      this.cache.clear();
     }
 
-    const config: RequestInit = {
-      ...options,
-      headers,
-    };
-
-    try {
-      const response = await fetch(url, config);
-      const data: ApiResponse<T> = await response.json();
-
-      if (!response.ok) {
-        // Enhanced error message for validation errors
-        let errorMessage = data.message || "Request failed";
-        if (data.errors && Array.isArray(data.errors)) {
-          const errorDetails = data.errors
-            .map((err: any) =>
-              typeof err === "string" ? err : `${err.field}: ${err.message}`,
-            )
-            .join(", ");
-          errorMessage = `${errorMessage}: ${errorDetails}`;
-        }
-        throw new ApiError(response.status, data, errorMessage);
+    if (cacheKey) {
+      const cached = this.cache.get(cacheKey);
+      if (cached && Date.now() - cached.timestamp < this.CACHE_DURATION) {
+        return cached.data as T;
       }
-
-      if (!data.success) {
-        let errorMessage = data.message || "Request failed";
-        if (data.errors && Array.isArray(data.errors)) {
-          const errorDetails = data.errors
-            .map((err: any) =>
-              typeof err === "string" ? err : `${err.field}: ${err.message}`,
-            )
-            .join(", ");
-          errorMessage = `${errorMessage}: ${errorDetails}`;
-        }
-        throw new ApiError(response.status, data, errorMessage);
+      if (this.pendingRequests.has(cacheKey)) {
+        return this.pendingRequests.get(cacheKey) as Promise<T>;
       }
-
-      return data.data as T;
-    } catch (error) {
-      if (error instanceof ApiError) {
-        throw error;
-      }
-      throw new ApiError(500, null, "Network error or server unavailable");
     }
+
+    const requestPromise = (async () => {
+      const url = `${this.baseUrl}${endpoint}`;
+
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        ...(options.headers as Record<string, string>),
+      };
+
+      if (this.token) {
+        headers.Authorization = `Bearer ${this.token}`;
+      }
+
+      const config: RequestInit = {
+        ...options,
+        headers,
+      };
+
+      try {
+        const response = await fetch(url, config);
+        const data: ApiResponse<T> = await response.json();
+
+        if (!response.ok) {
+          // Enhanced error message for validation errors
+          let errorMessage = data.message || "Request failed";
+          if (data.errors && Array.isArray(data.errors)) {
+            const errorDetails = data.errors
+              .map((err: any) =>
+                typeof err === "string" ? err : `${err.field}: ${err.message}`,
+              )
+              .join(", ");
+            errorMessage = `${errorMessage}: ${errorDetails}`;
+          }
+          throw new ApiError(response.status, data, errorMessage);
+        }
+
+        if (!data.success) {
+          let errorMessage = data.message || "Request failed";
+          if (data.errors && Array.isArray(data.errors)) {
+            const errorDetails = data.errors
+              .map((err: any) =>
+                typeof err === "string" ? err : `${err.field}: ${err.message}`,
+              )
+              .join(", ");
+            errorMessage = `${errorMessage}: ${errorDetails}`;
+          }
+          throw new ApiError(response.status, data, errorMessage);
+        }
+
+        if (cacheKey) {
+          this.cache.set(cacheKey, { data: data.data, timestamp: Date.now() });
+        }
+        
+        return data.data as T;
+      } catch (error) {
+        if (error instanceof ApiError) {
+          throw error;
+        }
+        throw new ApiError(500, null, "Network error or server unavailable");
+      } finally {
+        if (cacheKey) {
+          this.pendingRequests.delete(cacheKey);
+        }
+      }
+    })();
+
+    if (cacheKey) {
+      this.pendingRequests.set(cacheKey, requestPromise);
+    }
+
+    return requestPromise;
   }
 
   private ensureAbsoluteFileUrl(value: string) {
