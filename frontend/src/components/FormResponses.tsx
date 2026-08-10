@@ -24,6 +24,7 @@ import { exportResponsesToExcel } from "../utils/exportUtils";
 import { exportResponseToPDF, exportAllResponsesToPDF, exportAllResponsesToZip } from "../utils/pdfExportUtils";
 import { isImageUrl } from "../utils/answerTemplateUtils";
 import ImageLink from "./ImageLink";
+import { useLanguage, TranslatedText } from "../context/LanguageContext";
 import { Bar, Pie } from "react-chartjs-2";
 import {
   Chart as ChartJS,
@@ -638,7 +639,7 @@ export default function FormResponses() {
               return (
                 <div key={question.id} className="card p-6">
                   <h3 className="text-lg font-medium text-primary-600 mb-2">
-                    {question.text}
+                    <TranslatedText text={question.text} />
                   </h3>
                   <p className="text-sm text-green-600 font-medium mb-4">
                     Correct Answer: {correctAnswerStr}
@@ -868,7 +869,7 @@ export default function FormResponses() {
                   ([key, value]) => (
                     <div key={key} className="border-b border-primary-100 pb-4">
                       <div className="font-medium text-primary-700 mb-2">
-                        {getQuestionText(key)}
+                        <TranslatedText text={getQuestionText(key)} />
                       </div>
                       {(() => {
                         const question = allQuestions.find((q) => q.id === key);

@@ -34,6 +34,7 @@ import {
   loadSampleFormData,
 } from "../utils/exportUtils";
 import ImportPreviewModal from "./ImportPreviewModal";
+import { useLanguage, TranslatedText } from "../context/LanguageContext";
 import type {
   Question as FormSchema,
   Section as FormSection,
@@ -59,6 +60,7 @@ interface Form {
 
 export default function FormsManagementNew() {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
   const [showChildFormsModal, setShowChildFormsModal] = useState(false);
@@ -261,26 +263,25 @@ export default function FormsManagementNew() {
             <h3
               className={`font-medium line-clamp-2 ${isChild ? "text-sm" : ""}`}
             >
-              {form.title}
+              <TranslatedText text={form.title} />
             </h3>
             {/* Global Form Indicator */}
             {(form as any).isGlobal && (
               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300 border border-green-200 dark:border-green-700">
-                🌐 Global Form
+                🌐 {t("Global Form")}
               </span>
             )}
             {/* Parent Form Indicator */}
             {!isChild && form.childForms && form.childForms.length > 0 && (
               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800 border border-purple-200">
                 <LinkIcon className="w-3 h-3 mr-1" />
-                Parent ({form.childForms.length} child
-                {form.childForms.length !== 1 ? "s" : ""})
+                {t("Parent")} ({form.childForms.length})
               </span>
             )}
             {/* Child Form Indicator */}
             {isChild && (
               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 border border-blue-200">
-                Child Form
+                {t("Child Form")}
               </span>
             )}
           </div>
@@ -289,7 +290,7 @@ export default function FormsManagementNew() {
               isChild ? "text-xs text-primary-600" : "text-sm"
             }`}
           >
-            {form.description}
+            <TranslatedText text={form.description} />
           </p>
         </div>
         <div
@@ -312,7 +313,7 @@ export default function FormsManagementNew() {
                   className="w-full text-left px-4 py-2 text-sm text-primary-700 hover:bg-primary-50 flex items-center"
                 >
                   <LinkIcon className="w-4 h-4 mr-2" />
-                  Manage Child Forms
+                  {t("Manage Child Forms")}
                 </button>
               )}
               <button
@@ -323,7 +324,7 @@ export default function FormsManagementNew() {
                 className="w-full text-left px-4 py-2 text-sm text-primary-700 hover:bg-primary-50 flex items-center"
               >
                 <Copy className="w-4 h-4 mr-2" />
-                Copy Customer Link
+                {t("Copy Customer Link")}
               </button>
               <button
                 onClick={() => {
@@ -333,7 +334,7 @@ export default function FormsManagementNew() {
                 className="w-full text-left px-4 py-2 text-sm text-primary-700 hover:bg-primary-50 flex items-center"
               >
                 <ExternalLink className="w-4 h-4 mr-2" />
-                Open Customer Link
+                {t("Open Customer Link")}
               </button>
             </div>
           )}
@@ -348,7 +349,7 @@ export default function FormsManagementNew() {
       >
         <div className="flex items-center">
           <Users className="w-3 h-3 mr-1" />
-          {form.responseCount || 0} responses
+          {form.responseCount || 0} {t("responses")}
         </div>
         <div className="flex items-center">
           <Calendar className="w-3 h-3 mr-1" />
@@ -365,14 +366,14 @@ export default function FormsManagementNew() {
               : "bg-gray-100 text-gray-800"
           }`}
         >
-          {form.isActive ? "Active" : "Inactive"}
+          {t(form.isActive ? "Active" : "Inactive")}
         </span>
         <button
           onClick={() => handleToggleActive(form._id, form.isActive)}
           className="text-xs text-primary-600 hover:text-primary-800"
           disabled={activeMutation.loading}
         >
-          {activeMutation.loading ? "..." : "Toggle"}
+          {activeMutation.loading ? "..." : t("Toggle")}
         </button>
       </div>
 
@@ -385,7 +386,7 @@ export default function FormsManagementNew() {
               isChild ? "text-xs" : "text-sm"
             }`}
           >
-            View
+            {t("View")}
           </button>
           <button
             onClick={() => handleEditForm(form._id)}
@@ -819,8 +820,8 @@ export default function FormsManagementNew() {
         <div className="mb-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h1 className="font-bold">Service Request Management</h1>
-              <p>Create, edit, and manage service request forms</p>
+              <h1 className="font-bold">{t("Service Request Management")}</h1>
+              <p>{t("Create, edit, and manage service request forms")}</p>
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center gap-2">
               <button
@@ -828,7 +829,7 @@ export default function FormsManagementNew() {
                 className="btn-secondary flex items-center justify-center"
               >
                 <Download className="w-4 h-4 mr-2" />
-                Download Import Template
+                {t("Download Import Template")}
               </button>
               <button
                 onClick={handleLoadSampleData}
@@ -836,7 +837,7 @@ export default function FormsManagementNew() {
                 disabled={isImporting}
               >
                 <Database className="w-4 h-4 mr-2" />
-                {isImporting ? "Loading..." : "Load Sample Data"}
+                {isImporting ? t("Loading...") : t("Load Sample Data")}
               </button>
               <button
                 onClick={handleImportClick}
@@ -844,14 +845,14 @@ export default function FormsManagementNew() {
                 disabled={isImporting}
               >
                 <Upload className="w-4 h-4 mr-2" />
-                {isImporting ? "Importing..." : "Import Form (Excel)"}
+                {isImporting ? t("Importing...") : t("Import Form (Excel)")}
               </button>
               <button
                 onClick={handleCreateForm}
                 className="btn-primary flex items-center justify-center"
               >
                 <PlusCircle className="w-3 h-3 mr-1" />
-                Create New Service Form
+                {t("Create New Service Form")}
               </button>
             </div>
           </div>
@@ -863,7 +864,7 @@ export default function FormsManagementNew() {
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-primary-400 w-4 h-4" />
             <input
               type="text"
-              placeholder="Search service forms..."
+              placeholder={t("Search service forms...")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10 input-field"

@@ -264,3 +264,12 @@ label span {
     opacity: 0.8;
   }
 }
+
+/* Google Translate Widget Suppression */
+.goog-te-banner-frame { display: none !important; }
+body { top: 0px !important; }
+.goog-te-gadget { display: none !important; }
+#google_translate_element { display: none !important; }
+.skiptranslate { display: none !important; }
+body > .skiptranslate { display: none !important; }
+

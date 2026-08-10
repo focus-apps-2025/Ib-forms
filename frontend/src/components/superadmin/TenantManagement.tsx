@@ -14,6 +14,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { useNotification } from "../../context/NotificationContext";
+import { useLanguage } from "../../context/LanguageContext";
 import { apiClient } from "../../api/client";
 import CreateTenantModal from "./CreateTenantModal";
 import TenantDetailsModal from "./TenantDetailsModal";
@@ -51,6 +52,8 @@ interface Tenant {
 }
 
 export default function TenantManagement() {
+  const { showSuccess, showError } = useNotification();
+  const { t } = useLanguage();
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -69,7 +72,6 @@ export default function TenantManagement() {
   const [uploadProgress, setUploadProgress] = useState<{
     [key: string]: { percentage: number; timeRemaining?: number };
   }>({});
-  const { showSuccess, showError } = useNotification();
 
   // Add these state variables at the top of your component
   const [showAddAdminForm, setShowAddAdminForm] = useState<string | null>(null);
@@ -429,10 +431,10 @@ export default function TenantManagement() {
             </div>
             <div>
               <h1 className="text-xl sm:text-3xl font-bold text-primary-900 tracking-tight">
-                Tenant Management
+                {t("Tenant Management")}
               </h1>
               <p className="text-primary-600 mt-0.5 text-xs sm:text-base">
-                Manage all company branches and their admins
+                {t("Manage all company branches and their admins")}
               </p>
             </div>
           </div>
@@ -445,7 +447,7 @@ export default function TenantManagement() {
             className="bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-700 hover:to-primary-800 text-white font-semibold px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2 sm:gap-3 w-full sm:w-auto"
           >
             <Plus className="w-5 h-5" />
-            <span>Create Tenant</span>
+            <span>{t("Create Tenant")}</span>
           </button>
         </div>
       </div>

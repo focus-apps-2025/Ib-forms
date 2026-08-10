@@ -49,6 +49,7 @@ import { Mail, MessageCircle, MessageSquare } from "lucide-react";
 import EmailInviteModal from "../EmailInviteModal";
 import WhatsAppInviteModal from "../WhatsAppInviteModal";
 import SMSInviteModal from "../SMSInviteModal";
+import { useLanguage, TranslatedText } from "../../context/LanguageContext";
 
 // Add this interface for the dropdown options
 interface TemplateOption {
@@ -87,6 +88,7 @@ interface ResponseData {
 
 export default function FormsAnalytics() {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const { showSuccess, showError, showConfirm } = useNotification();
   const { user } = useAuth();
   const isSuperAdmin = user?.role === "superadmin";
@@ -104,16 +106,16 @@ export default function FormsAnalytics() {
   const [isTemplateDropdownOpen, setIsTemplateDropdownOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateOption | null>(null);
 
-   const templateOptions: TemplateOption[] = [
+  const templateOptions: TemplateOption[] = [
     {
       id: "flat",
-      label: "Follow-up Only",
-      description: "Flat structure with unlimited main follow-ups (FU1-FU99)"
+      label: t("Follow-up Only"),
+      description: t("Flat structure with unlimited main follow-ups (FU1-FU99)")
     },
     {
       id: "nested",
-      label: "Nested Follow-up",
-      description: "Hierarchical structure with nested follow-ups (FU1.1, FU1.1.1)"
+      label: t("Nested Follow-up"),
+      description: t("Hierarchical structure with nested follow-ups (FU1.1, FU1.1.1)")
     }
   ];
 
@@ -709,10 +711,10 @@ export default function FormsAnalytics() {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-primary-800">
-            Service Analytics
+            {t("Service Analytics")}
           </h1>
           <p className="text-xs sm:text-sm text-primary-600">
-            Create, edit, and analyze service request forms
+            {t("Create, edit, and analyze service request forms")}
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-2 w-full lg:w-auto">
@@ -726,7 +728,7 @@ export default function FormsAnalytics() {
               className="btn-secondary flex items-center justify-center w-full min-w-0 sm:min-w-[200px] text-xs sm:text-sm py-2 px-3"
             >
               <Download className="w-4 h-4 mr-2 shrink-0" />
-              <span className="truncate">{selectedTemplate ? `Download ${selectedTemplate.label}` : "Download Template"}</span>
+              <span className="truncate">{selectedTemplate ? `${t("Download")} ${selectedTemplate.label}` : t("Download Template")}</span>
               <ChevronDown className={`w-4 h-4 ml-2 shrink-0 transition-transform ${isTemplateDropdownOpen ? 'rotate-180' : ''}`} />
             </button>
             
@@ -783,7 +785,7 @@ export default function FormsAnalytics() {
             disabled={isImporting}
           >
             <Upload className="w-4 h-4 mr-2 shrink-0" />
-            <span className="truncate">{isImporting ? "Importing..." : "Import Form (Excel)"}</span>
+            <span className="truncate">{isImporting ? t("Importing...") : t("Import Form (Excel)")}</span>
           </button>
           <button
             onClick={() => setIsAnswerTemplateOpen(true)}
@@ -791,7 +793,7 @@ export default function FormsAnalytics() {
             title="Import answer templates for testing"
           >
             <Upload className="w-4 h-4 mr-2 shrink-0" />
-            <span className="truncate">Import Answers</span>
+            <span className="truncate">{t("Import Answers")}</span>
           </button>
           <button
             onClick={() =>
@@ -800,7 +802,7 @@ export default function FormsAnalytics() {
             className="btn-primary flex items-center justify-center w-full text-xs sm:text-sm py-2 px-3"
           >
             <PlusCircle className="w-4 h-4 mr-2 shrink-0" />
-            <span className="truncate">Create New Service Form</span>
+            <span className="truncate">{t("Create New Service Form")}</span>
           </button>
         </div>
       </div>
@@ -815,15 +817,7 @@ export default function FormsAnalytics() {
               <div className="text-2xl font-medium text-primary-600">
                 {totalForms}
               </div>
-              <div className="text-sm text-primary-500">Total Forms</div>
-              {/* <div className="mt-2 text-xs text-primary-500 space-x-2">
-                <span className="inline-flex items-center px-2 py-1 bg-green-50 text-green-700 rounded-full">
-                  Active: {activeFormsCount}
-                </span>
-                <span className="inline-flex items-center px-2 py-1 bg-red-50 text-red-700 rounded-full">
-                  Inactive: {inactiveFormsCount}
-                </span>
-              </div> */}
+              <div className="text-sm text-primary-500">{t("Total Forms")}</div>
             </div>
           </div>
         </div>
@@ -836,7 +830,7 @@ export default function FormsAnalytics() {
               <div className="text-2xl font-medium text-primary-600">
                 {totalResponses}
               </div>
-              <div className="text-sm text-primary-500">Total Responses</div>
+              <div className="text-sm text-primary-500">{t("Total Responses")}</div>
             </div>
           </div>
         </div>
@@ -849,7 +843,7 @@ export default function FormsAnalytics() {
               <div className="text-2xl font-medium text-primary-600">
                 {Object.keys(groupedForms).length}
               </div>
-              <div className="text-sm text-primary-500">Form Groups</div>
+              <div className="text-sm text-primary-500">{t("Form Groups")}</div>
             </div>
           </div>
         </div>
@@ -859,7 +853,7 @@ export default function FormsAnalytics() {
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-primary-400 w-4 h-4" />
         <input
           type="text"
-          placeholder="Search service forms..."
+          placeholder={t("Search service forms...")}
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="pl-10 input-field"
@@ -907,16 +901,16 @@ export default function FormsAnalytics() {
                   <div className="flex-1">
                     <div className="flex flex-wrap items-center gap-2 mb-2">
                       <h3 className="font-medium text-primary-800 line-clamp-2">
-                        {parent.title}
+                        <TranslatedText text={parent.title} />
                       </h3>
                       {parent.isGlobal && (
                         <span className="px-2.5 py-0.5 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold rounded-full border border-emerald-300 dark:border-emerald-800">
-                          Global Form
+                          {t("Global Form")}
                         </span>
                       )}
                     </div>
                     <p className="text-sm text-primary-600 line-clamp-2">
-                      {parent.description}
+                      <TranslatedText text={parent.description} />
                     </p>
                   </div>
                 </div>
@@ -924,7 +918,7 @@ export default function FormsAnalytics() {
                 <div className="flex items-center justify-between text-xs text-primary-500 mb-4">
                   <div className="flex items-center">
                     <Users className="w-3 h-3 mr-1" />
-                    {responseCount} responses
+                    {responseCount} {t("responses")}
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
@@ -1086,7 +1080,7 @@ export default function FormsAnalytics() {
                   <div className="flex flex-wrap items-center gap-2">
                     {parent.isGlobal && (
                       <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                        Global Form
+                        {t("Global Form")}
                       </span>
                     )}
                     <span
@@ -1096,7 +1090,7 @@ export default function FormsAnalytics() {
                           : "bg-yellow-100 text-yellow-800"
                       }`}
                     >
-                      {parent.isVisible ? "Public" : "Private"}
+                      {t(parent.isVisible ? "Public" : "Private")}
                     </span>
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${
@@ -1106,9 +1100,7 @@ export default function FormsAnalytics() {
                       }`}
                     >
                       <MapPin className="w-3 h-3" />
-                      {isLocationEnabled
-                        ? "Location Enabled"
-                        : "Location Disabled"}
+                      {t(isLocationEnabled ? "Location Enabled" : "Location Disabled")}
                     </span>
                     <span
                       className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-medium border ${
@@ -1120,12 +1112,12 @@ export default function FormsAnalytics() {
                       {parent.viewType === "question-wise" ? (
                         <>
                           <Split className="w-3 h-3" />
-                          Question-wise
+                          {t("Question-wise")}
                         </>
                       ) : (
                         <>
                           <Layout className="w-3 h-3" />
-                          Section-wise
+                          {t("Section-wise")}
                         </>
                       )}
                     </span>
@@ -1220,7 +1212,7 @@ export default function FormsAnalytics() {
                       onClick={() => navigate(`/forms/${formId}/preview`)}
                       className="px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-white bg-primary-600 rounded-lg transition-colors hover:bg-primary-700"
                     >
-                      View
+                      {t("View")}
                     </button>
                     <button
                       onClick={() => navigate(`/forms/${formId}/edit`)}
@@ -1228,7 +1220,7 @@ export default function FormsAnalytics() {
                       title="Edit form"
                     >
                       <Edit2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                      Edit
+                      {t("Edit")}
                     </button>
                     <button
                       onClick={() => navigate(`/forms/${formId}/analytics`)}
@@ -1236,7 +1228,7 @@ export default function FormsAnalytics() {
                       title="View analytics"
                     >
                       <BarChart3 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                      Analytics
+                      {t("Analytics")}
                     </button>
                     <button
                       onClick={() => navigate(`/forms/${formId}/uploads`)}
@@ -1244,7 +1236,7 @@ export default function FormsAnalytics() {
                       title="View uploads"
                     >
                       <Folder className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                      Uploads
+                      {t("Uploads")}
                     </button>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -1255,7 +1247,7 @@ export default function FormsAnalytics() {
                       disabled={duplicateMutation.loading}
                     >
                       <Copy className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                      Duplicate
+                      {t("Duplicate")}
                     </button>
                     {(!parent.isGlobal || isSuperAdmin) && (
                       <button
@@ -1265,7 +1257,7 @@ export default function FormsAnalytics() {
                         disabled={deleteMutation.loading}
                       >
                         <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                        Delete
+                        {t("Delete")}
                       </button>
                     )}
                   </div>

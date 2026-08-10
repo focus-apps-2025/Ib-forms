@@ -10,6 +10,7 @@ import { apiClient, ApiError } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
 import { useLogo } from "../../context/LogoContext";
 import { useNotification } from "../../context/NotificationContext";
+import { useLanguage } from "../../context/LanguageContext";
 
 const MODULE_OPTIONS = [
   { key: "dashboard:view", label: "Dashboard" },
@@ -56,6 +57,7 @@ export default function AdminManagement() {
   const { user, tenant, updateTenant, loading: authLoading } = useAuth();
   const { logo, updateLogo } = useLogo();
   const { showSuccess, showError } = useNotification();
+  const { t } = useLanguage();
   const [admins, setAdmins] = useState<SubAdmin[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -483,7 +485,7 @@ export default function AdminManagement() {
       <div className="w-full">
         <div className="mb-6 sm:mb-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div>
-            <h1 className="text-2xl sm:text-4xl font-bold text-gray-900 dark:text-gray-100">Admin Management</h1>
+            <h1 className="text-2xl sm:text-4xl font-bold text-gray-900 dark:text-gray-100">{t("Admin Management")}</h1>
           </div>
           <button
             onClick={() => setShowAddAdminModal(true)}
@@ -492,7 +494,7 @@ export default function AdminManagement() {
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-            Add Administrator
+            {t("Add Administrator")}
           </button>
         </div>
 
@@ -586,7 +588,7 @@ export default function AdminManagement() {
           <div className="fixed inset-0 bg-black/50 dark:bg-black/70 flex items-center justify-center p-3 sm:p-4 z-50 overflow-y-auto">
             <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl max-w-2xl w-full my-auto max-h-[92vh] overflow-y-auto">
               <div className="sticky top-0 bg-primary-600 px-4 sm:px-8 py-4 sm:py-6 flex items-center justify-between rounded-t-2xl z-10">
-                <h2 className="text-lg sm:text-2xl font-bold text-white">Add New Administrator</h2>
+                <h2 className="text-lg sm:text-2xl font-bold text-white">{t("Add New Administrator")}</h2>
                 <button
                   onClick={() => {
                     setShowAddAdminModal(false);
@@ -716,8 +718,8 @@ export default function AdminManagement() {
         <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-4 sm:p-8 mb-6 sm:mb-10 shadow-lg">
           <div className="flex items-center justify-between mb-4 sm:mb-8">
             <div>
-              <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">Administrators</h2>
-              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-0.5 sm:mt-1">{admins.length} total administrator{admins.length !== 1 ? "s" : ""}</p>
+              <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{t("Administrators")}</h2>
+              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-0.5 sm:mt-1">{admins.length} {t("total administrator")}{admins.length !== 1 ? "s" : ""}</p>
             </div>
           </div>
 
@@ -807,7 +809,7 @@ export default function AdminManagement() {
                               {updatingId === admin._id && !deleteConfirmAdminId ? (
                                 <Loader2 className="w-3 h-3 animate-spin" />
                               ) : (
-                                admin.isActive ? "Active" : "Inactive"
+                                admin.isActive ? t("Active") : t("Inactive")
                               )}
                             </button>
                           </div>
@@ -824,7 +826,7 @@ export default function AdminManagement() {
 
                           <div className="mt-auto pt-3 sm:pt-4 border-t border-blue-200 dark:border-gray-600">
                             <p className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-2.5 sm:mb-3 uppercase tracking-wider">
-                              Access Permissions
+                              {t("Access Permissions")}
                             </p>
                             <div className="space-y-2 sm:space-y-2.5 mb-4 sm:mb-6">
                               {MODULE_OPTIONS.map((option) => (
@@ -852,7 +854,7 @@ export default function AdminManagement() {
                                       ? "text-gray-900 dark:text-gray-200"
                                       : "text-gray-500 dark:text-gray-500 group-hover/option:text-gray-700 dark:group-hover/option:text-gray-300"
                                   }`}>
-                                    {option.label}
+                                    {t(option.label)}
                                   </span>
                                 </label>
                               ))}
@@ -865,7 +867,7 @@ export default function AdminManagement() {
                                 className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 sm:py-2 rounded-lg bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs sm:text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-600 hover:border-gray-300 dark:hover:border-gray-500 transition shadow-sm disabled:opacity-60"
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
-                                Edit
+                                {t("Edit")}
                               </button>
                               <button
                                 onClick={() => setDeleteConfirmAdminId(admin._id)}
@@ -873,7 +875,7 @@ export default function AdminManagement() {
                                 className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 sm:py-2 rounded-lg bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold hover:bg-red-50 dark:hover:bg-red-900/20 hover:border-red-200 dark:hover:border-red-800 transition shadow-sm disabled:opacity-60"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
-                                Delete
+                                {t("Delete")}
                               </button>
                             </div>
                           </div>
@@ -890,7 +892,7 @@ export default function AdminManagement() {
           <div className="fixed inset-0 bg-black/50 dark:bg-black/70 flex items-center justify-center p-3 sm:p-4 z-50 overflow-y-auto">
             <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 w-full max-w-2xl my-auto max-h-[92vh] overflow-y-auto shadow-2xl">
               <div className="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 sm:px-8 py-4 sm:py-6 flex items-center justify-between z-10">
-                <h2 className="text-lg sm:text-2xl font-bold text-gray-900 dark:text-gray-100">Edit Administrator</h2>
+                <h2 className="text-lg sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{t("Edit Administrator")}</h2>
                 <button
                   onClick={handleCancelEdit}
                   className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition"

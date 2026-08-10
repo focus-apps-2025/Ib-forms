@@ -17,6 +17,8 @@ import { useLogo } from "../context/LogoContext";
 import { useAuth } from "../context/AuthContext";
 import { useSidebar } from "../context/SidebarContext";
 import { useTheme } from "../context/ThemeContext";
+import { useLanguage } from "../context/LanguageContext";
+import { LanguageToggle } from "./common/LanguageToggle";
 import ProfileModal from "./ProfileModal";
 
 interface MenuItem {
@@ -41,6 +43,7 @@ export default function Header() {
   const { user, isAuthenticated, logout, tenant } = useAuth();
   const { isMobileOpen, toggleSidebar, closeMobile } = useSidebar();
   const { darkMode, toggleDarkMode } = useTheme();
+  const { t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -205,19 +208,20 @@ export default function Header() {
                     `}
                   >
                     <Icon className="w-4 h-4 mr-2" />
-                    {item.title}
+                    {t(item.title)}
                   </Link>
                 );
               })}
             </div>
           </nav>
 
-          {/* Right side - theme toggle and user info */}
+          {/* Right side - theme toggle, language toggle and user info */}
           <div className="flex items-center justify-end gap-2 sm:gap-3 min-w-0 sm:min-w-[200px]">
+            <LanguageToggle compact={true} />
             <button
               onClick={toggleDarkMode}
               className="p-2 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-              title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+              title={darkMode ? t("Switch to light mode") : t("Switch to dark mode")}
             >
               {darkMode ? (
                 <Sun className="w-4 h-4 text-yellow-500" />
@@ -237,7 +241,7 @@ export default function Header() {
                     <User className="w-4 h-4 text-primary-600 dark:text-primary-400" />
                   </div>
                   <div className="flex flex-col items-start">
-                    <span className="text-xs text-gray-500 dark:text-gray-400">Profile</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">{t("Profile")}</span>
                     <span className="text-sm font-medium text-gray-900 dark:text-white truncate max-w-[100px]">
                       {user?.firstName} {user?.lastName}
                     </span>
@@ -314,7 +318,7 @@ export default function Header() {
                   `}
                 >
                   <Icon className="w-5 h-5 mr-3" />
-                  {item.title}
+                  {t(item.title)}
                 </Link>
               );
             })}
@@ -330,7 +334,7 @@ export default function Header() {
                 className="flex items-center w-full px-4 py-3 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all"
               >
                 <User className="w-5 h-5 mr-3" />
-                Profile Settings
+                {t("Profile Settings")}
               </button>
               <button
                 onClick={() => {
@@ -340,7 +344,7 @@ export default function Header() {
                 className="flex items-center w-full px-4 py-3 rounded-xl text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all"
               >
                 <LogOut className="w-5 h-5 mr-3" />
-                Sign Out
+                {t("Sign Out")}
               </button>
             </div>
           )}

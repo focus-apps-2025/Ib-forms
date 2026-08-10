@@ -7,6 +7,7 @@ import { Chart as ChartJS, ArcElement, Tooltip, Legend } from "chart.js";
 import { Doughnut } from "react-chartjs-2";
 import { apiClient } from "../api/client";
 import { LAYOUT_CONFIG } from "../config/layoutConfig";
+import { useLanguage, TranslatedText } from "../context/LanguageContext";
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -27,6 +28,7 @@ interface TenantStats {
 
 export default function DashboardNew() {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const { user, tenant: currentTenant } = useAuth();
   const { data: formsData, loading: formsLoading, error: formsError } = useForms();
   const { data: responsesData, loading: responsesLoading, error: responsesError } = useResponses();
@@ -580,17 +582,17 @@ export default function DashboardNew() {
               </div>
 
               <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-1 line-clamp-1 truncate">
-                {form.title}
+                <TranslatedText text={form.title} />
               </h3>
 
               <p className="text-gray-600 dark:text-gray-400 text-xs mb-2 line-clamp-2 min-h-[32px]">
-                {form.description || "No description provided"}
+                {form.description ? <TranslatedText text={form.description} /> : t("No description provided")}
               </p>
 
               <div className="flex items-center justify-between py-2 border-b border-gray-300 dark:border-gray-500">
                 <div>
                   <p className="text-gray-600 dark:text-gray-400 text-xs">
-                    Total Responses
+                    {t("Total Responses")}
                   </p>
                   <p className="text-lg font-bold text-blue-600 dark:text-blue-400 truncate">
                     {form.responseCount || 0}

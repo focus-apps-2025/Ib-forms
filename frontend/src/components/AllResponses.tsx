@@ -63,6 +63,7 @@ import DashboardSummaryCard from "./DashboardSummaryCard";
 import AnswerTemplateImport from "./AnswerTemplateImport";
 import { isImageUrl } from "../utils/answerTemplateUtils";
 import ImageLink from "./ImageLink";
+import { useLanguage, TranslatedText } from "../context/LanguageContext";
 //import LocationHeatmap from "./analytics/LocationHeatmap";
 
 ChartJS.register(
@@ -173,6 +174,7 @@ type SectionStat = {
 
 export default function AllResponses() {
   const { darkMode } = useTheme();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { showSuccess, showError, showConfirm } = useNotification();
   const { logo } = useLogo();
@@ -3153,10 +3155,10 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
           </div>
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white truncate">
-              Customer Requests
+              {t("Customer Requests")}
             </h1>
             <p className="text-gray-600 dark:text-gray-400 text-xs truncate">
-              View all requests and responses
+              {t("View all requests and responses")}
             </p>
           </div>
         </div>
@@ -3168,7 +3170,7 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
             </svg>
             <input
               type="text"
-              placeholder="Search..."
+              placeholder={t("Search...")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-4 py-2 border border-blue-200 dark:border-blue-700 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-gray-900 dark:text-white placeholder-blue-400 dark:placeholder-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all shadow-sm text-sm"
@@ -3190,7 +3192,7 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
             className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-lg font-semibold transition-all shadow-md hover:shadow-lg text-xs sm:text-sm shrink-0"
           >
             <Upload className="w-4 h-4 shrink-0" />
-            <span className="truncate">Import Answers</span>
+            <span className="truncate">{t("Import Answers")}</span>
           </button>
 
           <div className="relative flex-1 sm:flex-initial min-w-0">
@@ -3203,7 +3205,7 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
               <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
               <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
             </svg>
-            <span className="truncate">Forms ({selectedFormIds.length === 0 ? uniqueForms.length : (selectedFormIds.includes('NONE_SELECTED') ? 0 : selectedFormIds.length)}/{uniqueForms.length})</span>
+            <span className="truncate">{t("Forms")} ({selectedFormIds.length === 0 ? uniqueForms.length : (selectedFormIds.includes('NONE_SELECTED') ? 0 : selectedFormIds.length)}/{uniqueForms.length})</span>
           </button>
 
           {showFormFilter && (
@@ -3215,7 +3217,7 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
                         <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
                         <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
                       </svg>
-                      Select Forms
+                      {t("Select Forms")}
                     </h4>
                     <button
                       onClick={() => setShowFormFilter(false)}
@@ -3230,13 +3232,13 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
                       className="flex-1 px-3 py-1.5 text-xs font-semibold text-white rounded transition-colors hover:opacity-90"
                       style={{ backgroundColor: "#1e3a8a" }}
                     >
-                      Select All
+                      {t("Select All")}
                     </button>
                     <button
                       onClick={() => setSelectedFormIds(['NONE_SELECTED'])}
                       className="flex-1 px-3 py-1.5 text-xs font-semibold text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors"
                     >
-                      Clear All
+                      {t("Clear All")}
                     </button>
                   </div>
                 </div>
@@ -3299,7 +3301,7 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
                       </label>
                     ))
                   ) : (
-                    <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">No forms available</p>
+                    <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">{t("No forms available")}</p>
                   )}
                 </div>
                 
@@ -3515,12 +3517,12 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
               <FileText className="w-8 h-8 text-blue-600 dark:text-blue-400" />
             </div>
             <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-              No Customer Requests
+              {t("No Customer Requests")}
             </h3>
             <p className="text-sm text-gray-600 dark:text-gray-400 max-w-md mx-auto">
               {selectedFormIds.length === 0 
-                ? "There are currently no customer service requests. Requests will appear here once customers submit forms."
-                : "No requests match your current filters. Try adjusting your search or form selection."}
+                ? t("There are currently no customer service requests. Requests will appear here once customers submit forms.")
+                : t("No requests match your current filters. Try adjusting your search or form selection.")}
             </p>
           </div>
         )}
