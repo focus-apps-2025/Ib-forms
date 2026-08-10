@@ -2,10 +2,21 @@ import mongoose from 'mongoose';
 import Form from '../models/Form.js';
 import Response from '../models/Response.js';
 import User from '../models/User.js';
+import { redisGet, redisSet } from '../config/redis.js';
 
 export const getDashboardStats = async (req, res) => {
   try {
     const { period = '30d' } = req.query;
+    const tenantIdStr = req.user?.tenantId ? String(req.user.tenantId) : (req.user?.role === 'superadmin' ? 'superadmin' : 'all');
+    const cacheKey = `analytics:dashboard:${tenantIdStr}:${period}`;
+
+    const cachedData = await redisGet(cacheKey);
+    if (cachedData) {
+      return res.json({
+        success: true,
+        data: cachedData
+      });
+    }
 
     // Calculate date range
     const now = new Date();
@@ -95,35 +106,39 @@ export const getDashboardStats = async (req, res) => {
         .lean()
     ]);
 
+    const responsePayload = {
+      overview: {
+        totalForms,
+        totalResponses,
+        totalUsers,
+        publicForms,
+        formsInPeriod,
+        responsesInPeriod
+      },
+      statusDistribution: statusDistribution.reduce((acc, item) => {
+        acc[item._id] = item.count;
+        return acc;
+      }, {}),
+      topForms,
+      dailyResponses: dailyResponses.reduce((acc, item) => {
+        acc[item._id] = item.count;
+        return acc;
+      }, {}),
+      recentActivity: {
+        forms: recentForms,
+        responses: recentResponses.map(response => ({
+          ...response,
+          answers: response.answers ? (response.answers instanceof Map ? Object.fromEntries(response.answers) : response.answers) : {}
+        }))
+      },
+      period
+    };
+
+    await redisSet(cacheKey, responsePayload, 60);
+
     res.json({
       success: true,
-      data: {
-        overview: {
-          totalForms,
-          totalResponses,
-          totalUsers,
-          publicForms,
-          formsInPeriod,
-          responsesInPeriod
-        },
-        statusDistribution: statusDistribution.reduce((acc, item) => {
-          acc[item._id] = item.count;
-          return acc;
-        }, {}),
-        topForms,
-        dailyResponses: dailyResponses.reduce((acc, item) => {
-          acc[item._id] = item.count;
-          return acc;
-        }, {}),
-        recentActivity: {
-          forms: recentForms,
-          responses: recentResponses.map(response => ({
-            ...response,
-            answers: response.answers ? (response.answers instanceof Map ? Object.fromEntries(response.answers) : response.answers) : {}
-          }))
-        },
-        period
-      }
+      data: responsePayload
     });
 
   } catch (error) {
@@ -140,12 +155,23 @@ export const getFormAnalytics = async (req, res) => {
     const { formId } = req.params;
     const { period = '30d' } = req.query;
 
+    const tenantIdStr = req.user?.tenantId ? String(req.user.tenantId) : (req.user?.role === 'superadmin' ? 'superadmin' : 'all');
+    const cacheKey = `analytics:form:${tenantIdStr}:${formId}:${period}`;
+
+    const cachedData = await redisGet(cacheKey);
+    if (cachedData) {
+      return res.json({
+        success: true,
+        data: cachedData
+      });
+    }
+
     // Verify form exists (support both id and _id)
     let form;
     if (mongoose.Types.ObjectId.isValid(formId)) {
-      form = await Form.findById(formId);
+      form = await Form.findById(formId).lean();
     } else {
-      form = await Form.findOne({ id: formId });
+      form = await Form.findOne({ id: formId }).lean();
     }
 
     if (!form) {
@@ -195,6 +221,7 @@ export const getFormAnalytics = async (req, res) => {
       ...req.tenantFilter,
       $or: [{ questionId: formId }, { questionId: form._id?.toString() }]
     })
+      .select('id questionId answers status createdAt updatedAt assignedTo')
       .sort({ createdAt: -1 })
       .populate('assignedTo', 'firstName lastName email')
       .lean();
@@ -245,34 +272,38 @@ export const getFormAnalytics = async (req, res) => {
       data: response.answers instanceof Map ? Object.fromEntries(response.answers) : response.answers
     }));
 
+    const responsePayload = {
+      form: {
+        _id: form._id,
+        title: form.title,
+        description: form.description,
+        createdAt: form.createdAt
+      },
+      totalResponses,
+      responseStats,
+      responses: recentResponses,
+      timeline,
+      questionInsights: {
+        sections: form.sections || [],
+        followUpQuestions: form.followUpQuestions || [],
+        responses: allResponses.map((response) => ({
+          id: response.id,
+          questionId: response.questionId,
+          answers:
+            response.answers instanceof Map
+              ? Object.fromEntries(response.answers)
+              : response.answers,
+          status: response.status,
+          createdAt: response.createdAt,
+        })),
+      },
+    };
+
+    await redisSet(cacheKey, responsePayload, 60);
+
     res.json({
       success: true,
-      data: {
-        form: {
-          _id: form._id,
-          title: form.title,
-          description: form.description,
-          createdAt: form.createdAt
-        },
-        totalResponses,
-        responseStats,
-        responses: recentResponses,
-        timeline,
-        questionInsights: {
-          sections: form.sections || [],
-          followUpQuestions: form.followUpQuestions || [],
-          responses: allResponses.map((response) => ({
-            id: response.id,
-            questionId: response.questionId,
-            answers:
-              response.answers instanceof Map
-                ? Object.fromEntries(response.answers)
-                : response.answers,
-            status: response.status,
-            createdAt: response.createdAt,
-          })),
-        },
-      },
+      data: responsePayload
     });
 
   } catch (error) {
@@ -287,6 +318,17 @@ export const getFormAnalytics = async (req, res) => {
 export const getUserAnalytics = async (req, res) => {
   try {
     const { period = '30d' } = req.query;
+
+    const tenantIdStr = req.user?.tenantId ? String(req.user.tenantId) : (req.user?.role === 'superadmin' ? 'superadmin' : 'all');
+    const cacheKey = `analytics:users:${tenantIdStr}:${period}`;
+
+    const cachedData = await redisGet(cacheKey);
+    if (cachedData) {
+      return res.json({
+        success: true,
+        data: cachedData
+      });
+    }
 
     // Calculate date range
     const now = new Date();
@@ -353,24 +395,30 @@ export const getUserAnalytics = async (req, res) => {
       }
     ]);
 
+    const totalUsers = await User.countDocuments(req.tenantFilter);
+
+    const responsePayload = {
+      metrics: {
+        totalUsers,
+        newUsers,
+        activeUsers,
+        period
+      },
+      roleDistribution: roleDistribution.reduce((acc, item) => {
+        acc[item._id] = item.count;
+        return acc;
+      }, {}),
+      dailyActivity: dailyActivity.reduce((acc, item) => {
+        acc[item._id] = item.count;
+        return acc;
+      }, {})
+    };
+
+    await redisSet(cacheKey, responsePayload, 60);
+
     res.json({
       success: true,
-      data: {
-        metrics: {
-          totalUsers: await User.countDocuments(req.tenantFilter),
-          newUsers,
-          activeUsers,
-          period
-        },
-        roleDistribution: roleDistribution.reduce((acc, item) => {
-          acc[item._id] = item.count;
-          return acc;
-        }, {}),
-        dailyActivity: dailyActivity.reduce((acc, item) => {
-          acc[item._id] = item.count;
-          return acc;
-        }, {})
-      }
+      data: responsePayload
     });
 
   } catch (error) {

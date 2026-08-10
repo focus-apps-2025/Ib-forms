@@ -8,6 +8,7 @@ import { emitResponseCreated, emitResponseUpdated, emitResponseDeleted, emitImag
 import { processResponseImages } from '../services/googleDriveService.js';
 import { isGoogleDriveUrl } from '../services/googleDriveService.js';
 import FormInvite from '../models/FormInvite.js';
+import { redisDel } from '../config/redis.js';
 
 export const createResponse = async (req, res) => {
   try {
@@ -466,6 +467,9 @@ try {
       responseRanks: ranksObj,
       inviteId: inviteId || null
     });
+
+    // Invalidate analytics cache
+    redisDel('analytics:*').catch(() => {});
 
     res.status(201).json({
       success: true,
@@ -1766,6 +1770,9 @@ export const deleteResponse = async (req, res) => {
     // Emit real-time event for deleted response
     emitResponseDeleted(questionId, id);
 
+    // Invalidate analytics cache
+    redisDel('analytics:*').catch(() => {});
+
     res.json({
       success: true,
       message: 'Response deleted successfully'
@@ -1793,6 +1800,9 @@ export const deleteMultipleResponses = async (req, res) => {
 
     const result = await Response.deleteMany({ id: { $in: ids }, ...req.tenantFilter });
 
+    // Invalidate analytics cache
+    redisDel('analytics:*').catch(() => {});
+
     res.json({
       success: true,
       message: `${result.deletedCount} responses deleted successfully`
@@ -1810,7 +1820,7 @@ export const deleteMultipleResponses = async (req, res) => {
 export const getResponsesByForm = async (req, res) => {
   try {
     const { formId } = req.params;
-    const { page = 1, limit = 10000, status, includePartial = 'false' } = req.query;
+    const { page = 1, limit = 100, status, includePartial = 'false' } = req.query;
 
     // Verify form exists
     let formSearchQuery = { id: formId };
@@ -1827,7 +1837,7 @@ export const getResponsesByForm = async (req, res) => {
       ];
     }
 
-    const form = await Form.findOne(formSearchQuery);
+    const form = await Form.findOne(formSearchQuery).select('id title').lean();
     if (!form) {
       return res.status(404).json({
         success: false,
@@ -1848,7 +1858,7 @@ export const getResponsesByForm = async (req, res) => {
 
     const options = {
       page: parseInt(page),
-      limit: parseInt(limit),
+      limit: Math.min(parseInt(limit) || 100, 1000),
       sort: { createdAt: -1 }
     };
 
@@ -1857,21 +1867,19 @@ export const getResponsesByForm = async (req, res) => {
       .populate('assignedTo', 'username firstName lastName email')
       .populate('verifiedBy', 'username firstName lastName email')
       .sort(options.sort)
-      .limit(options.limit * 1)
-      .skip((options.page - 1) * options.limit);
+      .limit(options.limit)
+      .skip((options.page - 1) * options.limit)
+      .lean();
 
     const total = await Response.countDocuments(query);
 
-    // Convert Map to Object for JSON serialization
-    const formattedResponses = responses.map(response => {
-      const responseObj = response.toObject();
-      return {
-        ...responseObj,
-        answers: response.answers ? Object.fromEntries(response.answers) : {},
-        responseRanks: response.responseRanks ? Object.fromEntries(response.responseRanks) : {},
-        submissionMetadata: responseObj.submissionMetadata || null
-      };
-    });
+    // Format responses cleanly
+    const formattedResponses = responses.map(responseObj => ({
+      ...responseObj,
+      answers: responseObj.answers ? (responseObj.answers instanceof Map ? Object.fromEntries(responseObj.answers) : responseObj.answers) : {},
+      responseRanks: responseObj.responseRanks ? (responseObj.responseRanks instanceof Map ? Object.fromEntries(responseObj.responseRanks) : responseObj.responseRanks) : {},
+      submissionMetadata: responseObj.submissionMetadata || null
+    }));
 
     res.json({
       success: true,

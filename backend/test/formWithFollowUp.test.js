@@ -153,7 +153,7 @@ describe('Form with Follow-up Questions API', () => {
         .post('/api/forms/with-followup')
         .set('Authorization', `Bearer ${authToken}`)
         .send(formData)
-        .expect(500);
+        .expect(400);
     });
   });
 

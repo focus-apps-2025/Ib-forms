@@ -4,6 +4,7 @@ import Response from '../models/Response.js';
 import Parameter from '../models/Parameter.js';
 import { v4 as uuidv4 } from 'uuid';
 import { collectSubmissionMetadata } from '../services/locationService.js';
+import { redisDel } from '../config/redis.js';
 
 const ALLOWED_FILE_TYPES = ['image', 'pdf', 'excel'];
 
@@ -412,7 +413,8 @@ export const getAllForms = async (req, res) => {
       .populate(options.populate.path, options.populate.select)
       .sort(options.sort)
       .limit(options.limit * 1)
-      .skip((options.page - 1) * options.limit);
+      .skip((options.page - 1) * options.limit)
+      .lean();
 
     const total = await Form.countDocuments(query);
 
@@ -444,7 +446,7 @@ export const getAllForms = async (req, res) => {
     }
 
     const formsWithCounts = forms.map((form) => {
-      let plain = form.toObject({ virtuals: true });
+      let plain = typeof form.toObject === 'function' ? form.toObject({ virtuals: true }) : { ...form };
       if (req.user && req.user.role !== 'superadmin' && req.user.tenantId) {
         plain = applyTenantHierarchyOverrides(plain, req.user.tenantId);
       }
@@ -1563,10 +1565,10 @@ export const createFormWithFollowUp = async (req, res) => {
   } catch (error) {
     console.error('Create form with follow-up error:', error);
     
-    if (error.code === 11000) {
+    if (error.code === 11000 || error.name === 'ValidationError') {
       return res.status(400).json({
         success: false,
-        message: 'Form with this ID already exists'
+        message: error.message || 'Form validation error'
       });
     }
     
