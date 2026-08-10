@@ -1,6 +1,7 @@
 import React from "react";
 import { CheckCircle2, ChevronUp, Loader2 } from "lucide-react";
 import { useTheme } from "../../context/ThemeContext";
+import { useLanguage } from "../../context/LanguageContext";
 
 interface NavigationButtonsProps {
   isFirstSection: boolean;
@@ -22,6 +23,7 @@ export default function NavigationButtons({
   submitting = false,
 }: NavigationButtonsProps) {
   const { darkMode } = useTheme();
+  const { t } = useLanguage();
 
   return (
     <div className={`border-t ${darkMode ? 'border-slate-800 bg-slate-900/40' : 'border-slate-100 bg-slate-50/50'} px-3 sm:px-6 py-3 -mx-3 sm:-mx-6 -mb-6 mt-8 sm:mt-10`}>
@@ -38,7 +40,7 @@ export default function NavigationButtons({
               }`}
             >
               <ChevronUp className="h-3 w-3" />
-              <span>Previous</span>
+              <span>{t("Previous")}</span>
             </button>
           )}
         </div>
@@ -54,12 +56,12 @@ export default function NavigationButtons({
               {submitting ? (
                 <>
                   <Loader2 className="h-3 w-3 animate-spin" />
-                  <span>Saving...</span>
+                  <span>{t("Saving...")}</span>
                 </>
               ) : (
                 <>
                   <CheckCircle2 className="h-3 w-3" />
-                  <span>Next Section</span>
+                  <span>{t("Next Section")}</span>
                 </>
               )}
             </button>
@@ -73,12 +75,12 @@ export default function NavigationButtons({
               {submitting ? (
                 <>
                   <Loader2 className="h-3 w-3 animate-spin" />
-                  <span>Submitting...</span>
+                  <span>{t("Submitting...")}</span>
                 </>
               ) : (
                 <>
                   <CheckCircle2 className="h-3 w-3" />
-                  <span>Submit Response</span>
+                  <span>{t("Submit Response")}</span>
                 </>
               )}
             </button>

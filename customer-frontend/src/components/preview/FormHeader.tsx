@@ -1,5 +1,6 @@
 import React from "react";
 import { useTheme } from "../../context/ThemeContext";
+import { TranslatedText } from "../../context/LanguageContext";
 
 interface FormHeaderProps {
   title: string;
@@ -16,10 +17,14 @@ export default function FormHeader({
 
   return (
     <div className={`w-full border-b pb-6 mb-6 transition-all duration-500 ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
-      <h1 className={`text-2xl font-black tracking-tighter uppercase mb-2 ${darkMode ? 'text-white' : 'text-slate-900'}`}>{title}</h1>
+      <h1 className={`text-2xl font-black tracking-tighter uppercase mb-2 ${darkMode ? 'text-white' : 'text-slate-900'}`}>
+        <TranslatedText text={title} />
+      </h1>
       {description && (
         <div className={`max-w-2xl px-3 py-2 rounded-lg border border-dashed ${darkMode ? 'border-slate-800 bg-slate-900/20' : 'border-slate-200 bg-slate-50/50'}`}>
-          <p className={`text-[11px] font-medium leading-relaxed ${darkMode ? 'text-slate-500' : 'text-slate-500'}`}>{description}</p>
+          <p className={`text-[11px] font-medium leading-relaxed ${darkMode ? 'text-slate-500' : 'text-slate-500'}`}>
+            <TranslatedText text={description} />
+          </p>
         </div>
       )}
       {imageUrl && (

@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { Search, ArrowRight, FileText, LayoutGrid, Sun, Moon } from "lucide-react";
 import { apiClient } from "../../api/client";
 import { useTheme } from "../../context/ThemeContext";
+import { useLanguage, TranslatedText } from "../../context/LanguageContext";
+import { LanguageToggle } from "../common/LanguageToggle";
 
 interface Form {
   id: string;
@@ -25,6 +27,7 @@ export default function CustomerFormsList({
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const { darkMode, toggleDarkMode } = useTheme();
+  const { t } = useLanguage();
 
   useEffect(() => {
     const fetchForms = async () => {
@@ -75,7 +78,7 @@ export default function CustomerFormsList({
             <LayoutGrid className="h-4 w-4 text-blue-500" />
           </div>
         </div>
-        <p className="text-[11px] font-bold uppercase tracking-widest animate-pulse">Loading Workspace</p>
+        <p className="text-[11px] font-bold uppercase tracking-widest animate-pulse">{t("Loading Workspace")}</p>
       </div>
     );
   }
@@ -87,13 +90,13 @@ export default function CustomerFormsList({
           <div className={`inline-flex items-center justify-center w-10 h-10 rounded-full ${darkMode ? 'bg-red-500/20 text-red-500' : 'bg-red-100 text-red-600'} mb-3`}>
             <Search className="h-5 w-5" />
           </div>
-          <h3 className={`text-[13px] font-bold uppercase tracking-wider ${darkMode ? 'text-white' : 'text-slate-900'} mb-1`}>Connection Error</h3>
-          <p className={`text-[11px] ${darkMode ? 'text-red-400/80' : 'text-red-500'} mb-5 font-medium`}>{error}</p>
+          <h3 className={`text-[13px] font-bold uppercase tracking-wider ${darkMode ? 'text-white' : 'text-slate-900'} mb-1`}>{t("Connection Error")}</h3>
+          <p className={`text-[11px] ${darkMode ? 'text-red-400/80' : 'text-red-500'} mb-5 font-medium`}>{t(error)}</p>
           <button 
             onClick={() => window.location.reload()}
             className="px-5 py-2 bg-red-500 text-white text-[10px] font-bold uppercase tracking-wider rounded-md hover:bg-red-600 transition-colors shadow-lg shadow-red-500/20"
           >
-            Reconnect
+            {t("Reconnect")}
           </button>
         </div>
       </div>
@@ -120,7 +123,7 @@ export default function CustomerFormsList({
               </div>
               <input
                 type="text"
-                placeholder="Search..."
+                placeholder={t("Search...")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className={`w-32 sm:w-56 ${
@@ -130,6 +133,8 @@ export default function CustomerFormsList({
                 } border rounded-md pl-8 pr-3 py-1.5 text-[11px] font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500/40 transition-all duration-300`}
               />
             </div>
+
+            <LanguageToggle compact={true} />
 
             <button
               onClick={toggleDarkMode}
@@ -146,12 +151,12 @@ export default function CustomerFormsList({
           <div className="flex items-center justify-between mb-6">
             <div className="flex flex-col gap-0.5">
               <h2 className={`text-xs font-bold uppercase tracking-widest ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                Available Modules
+                {t("Available Modules")}
               </h2>
               <div className="h-0.5 w-8 bg-blue-500 rounded-full" />
             </div>
             <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${darkMode ? 'bg-slate-900 text-slate-500 border border-slate-800' : 'bg-white text-slate-400 border border-slate-200'}`}>
-              {forms.length} Total
+              {forms.length} {t("Total")}
             </span>
           </div>
 
@@ -162,12 +167,12 @@ export default function CustomerFormsList({
                   {searchQuery ? <Search className="h-6 w-6" /> : <FileText className="h-6 w-6" />}
                 </div>
                 <h2 className={`text-[13px] font-bold uppercase tracking-wider ${darkMode ? 'text-white' : 'text-slate-900'} mb-2`}>
-                  {searchQuery ? "No results found" : "No active modules"}
+                  {searchQuery ? t("No results found") : t("No active modules")}
                 </h2>
                 <p className={`text-slate-500 text-[11px] font-medium max-w-xs mx-auto leading-relaxed`}>
                   {searchQuery
-                    ? `We couldn't find any resources matching your search "${searchQuery}".`
-                    : "There are currently no active modules available for your account."}
+                    ? `${t("No requests match your current filters. Try adjusting your search or form selection.")}`
+                    : t("There are currently no active modules available for your account.")}
                 </p>
               </div>
             </div>
@@ -188,11 +193,11 @@ export default function CustomerFormsList({
                   
                   <div className="flex flex-col gap-1">
                     <h3 className={`text-[13px] font-bold transition-colors ${darkMode ? 'text-white group-hover:text-blue-400' : 'text-slate-900 group-hover:text-blue-600'}`}>
-                      {form.title}
+                      <TranslatedText text={form.title} />
                     </h3>
                     {form.description && (
                       <p className={`text-[11px] font-medium leading-relaxed line-clamp-2 ${darkMode ? 'text-slate-500 group-hover:text-slate-400' : 'text-slate-500 group-hover:text-slate-600'} transition-colors`}>
-                        {form.description}
+                        <TranslatedText text={form.description} />
                       </p>
                     )}
                   </div>
@@ -200,7 +205,7 @@ export default function CustomerFormsList({
                   <div className={`mt-4 pt-3 border-t ${darkMode ? 'border-slate-800/50' : 'border-slate-100'}`}>
                     <div className="flex items-center gap-2">
                       <span className={`text-[9px] font-black uppercase tracking-[0.2em] ${darkMode ? 'text-slate-600 group-hover:text-blue-500/70' : 'text-slate-400 group-hover:text-blue-500/70'}`}>
-                        Start Module
+                        {t("Start Module")}
                       </span>
                     </div>
                   </div>

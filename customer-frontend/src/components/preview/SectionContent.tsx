@@ -3,6 +3,7 @@ import type { Section } from "../../types";
 import QuestionRenderer from "../QuestionRenderer";
 import { useQuestionLogic } from "../../hooks/useQuestionLogic";
 import { useTheme } from "../../context/ThemeContext";
+import { TranslatedText } from "../../context/LanguageContext";
 
 interface SectionContentProps {
   section: Section;
@@ -58,11 +59,13 @@ export default function SectionContent({
           <div className="flex items-center gap-2 mb-1.5">
             <div className="h-0.5 w-4 bg-blue-500 rounded-full" />
             <h2 className={`text-[11px] font-black uppercase tracking-[0.2em] ${darkMode ? 'text-white' : 'text-slate-900'}`}>
-              {section.title}
+              <TranslatedText text={section.title} />
             </h2>
           </div>
           {section.description && (
-            <p className={`text-[10px] font-medium leading-relaxed max-w-xl ${darkMode ? 'text-slate-500' : 'text-slate-500'}`}>{section.description}</p>
+            <p className={`text-[10px] font-medium leading-relaxed max-w-xl ${darkMode ? 'text-slate-500' : 'text-slate-500'}`}>
+              <TranslatedText text={section.description} />
+            </p>
           )}
         </div>
       )}

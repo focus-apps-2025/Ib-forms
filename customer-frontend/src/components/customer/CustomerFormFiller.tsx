@@ -19,6 +19,8 @@ import { useFormPersistence } from "../../hooks/useFormPersistence";
 import { useTheme } from "../../context/ThemeContext";
 import { useNotification } from "../../context/NotificationContext";
 import { useQuestionLogic } from "../../hooks/useQuestionLogic";
+import { useLanguage, TranslatedText } from "../../context/LanguageContext";
+import { LanguageToggle } from "../common/LanguageToggle";
 import {
   getLevel2Options,
   getLevel3Options,
@@ -74,7 +76,9 @@ export default function CustomerFormFiller({
   const [suggestedAnswers, setSuggestedAnswers] = useState<Record<string, any> | null>(null);
   const [fetchingSuggestionsForId, setFetchingSuggestionsForId] = useState<string | null>(null);
   const [lastSuggestionSource, setLastSuggestionSource] = useState<string | null>(null);
+  const [loadingSampleData, setLoadingSampleData] = useState(false);
   const { darkMode, toggleDarkMode } = useTheme();
+  const { t, language, translateText } = useLanguage();
   const {
     showSuccess,
     showConfirm,
@@ -1002,128 +1006,147 @@ export default function CustomerFormFiller({
     showSuccess("Form auto-filled from historical records!");
   };
 
-  const handleLoadSampleData = () => {
-    if (!form) return;
+  const handleLoadSampleData = async () => {
+    if (!form || loadingSampleData) return;
+    setLoadingSampleData(true);
 
-    const sampleResponses: Record<string, any> = { ...responses };
+    try {
+      const sampleResponses: Record<string, any> = { ...responses };
 
-    // Helper to get all questions including follow-ups recursively
-    const getAllQuestionsRecursive = (questions: any[]): any[] => {
-      let all: any[] = [];
-      (questions || []).forEach((q) => {
-        all.push(q);
-        if (q.followUpQuestions && q.followUpQuestions.length > 0) {
-          all = all.concat(getAllQuestionsRecursive(q.followUpQuestions));
+      // Helper to get all questions including follow-ups recursively
+      const getAllQuestionsRecursive = (questions: any[]): any[] => {
+        let all: any[] = [];
+        (questions || []).forEach((q) => {
+          all.push(q);
+          if (q.followUpQuestions && q.followUpQuestions.length > 0) {
+            all = all.concat(getAllQuestionsRecursive(q.followUpQuestions));
+          }
+        });
+        return all;
+      };
+
+      // Collect all questions from all sections and subsections
+      const allFormQuestions: any[] = [];
+      form.sections.forEach((section: any) => {
+        allFormQuestions.push(...getAllQuestionsRecursive(section.questions));
+        if (section.subsections) {
+          section.subsections.forEach((ss: any) => {
+            allFormQuestions.push(...getAllQuestionsRecursive(ss.questions));
+          });
         }
       });
-      return all;
-    };
 
-    // Collect all questions from all sections and subsections
-    const allFormQuestions: any[] = [];
-    form.sections.forEach((section: any) => {
-      allFormQuestions.push(...getAllQuestionsRecursive(section.questions));
-      if (section.subsections) {
-        section.subsections.forEach((ss: any) => {
-          allFormQuestions.push(...getAllQuestionsRecursive(ss.questions));
-        });
+      // Also include top-level follow-up questions
+      if (form.followUpQuestions) {
+        allFormQuestions.push(...getAllQuestionsRecursive(form.followUpQuestions));
       }
-    });
 
-    // Also include top-level follow-up questions
-    if (form.followUpQuestions) {
-      allFormQuestions.push(...getAllQuestionsRecursive(form.followUpQuestions));
+      for (const question of allFormQuestions) {
+        const qId = question.id || question._id;
+        if (!qId) continue;
+
+        // Skip if already answered
+        if (
+          sampleResponses[qId] !== undefined &&
+          sampleResponses[qId] !== ""
+        )
+          continue;
+
+        switch (question.type) {
+          case "text":
+          case "paragraph": {
+            const baseText = question.text ? `Sample ${question.text}` : "Sample Response";
+            sampleResponses[qId] = language === "en" ? baseText : await translateText(baseText, language);
+            break;
+          }
+          case "email":
+            sampleResponses[qId] = "sample@example.com";
+            break;
+          case "tel":
+            sampleResponses[qId] = "+1 555-0199";
+            break;
+          case "url":
+            sampleResponses[qId] = "https://example.com";
+            break;
+          case "number":
+            sampleResponses[qId] = 42;
+            break;
+          case "radio":
+          case "select":
+          case "dropdown":
+          case "yesNoNA":
+          case "radio-image":
+          case "search-select": {
+            let chosenOption = "";
+            if (question.options && question.options.length > 0) {
+              chosenOption = question.options[0].label || question.options[0];
+            } else if (question.type === "yesNoNA") {
+              chosenOption = "Yes";
+            }
+            if (chosenOption) {
+              sampleResponses[qId] = language === "en" ? chosenOption : await translateText(chosenOption, language);
+            }
+            break;
+          }
+          case "checkbox":
+          case "multiple_choice": {
+            if (question.options && question.options.length > 0) {
+              const rawOpt = question.options[0].label || question.options[0];
+              const transOpt = language === "en" ? rawOpt : await translateText(rawOpt, language);
+              sampleResponses[qId] = [transOpt];
+            }
+            break;
+          }
+          case "rating":
+          case "rating-number":
+          case "satisfaction-rating":
+          case "scale":
+            sampleResponses[qId] = 5;
+            break;
+          case "slider":
+          case "slider-feedback":
+            sampleResponses[qId] = 50;
+            break;
+          case "date":
+            sampleResponses[qId] = new Date().toISOString().split("T")[0];
+            break;
+          case "time":
+            sampleResponses[qId] = "12:00";
+            break;
+          case "datetime":
+            sampleResponses[qId] = new Date().toISOString().slice(0, 16);
+            break;
+          case "emoji-reaction":
+          case "emoji-reaction-feedback":
+            sampleResponses[qId] = "happy";
+            break;
+          case "emoji-star":
+          case "emoji-star-feedback":
+            sampleResponses[qId] = 4;
+            break;
+          case "grid":
+          case "radio-grid":
+          case "checkbox-grid":
+            if (question.rows && question.columns) {
+              const gridData: any = {};
+              for (const row of question.rows) {
+                const rId = row.id || row;
+                const rawCol = question.columns[0].id || question.columns[0];
+                gridData[rId] = language === "en" ? rawCol : await translateText(rawCol, language);
+              }
+              sampleResponses[qId] = gridData;
+            }
+            break;
+        }
+      }
+
+      setResponses(sampleResponses);
+      showSuccess(t("Sample data loaded successfully for all questions!"));
+    } catch (e) {
+      console.error("Failed to load sample data:", e);
+    } finally {
+      setLoadingSampleData(false);
     }
-
-    allFormQuestions.forEach((question: any) => {
-      const qId = question.id || question._id;
-      if (!qId) return;
-
-      // Skip if already answered
-      if (
-        sampleResponses[qId] !== undefined &&
-        sampleResponses[qId] !== ""
-      )
-        return;
-
-      switch (question.type) {
-        case "text":
-        case "paragraph":
-        case "email":
-        case "tel":
-        case "url":
-          sampleResponses[qId] = `Sample ${question.text || qId}`;
-          break;
-        case "number":
-          sampleResponses[qId] = 42;
-          break;
-        case "radio":
-        case "select":
-        case "dropdown":
-        case "yesNoNA":
-        case "radio-image":
-        case "search-select":
-          if (question.options && question.options.length > 0) {
-            sampleResponses[qId] =
-              question.options[0].label || question.options[0];
-          } else if (question.type === "yesNoNA") {
-            sampleResponses[qId] = "Yes";
-          }
-          break;
-        case "checkbox":
-        case "multiple_choice":
-          if (question.options && question.options.length > 0) {
-            sampleResponses[qId] = [
-              question.options[0].label || question.options[0],
-            ];
-          }
-          break;
-        case "rating":
-        case "rating-number":
-        case "satisfaction-rating":
-          sampleResponses[qId] = 5;
-          break;
-        case "scale":
-          sampleResponses[qId] = 5;
-          break;
-        case "slider":
-        case "slider-feedback":
-          sampleResponses[qId] = 50;
-          break;
-        case "date":
-          sampleResponses[qId] = new Date().toISOString().split("T")[0];
-          break;
-        case "time":
-          sampleResponses[qId] = "12:00";
-          break;
-        case "datetime":
-          sampleResponses[qId] = new Date().toISOString().slice(0, 16);
-          break;
-        case "emoji-reaction":
-        case "emoji-reaction-feedback":
-          sampleResponses[qId] = "happy";
-          break;
-        case "emoji-star":
-        case "emoji-star-feedback":
-          sampleResponses[qId] = 4;
-          break;
-        case "grid":
-        case "radio-grid":
-        case "checkbox-grid":
-          if (question.rows && question.columns) {
-            const gridData: any = {};
-            question.rows.forEach((row: any) => {
-              const rId = row.id || row;
-              gridData[rId] = question.columns[0].id || question.columns[0];
-            });
-            sampleResponses[qId] = gridData;
-          }
-          break;
-      }
-    });
-
-    setResponses(sampleResponses);
-    showSuccess("Sample data loaded successfully for all questions!");
   };
 
   // Get main sections only (exclude subsections from the main list)
@@ -1832,13 +1855,13 @@ export default function CustomerFormFiller({
               <h1
                 className={`text-sm sm:text-base md:text-lg font-black tracking-tight ${darkMode ? "text-white" : "text-slate-900"} truncate`}
               >
-                {form.title}
+                <TranslatedText text={form.title} />
               </h1>
               {form.description && (
                 <p
                   className={`text-xs font-medium leading-relaxed ${darkMode ? "text-slate-400" : "text-slate-500"} truncate sm:whitespace-normal`}
                 >
-                  {form.description}
+                  <TranslatedText text={form.description} />
                 </p>
               )}
             </div>
@@ -1890,16 +1913,24 @@ export default function CustomerFormFiller({
 
             <div className="flex items-center gap-2 self-end sm:self-center">
               <button
+                type="button"
                 onClick={handleLoadSampleData}
+                disabled={loadingSampleData}
                 className={`p-2 rounded-full transition-all duration-300 ${
                   darkMode
                     ? "bg-blue-500/10 text-blue-400 hover:text-white hover:bg-blue-500/20"
                     : "bg-blue-50 text-blue-600 hover:text-blue-700 hover:bg-blue-100"
-                }`}
-                title="Load Sample Data"
+                } ${loadingSampleData ? "opacity-60 cursor-not-allowed" : ""}`}
+                title={loadingSampleData ? t("Loading Sample Data...") : t("Load Sample Data")}
               >
-                <Database className="h-4 w-4" />
+                {loadingSampleData ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
+                ) : (
+                  <Database className="h-4 w-4" />
+                )}
               </button>
+
+              <LanguageToggle compact={true} />
 
               <button
                 onClick={toggleDarkMode}
@@ -2033,19 +2064,19 @@ export default function CustomerFormFiller({
                                 className={`text-[8px] font-black uppercase tracking-[0.25em] ${darkMode ? "text-slate-600" : "text-slate-400"}`}
                               >
                                 {effectiveViewType === "question-wise" && currentMainSection.isVirtual
-                                  ? `Section ${currentMainSection.originalSectionIndex + 1}`
-                                  : "Current Phase"}
+                                  ? `${t("Section")} ${currentMainSection.originalSectionIndex + 1}`
+                                  : t("Current Phase")}
                               </span>
                               <span
                                 className={`text-[10px] font-bold ${darkMode ? "text-blue-400" : "text-blue-600"}`}
                               >
                                 {effectiveViewType === "question-wise" && currentMainSection.isVirtual ? (
                                   <>
-                                    Question {currentMainSection.questionIndex + 1} of {currentMainSection.totalQuestionsInSection}
+                                    {t("Question")} {currentMainSection.questionIndex + 1} {t("of")} {currentMainSection.totalQuestionsInSection}
                                   </>
                                 ) : (
                                   <>
-                                    0{currentSectionIndex + 1} of 0{mainSections.length}
+                                    0{currentSectionIndex + 1} {t("of")} 0{mainSections.length}
                                   </>
                                 )}
                               </span>
@@ -2055,8 +2086,7 @@ export default function CustomerFormFiller({
                             <h2
                               className={`text-lg font-black tracking-tight ${darkMode ? "text-white" : "text-slate-900"}`}
                             >
-                              {currentMainSection.title ||
-                                currentMainSection.name}
+                              <TranslatedText text={currentMainSection.title || currentMainSection.name} />
                             </h2>
                           )}
                           {currentMainSection.description &&
@@ -2065,7 +2095,7 @@ export default function CustomerFormFiller({
                               <p
                                 className={`mt-1 text-xs ${darkMode ? "text-slate-500" : "text-slate-500"}`}
                               >
-                                {currentMainSection.description}
+                                <TranslatedText text={currentMainSection.description} />
                               </p>
                             )}
                         </div>
@@ -2082,13 +2112,13 @@ export default function CustomerFormFiller({
                               <h3
                                 className={`text-sm font-bold ${darkMode ? "text-emerald-400" : "text-emerald-700"}`}
                               >
-                                {section.title}
+                                <TranslatedText text={section.title} />
                               </h3>
                               {section.description && (
                                 <p
                                   className={`text-[11px] ${darkMode ? "text-emerald-500/60" : "text-emerald-600/80"}`}
                                 >
-                                  {section.description}
+                                  <TranslatedText text={section.description} />
                                 </p>
                               )}
                             </div>
@@ -2133,7 +2163,7 @@ export default function CustomerFormFiller({
                     : "bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
                 }`}
               >
-                Back to Portal
+                {t("Back to Portal")}
               </button>
 
               {/* Location Status Badge */}
@@ -2156,7 +2186,7 @@ export default function CustomerFormFiller({
                   >
                     <AlertTriangle className="h-3.5 w-3.5" />
                     <span className="text-[10px] font-black uppercase tracking-tight">
-                      Location Disabled
+                      {t("Location Disabled")}
                     </span>
                   </div>
                 ) : (
@@ -2165,7 +2195,7 @@ export default function CustomerFormFiller({
                   >
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     <span className="text-[10px] font-black uppercase tracking-tight">
-                      Capturing...
+                      {t("Capturing...")}
                     </span>
                   </div>
                 )}
@@ -2184,7 +2214,7 @@ export default function CustomerFormFiller({
                   }`}
                 >
                   <ChevronUp className="h-4 w-4" />
-                  <span>Previous</span>
+                  <span>{t("Previous")}</span>
                 </button>
               )}
 
@@ -2198,12 +2228,12 @@ export default function CustomerFormFiller({
                   {sectionSubmitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Saving...</span>
+                      <span>{t("Saving...")}</span>
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="h-4 w-4" />
-                      <span>Next Section</span>
+                      <span>{t("Next Section")}</span>
                     </>
                   )}
                 </button>
@@ -2218,12 +2248,12 @@ export default function CustomerFormFiller({
                   {submitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Submitting...</span>
+                      <span>{t("Submitting...")}</span>
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="h-4 w-4" />
-                      <span>Submit Response</span>
+                      <span>{t("Submit Response")}</span>
                     </>
                   )}
                 </button>
