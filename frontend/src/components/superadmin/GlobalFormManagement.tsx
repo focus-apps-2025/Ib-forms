@@ -115,7 +115,7 @@ export default function GlobalFormManagement() {
     try {
       setLoading(true);
       const [formsData, tenantsData] = await Promise.all([
-        apiClient.getForms({ isGlobal: true }),
+        apiClient.getForms({ isGlobal: true, skipCounts: true }),
         apiClient.getTenants("", "active")
       ]);
       
