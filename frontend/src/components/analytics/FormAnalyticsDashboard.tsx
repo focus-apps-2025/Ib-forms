@@ -1396,17 +1396,37 @@ export default function FormAnalyticsDashboard() {
       if (!Object.keys(value).length) {
         return <span className="text-gray-400">No response</span>;
       }
+
+      if (value.level1 || value.level2 || value.level3 || value.level4 || value.level5 || value.level6) {
+        const levelConfigs = [
+          { key: "L1", label: "Level 1", val: value.level1, bg: "bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800" },
+          { key: "L2", label: "Level 2", val: value.level2, bg: "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800" },
+          { key: "L3", label: "Level 3", val: value.level3, bg: "bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800" },
+          { key: "L4", label: "Level 4", val: value.level4, bg: "bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800" },
+          { key: "L5", label: "Level 5", val: value.level5, bg: "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800" },
+          { key: "L6", label: "Level 6", val: value.level6, bg: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800" },
+        ].filter((l) => Boolean(l.val));
+
+        return (
+          <div className="flex flex-row flex-wrap gap-1.5 items-center justify-center">
+            {levelConfigs.map((l) => (
+              <span key={l.key} className={`px-2 py-0.5 text-xs font-semibold rounded border inline-flex items-center gap-1 ${l.bg}`}>
+                <strong className="text-[10px] opacity-75">{l.key}:</strong>
+                <span>{l.val}</span>
+              </span>
+            ))}
+          </div>
+        );
+      }
       
       const entries = Object.entries(value);
       return (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-row flex-wrap gap-1.5 items-center justify-center">
           {entries.map(([k, v], i) => (
-            <div key={i} className="flex flex-col gap-0.5 border-l-2 border-gray-100 dark:border-gray-800 pl-2">
-              <span className="text-[10px] font-bold opacity-70 uppercase tracking-tighter text-blue-800 dark:text-blue-300">
-                {k}
-              </span>
-              {renderAnswerDisplay(v)}
-            </div>
+            <span key={i} className="px-2 py-0.5 text-xs font-semibold rounded border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 inline-flex items-center gap-1">
+              <strong className="text-[10px] uppercase opacity-75 text-blue-800 dark:text-blue-300">{k}:</strong>
+              <span>{typeof v === "object" ? JSON.stringify(v) : String(v)}</span>
+            </span>
           ))}
         </div>
       );
