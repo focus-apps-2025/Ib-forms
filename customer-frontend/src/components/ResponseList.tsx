@@ -298,6 +298,46 @@ export default function ResponseList() {
         ? form.sections.flatMap((section) => section.questions)
         : form.followUpQuestions || [];
 
+    const expandedQuestions: Array<{ key: string; questionId: string; levelKey?: string; text: string }> = [];
+
+    allQuestions.forEach((q) => {
+      const isHierarchyType =
+        q.type === "nps_buckets" ||
+        q.type === "hierarchy" ||
+        q.type === "product_nps_buckets" ||
+        q.type === "cascading" ||
+        formResponses.some((r) => {
+          const val = r.answers?.[q.id];
+          return val && typeof val === "object" && (val.level1 || val.level2 || val.level3 || val.level4 || val.level5 || val.level6);
+        });
+
+      if (isHierarchyType) {
+        const levels = [
+          { key: "level1", label: "Level 1" },
+          { key: "level2", label: "Level 2" },
+          { key: "level3", label: "Level 3" },
+          { key: "level4", label: "Level 4" },
+          { key: "level5", label: "Level 5" },
+          { key: "level6", label: "Level 6" },
+        ];
+
+        levels.forEach((lvl) => {
+          expandedQuestions.push({
+            key: `${q.id}_${lvl.key}`,
+            questionId: q.id,
+            levelKey: lvl.key,
+            text: `${q.text} (${lvl.label})`,
+          });
+        });
+      } else {
+        expandedQuestions.push({
+          key: q.id,
+          questionId: q.id,
+          text: q.text,
+        });
+      }
+    });
+
     return (
       <div
         key={form.id}
@@ -345,12 +385,12 @@ export default function ResponseList() {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Location
                   </th>
-                  {allQuestions.map((q) => (
+                  {expandedQuestions.map((col) => (
                     <th
-                      key={q.id}
-                      className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                      key={col.key}
+                      className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap"
                     >
-                      {q.text}
+                      {col.text}
                     </th>
                   ))}
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -382,36 +422,18 @@ export default function ResponseList() {
                           )}`
                         : "N/A"}
                     </td>
-                    {allQuestions.map((q) => (
+                    {expandedQuestions.map((col) => (
                       <td
-                        key={q.id}
+                        key={col.key}
                         className="px-6 py-4 whitespace-nowrap text-sm text-gray-900"
                       >
                         {(() => {
-                          const val = response.answers[q.id];
+                          const val = response.answers[col.questionId];
+                          if (col.levelKey) {
+                            return (val && typeof val === "object" && val[col.levelKey]) ? String(val[col.levelKey]) : "--";
+                          }
                           if (Array.isArray(val)) return val.join(", ");
                           if (typeof val === "object" && val !== null) {
-                            if (val.level1 || val.level2 || val.level3 || val.level4 || val.level5 || val.level6) {
-                              const levels = [
-                                { key: "L1", val: val.level1, bg: "bg-blue-100 text-blue-800 border-blue-200" },
-                                { key: "L2", val: val.level2, bg: "bg-indigo-100 text-indigo-800 border-indigo-200" },
-                                { key: "L3", val: val.level3, bg: "bg-purple-100 text-purple-800 border-purple-200" },
-                                { key: "L4", val: val.level4, bg: "bg-teal-100 text-teal-800 border-teal-200" },
-                                { key: "L5", val: val.level5, bg: "bg-amber-100 text-amber-800 border-amber-200" },
-                                { key: "L6", val: val.level6, bg: "bg-emerald-100 text-emerald-800 border-emerald-200" },
-                              ].filter(l => Boolean(l.val));
-
-                              return (
-                                <div className="flex flex-wrap gap-1 items-center">
-                                  {levels.map(l => (
-                                    <span key={l.key} className={`px-2 py-0.5 text-xs font-semibold rounded border ${l.bg}`}>
-                                      <strong className="text-[10px] opacity-75 mr-1">{l.key}:</strong>
-                                      {l.val}
-                                    </span>
-                                  ))}
-                                </div>
-                              );
-                            }
                             try { return JSON.stringify(val); } catch { return String(val); }
                           }
                           return String(val ?? "--");

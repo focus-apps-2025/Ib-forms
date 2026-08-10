@@ -1405,15 +1405,15 @@ export default function FormAnalyticsDashboard() {
           { key: "L4", label: "Level 4", val: value.level4, bg: "bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800" },
           { key: "L5", label: "Level 5", val: value.level5, bg: "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800" },
           { key: "L6", label: "Level 6", val: value.level6, bg: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800" },
-        ].filter((l) => Boolean(l.val));
+        ];
 
         return (
-          <div className="flex flex-row flex-wrap gap-1.5 items-center justify-center">
+          <div className="grid grid-cols-6 gap-1.5 min-w-[540px] text-center">
             {levelConfigs.map((l) => (
-              <span key={l.key} className={`px-2 py-0.5 text-xs font-semibold rounded border inline-flex items-center gap-1 ${l.bg}`}>
-                <strong className="text-[10px] opacity-75">{l.key}:</strong>
-                <span>{l.val}</span>
-              </span>
+              <div key={l.key} className={`p-1.5 rounded border flex flex-col items-center justify-center ${l.bg}`}>
+                <span className="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-0.5">{l.label}</span>
+                <span className="text-xs font-semibold break-words">{l.val || "—"}</span>
+              </div>
             ))}
           </div>
         );

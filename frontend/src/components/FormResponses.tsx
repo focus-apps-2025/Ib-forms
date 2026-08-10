@@ -129,7 +129,7 @@ export default function FormResponses() {
   const [chartType, setChartType] = useState<"bar" | "pie">("bar");
 
   const questionColumns = useMemo(() => {
-    if (!form) return [] as Array<{ id: string; text: string }>;
+    if (!form) return [] as Array<{ id: string; questionId: string; levelKey?: string; text: string }>;
 
     const uniqueQuestions = new Map<string, Question>();
 
@@ -154,11 +154,48 @@ export default function FormResponses() {
       collectRecursive(form.followUpQuestions);
     }
 
-    return Array.from(uniqueQuestions.values()).map(({ id, text }) => ({
-      id,
-      text,
-    }));
-  }, [form]);
+    const cols: Array<{ id: string; questionId: string; levelKey?: string; text: string }> = [];
+
+    Array.from(uniqueQuestions.values()).forEach((q) => {
+      const isHierarchyType =
+        q.type === "nps_buckets" ||
+        q.type === "hierarchy" ||
+        q.type === "product_nps_buckets" ||
+        q.type === "cascading" ||
+        responses.some((r) => {
+          const val = r.answers?.[q.id];
+          return val && typeof val === "object" && (val.level1 || val.level2 || val.level3 || val.level4 || val.level5 || val.level6);
+        });
+
+      if (isHierarchyType) {
+        const levels = [
+          { key: "level1", label: "Level 1" },
+          { key: "level2", label: "Level 2" },
+          { key: "level3", label: "Level 3" },
+          { key: "level4", label: "Level 4" },
+          { key: "level5", label: "Level 5" },
+          { key: "level6", label: "Level 6" },
+        ];
+
+        levels.forEach((lvl) => {
+          cols.push({
+            id: `${q.id}_${lvl.key}`,
+            questionId: q.id,
+            levelKey: lvl.key,
+            text: `${q.text} (${lvl.label})`,
+          });
+        });
+      } else {
+        cols.push({
+          id: q.id,
+          questionId: q.id,
+          text: q.text,
+        });
+      }
+    });
+
+    return cols;
+  }, [form, responses]);
 
   const quizQuestions = useMemo(() => {
     return allQuestions.filter((q) => q.correctAnswer !== undefined);
@@ -180,8 +217,15 @@ export default function FormResponses() {
   );
 
   const getAnswerDisplay = useCallback(
-    (response: Response, questionId: string) => {
-      const answer = response.answers?.[questionId];
+    (response: Response, column: { questionId: string; levelKey?: string }) => {
+      const answer = response.answers?.[column.questionId];
+
+      if (column.levelKey) {
+        if (answer && typeof answer === "object" && answer[column.levelKey]) {
+          return String(answer[column.levelKey]);
+        }
+        return "--";
+      }
 
       if (answer === undefined || answer === null || answer === "") {
         return "--";
@@ -192,28 +236,6 @@ export default function FormResponses() {
       }
 
       if (typeof answer === "object" && answer !== null) {
-        // Special handling for Product NPS Buckets (Hierarchy) - Column-wise display
-        if (answer.level1 || answer.level2 || answer.level3 || answer.level4 || answer.level5 || answer.level6) {
-          const levels = [
-            { key: "L1", val: answer.level1, bg: "bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800" },
-            { key: "L2", val: answer.level2, bg: "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800" },
-            { key: "L3", val: answer.level3, bg: "bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800" },
-            { key: "L4", val: answer.level4, bg: "bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800" },
-            { key: "L5", val: answer.level5, bg: "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800" },
-            { key: "L6", val: answer.level6, bg: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800" },
-          ].filter(l => Boolean(l.val));
-
-          return (
-            <div className="flex flex-wrap gap-1 items-center">
-              {levels.map(l => (
-                <span key={l.key} className={`px-2 py-0.5 text-xs font-semibold rounded border ${l.bg}`}>
-                  <strong className="text-[10px] opacity-75 mr-1">{l.key}:</strong>
-                  {l.val}
-                </span>
-              ))}
-            </div>
-          );
-        }
         try {
           return JSON.stringify(answer, null, 2);
         } catch (error) {
@@ -1070,11 +1092,11 @@ export default function FormResponses() {
                               className="px-4 py-3 text-sm text-primary-600 align-top whitespace-pre-wrap"
                             >
                               <div className="flex flex-col">
-                                <span>{getAnswerDisplay(responseItem, column.id)}</span>
-                                {responseItem.responseRanks && responseItem.responseRanks[column.id] !== undefined && (
+                                <span>{getAnswerDisplay(responseItem, column)}</span>
+                                {responseItem.responseRanks && responseItem.responseRanks[column.questionId] !== undefined && (
                                   <span className="text-[10px] font-bold text-blue-700 bg-blue-50 dark:bg-blue-900/40 dark:text-blue-200 px-2 py-0.5 rounded-full w-fit mt-1.5 border border-blue-200 dark:border-blue-700 flex items-center shadow-sm">
                                     <span className="mr-1">Rank:</span>
-                                    <span>{responseItem.responseRanks[column.id]}</span>
+                                    <span>{responseItem.responseRanks[column.questionId]}</span>
                                   </span>
                                 )}
                               </div>
