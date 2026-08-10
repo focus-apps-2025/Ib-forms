@@ -387,9 +387,35 @@ export default function ResponseList() {
                         key={q.id}
                         className="px-6 py-4 whitespace-nowrap text-sm text-gray-900"
                       >
-                        {Array.isArray(response.answers[q.id])
-                          ? (response.answers[q.id] as string[]).join(", ")
-                          : (response.answers[q.id] as string)}
+                        {(() => {
+                          const val = response.answers[q.id];
+                          if (Array.isArray(val)) return val.join(", ");
+                          if (typeof val === "object" && val !== null) {
+                            if (val.level1 || val.level2 || val.level3 || val.level4 || val.level5 || val.level6) {
+                              const levels = [
+                                { key: "L1", val: val.level1, bg: "bg-blue-100 text-blue-800 border-blue-200" },
+                                { key: "L2", val: val.level2, bg: "bg-indigo-100 text-indigo-800 border-indigo-200" },
+                                { key: "L3", val: val.level3, bg: "bg-purple-100 text-purple-800 border-purple-200" },
+                                { key: "L4", val: val.level4, bg: "bg-teal-100 text-teal-800 border-teal-200" },
+                                { key: "L5", val: val.level5, bg: "bg-amber-100 text-amber-800 border-amber-200" },
+                                { key: "L6", val: val.level6, bg: "bg-emerald-100 text-emerald-800 border-emerald-200" },
+                              ].filter(l => Boolean(l.val));
+
+                              return (
+                                <div className="flex flex-wrap gap-1 items-center">
+                                  {levels.map(l => (
+                                    <span key={l.key} className={`px-2 py-0.5 text-xs font-semibold rounded border ${l.bg}`}>
+                                      <strong className="text-[10px] opacity-75 mr-1">{l.key}:</strong>
+                                      {l.val}
+                                    </span>
+                                  ))}
+                                </div>
+                              );
+                            }
+                            try { return JSON.stringify(val); } catch { return String(val); }
+                          }
+                          return String(val ?? "--");
+                        })()}
                       </td>
                     ))}
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm space-x-2">

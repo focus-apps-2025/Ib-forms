@@ -169,47 +169,36 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
 
     return (
       <div 
-        className="relative pl-7 pb-3 last:pb-0"
+        className="flex-1 min-w-[200px] p-3 bg-gray-50/50 rounded-lg border border-gray-200/80 transition-all duration-300 shadow-sm hover:border-blue-300"
         style={{ zIndex: 70 - num * 10 }}
       >
-        <div className="absolute left-[9px] top-5 bottom-0 w-0.5 bg-gray-100 last:hidden" />
-        
-        <div className={`absolute left-0 top-0 w-5 h-5 rounded-full flex items-center justify-center border-2 transition-all duration-300 z-10 ${
-          isSelected 
-            ? "bg-blue-600 border-blue-50 text-white shadow-sm" 
-            : error && !isSelected
-              ? "bg-red-50 border-red-200 text-red-500"
-              : "bg-white border-gray-50 text-gray-400"
-        }`}>
-          {isSelected ? (
-            <span className="text-[9px] font-bold">✓</span>
-          ) : (
-            <span className="text-[9px] font-bold">{num}</span>
-          )}
+        <div className="flex items-center gap-1.5 mb-1.5">
+          <div className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${
+            isSelected 
+              ? "bg-blue-600 text-white shadow-sm" 
+              : error && !isSelected
+                ? "bg-red-50 border border-red-200 text-red-500"
+                : "bg-white border border-gray-300 text-gray-500"
+          }`}>
+            {isSelected ? "✓" : num}
+          </div>
+          <label className={`text-[10px] font-bold uppercase tracking-tight truncate ${
+            error && !isSelected ? "text-red-500" : "text-gray-500"
+          }`}>
+            L{num}: {label}
+          </label>
         </div>
 
-        <div className="transition-all duration-300">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <label className={`text-[9px] font-bold uppercase tracking-tight ${
-                error && !isSelected ? "text-red-500" : "text-gray-400"
-              }`}>
-                L{num}: {label}
-              </label>
-            </div>
-
-            <div className="w-full">
-              <SearchSelect
-                options={options}
-                value={currentValue}
-                onChange={(val) => handleLevelChange(levelKey, val)}
-                placeholder={placeholder}
-                readOnly={disabled}
-                size="sm"
-                error={error && !isSelected}
-              />
-            </div>
-          </div>
+        <div className="w-full">
+          <SearchSelect
+            options={options}
+            value={currentValue}
+            onChange={(val) => handleLevelChange(levelKey, val)}
+            placeholder={placeholder}
+            readOnly={disabled}
+            size="sm"
+            error={error && !isSelected}
+          />
         </div>
       </div>
     );
@@ -239,16 +228,20 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
                 : "Product Hierarchy"}
             </h3>
           </div>
-          {error && (
+          {error ? (
             <span className="text-[9px] font-black uppercase text-red-500 bg-white px-2 py-0.5 rounded-full border border-red-200 shadow-sm animate-pulse">
               Selection Required
+            </span>
+          ) : (
+            <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
+              Column-wise view
             </span>
           )}
         </div>
       </div>
 
       <div className="p-4">
-        <div className="space-y-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
           {renderLevel(1, defaultLabels[0], level1Options, selections.level1, "level1", true, isService ? "Search Primary Driver..." : "Search Primary Group...", error)}
           {renderLevel(2, defaultLabels[1], level2Options, selections.level2, "level2", !!selections.level1 && level2Options.length > 0, isService ? "Define Sub-driver..." : "Define Sub-complaint...", error)}
           {renderLevel(3, defaultLabels[2], level3Options, selections.level3, "level3", !!selections.level2 && level3Options.length > 0, "Select Probing Question...", error)}

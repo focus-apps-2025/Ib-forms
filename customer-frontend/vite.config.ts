@@ -25,8 +25,11 @@ export default defineConfig({
             if (id.includes("react") || id.includes("react-dom") || id.includes("react-router")) {
               return "vendor-react";
             }
-            if (id.includes("lucide-react")) {
+            if (id.includes("lucide-react") || id.includes("@mui/icons-material")) {
               return "vendor-icons";
+            }
+            if (id.includes("@mui") || id.includes("@emotion")) {
+              return "vendor-mui";
             }
             return "vendor-others";
           }
