@@ -87,6 +87,74 @@ const normalizeSectionWeightage = (sections) => {
   return total;
 };
 
+const extractHierarchyOverridesFromSections = (sections) => {
+  const overrides = {};
+  if (!Array.isArray(sections)) return overrides;
+
+  const processQuestion = (q) => {
+    if (q.id && (q.type || q.customHierarchy || q.selectedHierarchyValues)) {
+      overrides[q.id] = {
+        ...(q.type ? { type: q.type } : {}),
+        ...(q.customHierarchy !== undefined ? { customHierarchy: q.customHierarchy } : {}),
+        ...(q.selectedHierarchyValues !== undefined ? { selectedHierarchyValues: q.selectedHierarchyValues } : {})
+      };
+    }
+    if (Array.isArray(q.followUpQuestions)) {
+      q.followUpQuestions.forEach(fq => processQuestion(fq));
+    }
+  };
+
+  sections.forEach(section => {
+    if (Array.isArray(section.questions)) {
+      section.questions.forEach(q => processQuestion(q));
+    }
+  });
+  return overrides;
+};
+
+const applyTenantHierarchyOverrides = (form, targetTenantId) => {
+  if (!form || !form.isGlobal || !targetTenantId || !form.tenantHierarchyOverrides) {
+    return form;
+  }
+
+  const tidStr = targetTenantId.toString();
+  let overrides = null;
+
+  if (form.tenantHierarchyOverrides instanceof Map) {
+    overrides = form.tenantHierarchyOverrides.get(tidStr);
+  } else if (typeof form.tenantHierarchyOverrides === 'object') {
+    overrides = form.tenantHierarchyOverrides[tidStr];
+  }
+
+  if (!overrides || typeof overrides !== 'object') return form;
+
+  const applyToQuestion = (q) => {
+    if (q.id && overrides[q.id]) {
+      if (overrides[q.id].type) {
+        q.type = overrides[q.id].type;
+      }
+      if (overrides[q.id].customHierarchy) {
+        q.customHierarchy = overrides[q.id].customHierarchy;
+      }
+      if (overrides[q.id].selectedHierarchyValues) {
+        q.selectedHierarchyValues = overrides[q.id].selectedHierarchyValues;
+      }
+    }
+    if (Array.isArray(q.followUpQuestions)) {
+      q.followUpQuestions.forEach(fq => applyToQuestion(fq));
+    }
+  };
+
+  if (Array.isArray(form.sections)) {
+    form.sections.forEach(section => {
+      if (Array.isArray(section.questions)) {
+        section.questions.forEach(q => applyToQuestion(q));
+      }
+    });
+  }
+  return form;
+};
+
 export const createForm = async (req, res) => {
   try {
     console.log('=== Create Form Request ===');
@@ -556,74 +624,6 @@ export const getPublicForms = async (req, res) => {
       message: 'Internal server error'
     });
   }
-};
-
-const extractHierarchyOverridesFromSections = (sections) => {
-  const overrides = {};
-  if (!Array.isArray(sections)) return overrides;
-
-  const processQuestion = (q) => {
-    if (q.id && (q.type || q.customHierarchy || q.selectedHierarchyValues)) {
-      overrides[q.id] = {
-        ...(q.type ? { type: q.type } : {}),
-        ...(q.customHierarchy !== undefined ? { customHierarchy: q.customHierarchy } : {}),
-        ...(q.selectedHierarchyValues !== undefined ? { selectedHierarchyValues: q.selectedHierarchyValues } : {})
-      };
-    }
-    if (Array.isArray(q.followUpQuestions)) {
-      q.followUpQuestions.forEach(fq => processQuestion(fq));
-    }
-  };
-
-  sections.forEach(section => {
-    if (Array.isArray(section.questions)) {
-      section.questions.forEach(q => processQuestion(q));
-    }
-  });
-  return overrides;
-};
-
-const applyTenantHierarchyOverrides = (form, targetTenantId) => {
-  if (!form || !form.isGlobal || !targetTenantId || !form.tenantHierarchyOverrides) {
-    return form;
-  }
-
-  const tidStr = targetTenantId.toString();
-  let overrides = null;
-
-  if (form.tenantHierarchyOverrides instanceof Map) {
-    overrides = form.tenantHierarchyOverrides.get(tidStr);
-  } else if (typeof form.tenantHierarchyOverrides === 'object') {
-    overrides = form.tenantHierarchyOverrides[tidStr];
-  }
-
-  if (!overrides || typeof overrides !== 'object') return form;
-
-  const applyToQuestion = (q) => {
-    if (q.id && overrides[q.id]) {
-      if (overrides[q.id].type) {
-        q.type = overrides[q.id].type;
-      }
-      if (overrides[q.id].customHierarchy) {
-        q.customHierarchy = overrides[q.id].customHierarchy;
-      }
-      if (overrides[q.id].selectedHierarchyValues) {
-        q.selectedHierarchyValues = overrides[q.id].selectedHierarchyValues;
-      }
-    }
-    if (Array.isArray(q.followUpQuestions)) {
-      q.followUpQuestions.forEach(fq => applyToQuestion(fq));
-    }
-  };
-
-  if (Array.isArray(form.sections)) {
-    form.sections.forEach(section => {
-      if (Array.isArray(section.questions)) {
-        section.questions.forEach(q => applyToQuestion(q));
-      }
-    });
-  }
-  return form;
 };
 
 export const getFormById = async (req, res) => {
