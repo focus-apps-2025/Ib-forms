@@ -3,6 +3,7 @@ import { User, Menu } from "lucide-react";
 import { useLogo } from "../context/LogoContext";
 import { useAuth } from "../context/AuthContext";
 import { useSidebar } from "../context/SidebarContext";
+import { LanguageToggle } from "./common/LanguageToggle";
 
 export default function Header() {
   const { logo } = useLogo();
@@ -39,8 +40,9 @@ export default function Header() {
             </div>
           </div>
 
-          {/* Right side - user info only */}
-          <div className="flex items-center">
+          {/* Right side - language toggle and user info */}
+          <div className="flex items-center space-x-3">
+            <LanguageToggle compact={true} />
             {isAuthenticated && (
               <div className="flex items-center space-x-3 px-3 py-2 bg-primary-50 rounded-lg">
                 <User className="w-5 h-5 text-primary-600" />

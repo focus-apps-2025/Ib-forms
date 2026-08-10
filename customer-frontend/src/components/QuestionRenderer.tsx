@@ -18,6 +18,7 @@ import EmojiReactionFeedback from "./QuestionTypes/EmojiReactionFeedback";
 import ProductNPSBuckets from "./forms/ProductNPSBuckets";
 import { useTheme } from "../context/ThemeContext";
 import { apiClient } from "../api/client";
+import { useLanguage, TranslatedText } from "../context/LanguageContext";
 
 const getRankStyle = (answer: any, darkMode: boolean = false) => {
   if (answer === null || answer === undefined) return "";
@@ -98,6 +99,7 @@ export default function QuestionRenderer({
   fetchingSuggestionsForId = null,
 }: QuestionRendererProps) {
   const { darkMode } = useTheme();
+  const { t } = useLanguage();
   const [validationError, setValidationError] = useState<string | null>(null);
   const [rank, setRank] = useState<number | null>(null);
   const [loadingRank, setLoadingRank] = useState(false);
@@ -744,7 +746,7 @@ export default function QuestionRenderer({
       ) : null}
       {showLabel ? (
         <label className={`block font-bold text-[13px] tracking-tight ${darkMode ? 'text-white/90' : 'text-slate-900'}`}>
-          {questionText}
+          <TranslatedText text={questionText} />
           {question.required && <span className="text-red-500 ml-1.5">*</span>}
           {loadingRank && (
             <span className="ml-2 inline-flex items-center">
@@ -758,7 +760,7 @@ export default function QuestionRenderer({
               </span>
               {rank > 1 && (
                 <span className={`text-[10px] font-bold ${darkMode ? 'text-blue-400' : 'text-blue-600'} animate-in fade-in duration-300`}>
-                  (Match Found)
+                  ({t("Match Found")})
                 </span>
               )}
             </div>
@@ -766,18 +768,20 @@ export default function QuestionRenderer({
         </label>
       ) : null}
       {question.description ? (
-        <p className={`text-[10px] font-medium leading-relaxed mb-3 ${darkMode ? 'text-slate-500' : 'text-slate-500'}`}>{question.description}</p>
+        <p className={`text-[10px] font-medium leading-relaxed mb-3 ${darkMode ? 'text-slate-500' : 'text-slate-500'}`}>
+          <TranslatedText text={question.description} />
+        </p>
       ) : null}
       {(question.subParam1 || question.subParam2) && (
         <div className="flex flex-wrap gap-1.5 mb-3">
           {question.subParam1 && (
             <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-[0.15em] bg-blue-500/10 text-blue-500 border border-blue-500/20">
-              {question.subParam1}
+              <TranslatedText text={question.subParam1} />
             </span>
           )}
           {question.subParam2 && (
             <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-[0.15em] bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-              {question.subParam2}
+              <TranslatedText text={question.subParam2} />
             </span>
           )}
         </div>

@@ -14,6 +14,7 @@ import { apiClient } from "../api/client";
 import { formatTimestamp } from "../utils/dateUtils";
 import { useNotification } from "../context/NotificationContext";
 import ResponseAnalyticsDashboard from "./ResponseAnalyticsDashboard";
+import { useLanguage, TranslatedText } from "../context/LanguageContext";
 
 interface Form {
   _id: string;
@@ -38,6 +39,7 @@ interface GroupedResponses {
 }
 
 export default function AllResponses() {
+  const { t } = useLanguage();
   const { showSuccess, showError } = useNotification();
   const [responses, setResponses] = useState<
     (Response & { formTitle: string })[]
@@ -173,35 +175,35 @@ export default function AllResponses() {
           color: "text-yellow-600",
           bgColor: "bg-yellow-50",
           icon: Clock,
-          label: "Pending",
+          label: t("Pending") || "Pending",
         };
       case "confirmed":
         return {
           color: "text-blue-600",
           bgColor: "bg-blue-50",
           icon: CheckCircle,
-          label: "Confirmed",
+          label: t("Confirmed") || "Confirmed",
         };
       case "verified":
         return {
           color: "text-green-600",
           bgColor: "bg-green-50",
           icon: CheckCircle,
-          label: "Verified",
+          label: t("Verified") || "Verified",
         };
       case "rejected":
         return {
           color: "text-red-600",
           bgColor: "bg-red-50",
           icon: XCircle,
-          label: "Rejected",
+          label: t("Rejected") || "Rejected",
         };
       default:
         return {
           color: "text-gray-600",
           bgColor: "bg-gray-50",
           icon: Clock,
-          label: "Unknown",
+          label: t("Unknown") || "Unknown",
         };
     }
   };
@@ -228,10 +230,10 @@ export default function AllResponses() {
       {/* Page Header */}
       <div className="mb-8">
         <h1 className="text-2xl font-medium text-primary-600 mb-2">
-          Customer Requests
+          {t("Customer Requests")}
         </h1>
         <p className="text-primary-500">
-          View all customer service requests and responses
+          {t("View customer service requests")}
         </p>
       </div>
 
@@ -264,7 +266,7 @@ export default function AllResponses() {
                       <div>
                         <div className="flex items-center gap-2">
                           <h4 className="font-medium text-primary-700">
-                            {response.formTitle}
+                            <TranslatedText text={response.formTitle} />
                           </h4>
                           {response.status &&
                             (() => {
@@ -283,7 +285,7 @@ export default function AllResponses() {
                         <div className="flex items-center text-sm text-primary-500 mt-1">
                           <User className="w-4 h-4 mr-1" />
                           <span>
-                            Submitted {formatTimestamp(response.createdAt)}
+                            {t("Submitted")} {formatTimestamp(response.createdAt)}
                           </span>
                         </div>
                       </div>
@@ -293,7 +295,7 @@ export default function AllResponses() {
                       className="btn-secondary flex items-center"
                     >
                       <Eye className="w-4 h-4 mr-2" />
-                      View Details
+                      {t("View Details")}
                     </button>
                   </div>
                 ))}

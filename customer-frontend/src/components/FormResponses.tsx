@@ -16,6 +16,7 @@ import { formatTimestamp } from "../utils/dateUtils";
 import { isImageUrl } from "../utils/answerTemplateUtils";
 import ImageLink from "./ImageLink";
 import { useNotification } from "../context/NotificationContext";
+import { useLanguage, TranslatedText } from "../context/LanguageContext";
 
 interface Response {
   _id: string;
@@ -104,7 +105,7 @@ export default function FormResponses() {
     try {
       setLoading(true);
       const [responsesData, formData] = await Promise.all([
-        apiClient.getResponses(),
+        apiClient.getFormResponses(id!),
         apiClient.getForm(id!),
       ]);
 
@@ -115,13 +116,10 @@ export default function FormResponses() {
       }
       setForm(formData.form);
 
-      // Filter responses for this form
-      const formResponses = responsesData.responses.filter(
-        (response: Response) => response.questionId === id
-      );
+      const formResponses = responsesData.responses || [];
 
       setResponses(
-        formResponses.map((response) => ({
+        formResponses.map((response: any) => ({
           ...response,
           submissionDate: new Date(response.createdAt),
         }))
@@ -613,7 +611,7 @@ export default function FormResponses() {
                   ([key, value]) => (
                     <div key={key} className="border-b border-primary-100 pb-4">
                       <div className="font-medium text-primary-700 mb-2">
-                        {getQuestionText(key)}
+                        <TranslatedText text={getQuestionText(key)} />
                       </div>
                       <div className="text-primary-600 bg-primary-50 p-3 rounded-lg">
                         {Array.isArray(value) ? (
@@ -625,7 +623,9 @@ export default function FormResponses() {
                                   <ImageLink text={itemStr} />
                                 </div>
                               ) : (
-                                <span key={idx}>{itemStr}</span>
+                                <span key={idx}>
+                                  <TranslatedText text={itemStr} />
+                                </span>
                               );
                             })}
                           </div>
@@ -648,7 +648,7 @@ export default function FormResponses() {
                                     {l.key}
                                   </span>
                                   <span className="text-xs font-bold text-gray-900 dark:text-gray-100 break-words leading-snug">
-                                    {l.val || "—"}
+                                    <TranslatedText text={l.val || "—"} />
                                   </span>
                                 </div>
                               ))}
@@ -659,7 +659,7 @@ export default function FormResponses() {
                         ) : isImageUrl(String(value)) ? (
                           <ImageLink text={String(value)} />
                         ) : (
-                          String(value)
+                          <TranslatedText text={String(value)} />
                         )}
                       </div>
                     </div>

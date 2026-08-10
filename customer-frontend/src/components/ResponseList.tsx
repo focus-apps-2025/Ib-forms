@@ -56,7 +56,7 @@ export default function ResponseList() {
           [
             apiClient.getForm(id),
             apiClient.getFormResponses(id),
-            apiClient.getForms(),
+            apiClient.getForms({ skipCounts: true }),
           ]
         );
 

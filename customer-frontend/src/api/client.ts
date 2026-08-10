@@ -203,8 +203,19 @@ class ApiClient {
   }
 
   // Forms
-  async getForms() {
-    return this.request<{ forms: any[] }>("/forms");
+  async getForms(params?: { isGlobal?: boolean; search?: string; skipCounts?: boolean }) {
+    const query = new URLSearchParams();
+    if (params?.isGlobal !== undefined) {
+      query.set("isGlobal", params.isGlobal.toString());
+    }
+    if (params?.search) {
+      query.set("search", params.search);
+    }
+    if (params?.skipCounts) {
+      query.set("skipCounts", "true");
+    }
+    const endpoint = `/forms${query.toString() ? `?${query.toString()}` : ""}`;
+    return this.request<{ forms: any[] }>(endpoint);
   }
 
   async getPublicForms(tenantSlug?: string) {
