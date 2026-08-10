@@ -399,7 +399,7 @@ export const createForm = async (req, res) => {
 
 export const getAllForms = async (req, res) => {
   try {
-    const { page = 1, limit = 1000, search, isVisible, isActive, createdBy, isGlobal } = req.query;
+    const { page = 1, limit = 1000, search, isVisible, isActive, createdBy, isGlobal, skipCounts } = req.query;
 
     let query = { ...req.tenantFilter };
 
@@ -486,31 +486,44 @@ export const getAllForms = async (req, res) => {
 
     const total = await Form.countDocuments(query);
 
-    const formIdsForCounts = forms
-      .map((form) => form.id || (form._id ? form._id.toString() : null))
-      .filter((id) => Boolean(id));
-
     let responseCountsMap = new Map();
-    if (formIdsForCounts.length > 0) {
-      const responseCounts = await Response.aggregate([
-        {
-          $match: {
-            ...req.tenantFilter,
-            questionId: { $in: formIdsForCounts },
-            isSectionSubmit: { $ne: true }
-          }
-        },
-        {
-          $group: {
-            _id: "$questionId",
-            count: { $sum: 1 }
+    // Skip response count aggregation if requested (e.g. for fast initial global form loading)
+    if (skipCounts !== 'true' && forms.length > 0) {
+      const formIdsForCounts = [];
+      forms.forEach((form) => {
+        if (form.id) formIdsForCounts.push(form.id);
+        if (form._id) {
+          formIdsForCounts.push(form._id.toString());
+          if (mongoose.Types.ObjectId.isValid(form._id)) {
+            formIdsForCounts.push(form._id);
           }
         }
-      ]);
+      });
 
-      responseCountsMap = new Map(
-        responseCounts.map((item) => [item._id, item.count])
-      );
+      if (formIdsForCounts.length > 0) {
+        const matchCond = {
+          questionId: { $in: formIdsForCounts },
+          isSectionSubmit: { $ne: true }
+        };
+
+        if (req.tenantFilter && Object.keys(req.tenantFilter).length > 0) {
+          Object.assign(matchCond, req.tenantFilter);
+        }
+
+        const responseCounts = await Response.aggregate([
+          { $match: matchCond },
+          {
+            $group: {
+              _id: "$questionId",
+              count: { $sum: 1 }
+            }
+          }
+        ]);
+
+        responseCounts.forEach((item) => {
+          responseCountsMap.set(String(item._id), item.count);
+        });
+      }
     }
 
     const formsWithCounts = forms.map((form) => {
@@ -518,10 +531,13 @@ export const getAllForms = async (req, res) => {
       if (req.user && req.user.role !== 'superadmin' && req.user.tenantId) {
         plain = applyTenantHierarchyOverrides(plain, req.user.tenantId);
       }
-      const lookupId = form.id || (form._id ? form._id.toString() : "");
+      const lookupIdCustom = form.id ? String(form.id) : "";
+      const lookupIdMongo = form._id ? String(form._id) : "";
+      const count = responseCountsMap.get(lookupIdCustom) || responseCountsMap.get(lookupIdMongo) || 0;
+
       return {
         ...plain,
-        responseCount: responseCountsMap.get(lookupId) || 0
+        responseCount: count
       };
     });
 
@@ -2458,53 +2474,63 @@ export const getGlobalFormStats = async (req, res) => {
       matchOrConditions.push({ questionId: formMongoId });
     }
 
-    console.log('[DEBUG] getGlobalFormStats - matchOrConditions:', JSON.stringify(matchOrConditions));
+    // High performance DB aggregation - count & get last response grouped by tenantId
+    const aggregatedStats = await Response.aggregate([
+      {
+        $match: {
+          $or: matchOrConditions,
+          isSectionSubmit: { $ne: true }
+        }
+      },
+      {
+        $group: {
+          _id: "$tenantId",
+          responseCount: { $sum: 1 },
+          lastResponse: { $max: "$createdAt" }
+        }
+      }
+    ]);
 
-    // Fetch all non-partial responses for this form with populated tenantId
-    const allResponses = await Response.find({
-      $or: matchOrConditions,
-      isSectionSubmit: { $ne: true }
-    }).populate('tenantId', 'name companyName').lean();
-
-    console.log(`[DEBUG] getGlobalFormStats - Found ${allResponses.length} total responses for form`);
+    console.log(`[DEBUG] getGlobalFormStats - Aggregated ${aggregatedStats.length} tenant buckets`);
 
     const statsMap = new Map();
+    const tenantIdsToFetch = [];
 
-    // Process actual responses
-    for (const resp of allResponses) {
+    for (const stat of aggregatedStats) {
       let tidStr = 'unassigned';
-      let tName = 'General / Direct';
-      let cName = 'General / Direct';
-
-      if (resp.tenantId) {
-        if (typeof resp.tenantId === 'object' && resp.tenantId._id) {
-          tidStr = resp.tenantId._id.toString();
-          tName = resp.tenantId.name || tName;
-          cName = resp.tenantId.companyName || resp.tenantId.name || cName;
-        } else {
-          tidStr = resp.tenantId.toString();
+      if (stat._id) {
+        tidStr = stat._id.toString();
+        if (mongoose.Types.ObjectId.isValid(stat._id)) {
+          tenantIdsToFetch.push(stat._id);
         }
       }
 
-      if (!statsMap.has(tidStr)) {
-        statsMap.set(tidStr, {
-          tenantId: tidStr === 'unassigned' ? null : tidStr,
-          tenantName: tName,
-          companyName: cName,
-          responseCount: 0,
-          lastResponse: null
-        });
-      }
-
-      const item = statsMap.get(tidStr);
-      item.responseCount += 1;
-      const respDate = resp.createdAt ? new Date(resp.createdAt) : new Date();
-      if (!item.lastResponse || respDate > new Date(item.lastResponse)) {
-        item.lastResponse = respDate;
-      }
+      statsMap.set(tidStr, {
+        tenantId: tidStr === 'unassigned' ? null : tidStr,
+        tenantName: tidStr === 'unassigned' ? 'General / Direct' : 'Unknown',
+        companyName: tidStr === 'unassigned' ? 'General / Direct' : 'Unknown',
+        responseCount: stat.responseCount,
+        lastResponse: stat.lastResponse
+      });
     }
 
-    // Also fetch all tenants assigned to this global form (sharedWithTenants)
+    // Fetch tenant metadata in a single query
+    if (tenantIdsToFetch.length > 0) {
+      const tenants = await Tenant.find({ _id: { $in: tenantIdsToFetch } })
+        .select('_id name companyName')
+        .lean();
+      
+      tenants.forEach(tenant => {
+        const tidStr = tenant._id.toString();
+        if (statsMap.has(tidStr)) {
+          const item = statsMap.get(tidStr);
+          item.tenantName = tenant.name || item.tenantName;
+          item.companyName = tenant.companyName || tenant.name || item.companyName;
+        }
+      });
+    }
+
+    // Also fetch all tenants assigned to this global form (sharedWithTenants) so 0-submission tenants are included
     const assignedTenantIds = (form.sharedWithTenants || []).map(id => id.toString());
 
     if (assignedTenantIds.length > 0) {
@@ -2524,7 +2550,7 @@ export const getGlobalFormStats = async (req, res) => {
           });
         } else {
           const item = statsMap.get(tidStr);
-          if (item.tenantName === 'Unknown' || item.companyName === 'Unknown' || item.companyName === 'General / Direct') {
+          if (item.tenantName === 'Unknown' || item.companyName === 'Unknown') {
             item.tenantName = tenant.name || item.tenantName;
             item.companyName = tenant.companyName || tenant.name || item.companyName;
           }

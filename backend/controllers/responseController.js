@@ -1822,8 +1822,14 @@ export const getResponsesByForm = async (req, res) => {
     const { formId } = req.params;
     const { page = 1, limit = 100, status, includePartial = 'false' } = req.query;
 
-    // Verify form exists
-    let formSearchQuery = { id: formId };
+    // Verify form exists by custom id or MongoDB _id
+    const isObjectId = mongoose.Types.ObjectId.isValid(formId);
+    let formOrCond = [{ id: formId }];
+    if (isObjectId) {
+      formOrCond.push({ _id: formId });
+    }
+
+    let formSearchQuery = { $or: formOrCond };
     
     // If not superadmin, check if form belongs to or is shared with this tenant
     if (req.user.role !== 'superadmin' && req.user.tenantId) {
@@ -1831,13 +1837,20 @@ export const getResponsesByForm = async (req, res) => {
         ? req.user.tenantId 
         : new mongoose.Types.ObjectId(req.user.tenantId);
         
-      formSearchQuery.$or = [
-        { tenantId: tenantId },
-        { sharedWithTenants: tenantId }
-      ];
+      formSearchQuery = {
+        $and: [
+          { $or: formOrCond },
+          {
+            $or: [
+              { tenantId: tenantId },
+              { sharedWithTenants: tenantId }
+            ]
+          }
+        ]
+      };
     }
 
-    const form = await Form.findOne(formSearchQuery).select('id title').lean();
+    const form = await Form.findOne(formSearchQuery).select('_id id title').lean();
     if (!form) {
       return res.status(404).json({
         success: false,
@@ -1845,7 +1858,16 @@ export const getResponsesByForm = async (req, res) => {
       });
     }
 
-    const query = { questionId: formId, ...req.tenantFilter };
+    const questionIds = [formId];
+    if (form.id) questionIds.push(form.id);
+    if (form._id) {
+      questionIds.push(form._id.toString());
+      if (mongoose.Types.ObjectId.isValid(form._id)) {
+        questionIds.push(form._id);
+      }
+    }
+
+    const query = { questionId: { $in: questionIds }, ...req.tenantFilter };
     
     // Filter out partial submissions unless explicitly requested
     if (includePartial !== 'true') {
