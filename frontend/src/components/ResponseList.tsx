@@ -367,9 +367,35 @@ export default function ResponseList() {
                         key={q.id}
                         className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100"
                       >
-                        {Array.isArray(response.answers[q.id])
-                          ? (response.answers[q.id] as string[]).join(", ")
-                          : (response.answers[q.id] as string)}
+                        {(() => {
+                          const val = response.answers[q.id];
+                          if (Array.isArray(val)) return val.join(", ");
+                          if (typeof val === "object" && val !== null) {
+                            if (val.level1 || val.level2 || val.level3 || val.level4 || val.level5 || val.level6) {
+                              const levels = [
+                                { key: "L1", val: val.level1, bg: "bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800" },
+                                { key: "L2", val: val.level2, bg: "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800" },
+                                { key: "L3", val: val.level3, bg: "bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800" },
+                                { key: "L4", val: val.level4, bg: "bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800" },
+                                { key: "L5", val: val.level5, bg: "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800" },
+                                { key: "L6", val: val.level6, bg: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800" },
+                              ].filter(l => Boolean(l.val));
+
+                              return (
+                                <div className="flex flex-wrap gap-1 items-center">
+                                  {levels.map(l => (
+                                    <span key={l.key} className={`px-2 py-0.5 text-xs font-semibold rounded border ${l.bg}`}>
+                                      <strong className="text-[10px] opacity-75 mr-1">{l.key}:</strong>
+                                      {l.val}
+                                    </span>
+                                  ))}
+                                </div>
+                              );
+                            }
+                            try { return JSON.stringify(val); } catch { return String(val); }
+                          }
+                          return String(val ?? "--");
+                        })()}
                       </td>
                     ))}
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm space-x-2">

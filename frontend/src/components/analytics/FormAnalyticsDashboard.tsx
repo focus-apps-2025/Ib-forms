@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { exportDashboardToPDF, exportFormAnalyticsToPDF } from '../../utils/formanalyticsexport';
 import {
   Users,
   CheckCircle,
@@ -2123,6 +2122,9 @@ export default function FormAnalyticsDashboard() {
         if (document.getElementById(pieChartId)) chartElementIds.push(pieChartId);
         if (document.getElementById(visChartId)) chartElementIds.push(visChartId);
       });
+
+      // Dynamically import PDF exporter on demand
+      const { exportFormAnalyticsToPDF } = await import('../../utils/formanalyticsexport');
 
       // Generate PDF with section data
       await exportFormAnalyticsToPDF({
