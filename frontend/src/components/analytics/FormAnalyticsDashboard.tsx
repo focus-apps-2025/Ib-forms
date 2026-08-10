@@ -1399,20 +1399,27 @@ export default function FormAnalyticsDashboard() {
 
       if (value.level1 || value.level2 || value.level3 || value.level4 || value.level5 || value.level6) {
         const levelConfigs = [
-          { key: "L1", label: "Level 1", val: value.level1, bg: "bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800" },
-          { key: "L2", label: "Level 2", val: value.level2, bg: "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800" },
-          { key: "L3", label: "Level 3", val: value.level3, bg: "bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800" },
-          { key: "L4", label: "Level 4", val: value.level4, bg: "bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800" },
-          { key: "L5", label: "Level 5", val: value.level5, bg: "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800" },
-          { key: "L6", label: "Level 6", val: value.level6, bg: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800" },
+          { key: "L1", label: "Level 1", val: value.level1 },
+          { key: "L2", label: "Level 2", val: value.level2 },
+          { key: "L3", label: "Level 3", val: value.level3 },
+          { key: "L4", label: "Level 4", val: value.level4 },
+          { key: "L5", label: "Level 5", val: value.level5 },
+          { key: "L6", label: "Level 6", val: value.level6 },
         ];
 
         return (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1 w-full text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5 w-full my-1">
             {levelConfigs.map((l) => (
-              <div key={l.key} className={`p-1 rounded border flex flex-col items-center justify-center min-w-0 ${l.bg}`}>
-                <span className="text-[9px] font-bold uppercase tracking-wider opacity-75">{l.label}</span>
-                <span className="text-[11px] font-semibold break-words leading-tight">{l.val || "—"}</span>
+              <div
+                key={l.key}
+                className="p-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/80 dark:bg-gray-800/60 flex flex-col justify-between items-start min-w-0 transition-colors"
+              >
+                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+                  {l.label}
+                </span>
+                <span className="text-xs font-bold text-gray-900 dark:text-gray-100 break-words leading-snug">
+                  {l.val || "—"}
+                </span>
               </div>
             ))}
           </div>

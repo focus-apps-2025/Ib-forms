@@ -41,12 +41,12 @@ export default function ResponseDetails({
     if (typeof answer === "object" && answer !== null) {
       if (answer.level1 || answer.level2 || answer.level3 || answer.level4 || answer.level5 || answer.level6) {
         const levelConfigs = [
-          { key: "level1", label: "Level 1", val: answer.level1, color: "border-blue-200 bg-blue-50/80 text-blue-900" },
-          { key: "level2", label: "Level 2", val: answer.level2, color: "border-indigo-200 bg-indigo-50/80 text-indigo-900" },
-          { key: "level3", label: "Level 3", val: answer.level3, color: "border-purple-200 bg-purple-50/80 text-purple-900" },
-          { key: "level4", label: "Level 4", val: answer.level4, color: "border-teal-200 bg-teal-50/80 text-teal-900" },
-          { key: "level5", label: "Level 5", val: answer.level5, color: "border-amber-200 bg-amber-50/80 text-amber-900" },
-          { key: "level6", label: "Level 6", val: answer.level6, color: "border-emerald-200 bg-emerald-50/80 text-emerald-900" },
+          { key: "level1", label: "Level 1", val: answer.level1, color: "border-gray-200 bg-gray-50/80" },
+          { key: "level2", label: "Level 2", val: answer.level2, color: "border-gray-200 bg-gray-50/80" },
+          { key: "level3", label: "Level 3", val: answer.level3, color: "border-gray-200 bg-gray-50/80" },
+          { key: "level4", label: "Level 4", val: answer.level4, color: "border-gray-200 bg-gray-50/80" },
+          { key: "level5", label: "Level 5", val: answer.level5, color: "border-gray-200 bg-gray-50/80" },
+          { key: "level6", label: "Level 6", val: answer.level6, color: "border-gray-200 bg-gray-50/80" },
         ];
 
         const activeLevels = levelConfigs.filter((lvl) => Boolean(lvl.val));
@@ -67,7 +67,7 @@ export default function ResponseDetails({
                     className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
                       isHidden
                         ? "bg-gray-100 text-gray-400 border-gray-300 line-through opacity-60"
-                        : "bg-blue-50 text-blue-700 border-blue-200"
+                        : "bg-gray-200 text-gray-800 border-gray-300"
                     }`}
                   >
                     {lvl.label}
@@ -76,18 +76,18 @@ export default function ResponseDetails({
               })}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
               {activeLevels.map((lvl) => {
                 if (hiddenLevels[lvl.key]) return null;
                 return (
                   <div
                     key={lvl.key}
-                    className={`p-2.5 rounded-lg border flex flex-col justify-between shadow-sm ${lvl.color}`}
+                    className={`p-2.5 rounded-lg border flex flex-col justify-between items-start min-w-0 ${lvl.color}`}
                   >
-                    <span className="text-[10px] font-bold uppercase tracking-wider opacity-70 mb-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">
                       {lvl.label}
                     </span>
-                    <span className="text-xs font-semibold break-words">
+                    <span className="text-xs font-bold text-gray-900 break-words leading-snug">
                       {lvl.val}
                     </span>
                   </div>

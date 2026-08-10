@@ -631,22 +631,27 @@ export default function FormResponses() {
                           </div>
                         ) : typeof value === "object" && value !== null ? (
                           value.level1 || value.level2 || value.level3 || value.level4 || value.level5 || value.level6 ? (
-                            <div className="flex flex-wrap gap-1.5 items-center my-1">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5 my-2">
                               {[
-                                { key: "L1", val: value.level1, bg: "bg-blue-100 text-blue-800 border-blue-200" },
-                                { key: "L2", val: value.level2, bg: "bg-indigo-100 text-indigo-800 border-indigo-200" },
-                                { key: "L3", val: value.level3, bg: "bg-purple-100 text-purple-800 border-purple-200" },
-                                { key: "L4", val: value.level4, bg: "bg-teal-100 text-teal-800 border-teal-200" },
-                                { key: "L5", val: value.level5, bg: "bg-amber-100 text-amber-800 border-amber-200" },
-                                { key: "L6", val: value.level6, bg: "bg-emerald-100 text-emerald-800 border-emerald-200" },
-                              ]
-                                .filter((l) => Boolean(l.val))
-                                .map((l) => (
-                                  <span key={l.key} className={`px-2 py-0.5 text-xs font-semibold rounded border inline-flex items-center gap-1 ${l.bg}`}>
-                                    <strong className="text-[10px] opacity-75">{l.key}:</strong>
-                                    <span>{l.val}</span>
+                                { key: "Level 1", val: value.level1 },
+                                { key: "Level 2", val: value.level2 },
+                                { key: "Level 3", val: value.level3 },
+                                { key: "Level 4", val: value.level4 },
+                                { key: "Level 5", val: value.level5 },
+                                { key: "Level 6", val: value.level6 },
+                              ].map((l) => (
+                                <div
+                                  key={l.key}
+                                  className="p-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/80 dark:bg-gray-800/60 flex flex-col justify-between items-start min-w-0"
+                                >
+                                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+                                    {l.key}
                                   </span>
-                                ))}
+                                  <span className="text-xs font-bold text-gray-900 dark:text-gray-100 break-words leading-snug">
+                                    {l.val || "—"}
+                                  </span>
+                                </div>
+                              ))}
                             </div>
                           ) : (
                             JSON.stringify(value, null, 2)
@@ -703,22 +708,27 @@ export default function FormResponses() {
                                     </div>
                                   ) : typeof value === "object" && value !== null ? (
                                     value.level1 || value.level2 || value.level3 || value.level4 || value.level5 || value.level6 ? (
-                                      <div className="flex flex-wrap gap-1.5 items-center my-1">
+                                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5 my-2">
                                         {[
-                                          { key: "L1", val: value.level1, bg: "bg-blue-100 text-blue-800 border-blue-200" },
-                                          { key: "L2", val: value.level2, bg: "bg-indigo-100 text-indigo-800 border-indigo-200" },
-                                          { key: "L3", val: value.level3, bg: "bg-purple-100 text-purple-800 border-purple-200" },
-                                          { key: "L4", val: value.level4, bg: "bg-teal-100 text-teal-800 border-teal-200" },
-                                          { key: "L5", val: value.level5, bg: "bg-amber-100 text-amber-800 border-amber-200" },
-                                          { key: "L6", val: value.level6, bg: "bg-emerald-100 text-emerald-800 border-emerald-200" },
-                                        ]
-                                          .filter((l) => Boolean(l.val))
-                                          .map((l) => (
-                                            <span key={l.key} className={`px-2 py-0.5 text-xs font-semibold rounded border inline-flex items-center gap-1 ${l.bg}`}>
-                                              <strong className="text-[10px] opacity-75">{l.key}:</strong>
-                                              <span>{l.val}</span>
+                                          { key: "Level 1", val: value.level1 },
+                                          { key: "Level 2", val: value.level2 },
+                                          { key: "Level 3", val: value.level3 },
+                                          { key: "Level 4", val: value.level4 },
+                                          { key: "Level 5", val: value.level5 },
+                                          { key: "Level 6", val: value.level6 },
+                                        ].map((l) => (
+                                          <div
+                                            key={l.key}
+                                            className="p-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/80 dark:bg-gray-800/60 flex flex-col justify-between items-start min-w-0"
+                                          >
+                                            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+                                              {l.key}
                                             </span>
-                                          ))}
+                                            <span className="text-xs font-bold text-gray-900 dark:text-gray-100 break-words leading-snug">
+                                              {l.val || "—"}
+                                            </span>
+                                          </div>
+                                        ))}
                                       </div>
                                     ) : (
                                       JSON.stringify(value, null, 2)
