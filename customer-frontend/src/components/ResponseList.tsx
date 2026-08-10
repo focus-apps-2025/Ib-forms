@@ -388,12 +388,12 @@ export default function ResponseList() {
                   {expandedQuestions.map((col) => (
                     <th
                       key={col.key}
-                      className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap"
+                      className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider break-words min-w-[90px] max-w-[150px]"
                     >
                       {col.text}
                     </th>
                   ))}
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
@@ -406,10 +406,10 @@ export default function ResponseList() {
                       hasFollowUpResponse(response.id) ? "bg-blue-50" : ""
                     }`}
                   >
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-4 py-3 text-xs text-gray-500 align-top">
                       {new Date(response.timestamp).toLocaleString()}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td className="px-4 py-3 text-xs text-gray-900 align-top">
                       {response.submissionMetadata?.location?.city &&
                       response.submissionMetadata?.location?.country
                         ? `${response.submissionMetadata.location.city}, ${response.submissionMetadata.location.country}`
@@ -425,7 +425,7 @@ export default function ResponseList() {
                     {expandedQuestions.map((col) => (
                       <td
                         key={col.key}
-                        className="px-6 py-4 whitespace-nowrap text-sm text-gray-900"
+                        className="px-4 py-3 text-xs text-gray-900 break-words max-w-[150px] align-top"
                       >
                         {(() => {
                           const val = response.answers[col.questionId];

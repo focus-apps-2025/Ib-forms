@@ -379,12 +379,12 @@ export default function ResponseList() {
                   {expandedQuestions.map((col) => (
                     <th
                       key={col.key}
-                      className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider whitespace-nowrap"
+                      className="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider break-words min-w-[90px] max-w-[150px]"
                     >
                       {col.text}
                     </th>
                   ))}
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
@@ -399,13 +399,13 @@ export default function ResponseList() {
                         : ""
                     }`}
                   >
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                    <td className="px-4 py-3 text-xs text-gray-500 dark:text-gray-400 align-top">
                       {new Date(response.timestamp).toLocaleString()}
                     </td>
                     {expandedQuestions.map((col) => (
                       <td
                         key={col.key}
-                        className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100"
+                        className="px-4 py-3 text-xs text-gray-900 dark:text-gray-100 break-words max-w-[150px] align-top"
                       >
                         {(() => {
                           const val = response.answers[col.questionId];

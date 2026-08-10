@@ -1408,11 +1408,11 @@ export default function FormAnalyticsDashboard() {
         ];
 
         return (
-          <div className="grid grid-cols-6 gap-1.5 min-w-[540px] text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1 w-full text-center">
             {levelConfigs.map((l) => (
-              <div key={l.key} className={`p-1.5 rounded border flex flex-col items-center justify-center ${l.bg}`}>
-                <span className="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-0.5">{l.label}</span>
-                <span className="text-xs font-semibold break-words">{l.val || "—"}</span>
+              <div key={l.key} className={`p-1 rounded border flex flex-col items-center justify-center min-w-0 ${l.bg}`}>
+                <span className="text-[9px] font-bold uppercase tracking-wider opacity-75">{l.label}</span>
+                <span className="text-[11px] font-semibold break-words leading-tight">{l.val || "—"}</span>
               </div>
             ))}
           </div>
