@@ -768,6 +768,10 @@ export const getFormById = async (req, res) => {
       form = applyTenantHierarchyOverrides(form, targetTenantId);
     }
 
+    if (form) {
+      form.sectionBranching = extractBranchingRulesFromForm(form);
+    }
+
     res.json({
       success: true,
       data: { form }

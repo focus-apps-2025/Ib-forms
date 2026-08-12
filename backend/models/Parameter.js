@@ -12,9 +12,8 @@ const ParameterSchema = new mongoose.Schema({
     required: true
   },
   formId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Form',
-    required: true
+    type: mongoose.Schema.Types.Mixed,
+    required: false
   },
   tenantId: {
     type: mongoose.Schema.Types.ObjectId,
