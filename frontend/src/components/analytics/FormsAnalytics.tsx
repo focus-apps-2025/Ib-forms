@@ -155,7 +155,7 @@ export default function FormsAnalytics() {
     loading,
     error,
     execute: refetchForms,
-  } = useForms(!isAnswerTemplateOpen);
+  } = useForms(!isAnswerTemplateOpen, { skipCounts: true });
 
   const {
     data: responsesData,
@@ -675,7 +675,7 @@ export default function FormsAnalytics() {
     };
   }, [openMenuId]);
 
-  if (loading || responsesLoading) {
+  if (loading) {
     return (
       <div className="p-6">
         <div className="text-center py-12">

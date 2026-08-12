@@ -306,10 +306,39 @@ export default function FormCreator() {
             setSharedWithTenants(backendForm.sharedWithTenants);
           }
 
+          // Extract all section branching rules from backendForm.sectionBranching AND question objects
+          const allBranchingRules: any[] = [...(backendForm.sectionBranching || [])];
+          (backendForm.sections || []).forEach((sec: any) => {
+            const secId = sec.id || sec._id;
+            (sec.questions || []).forEach((q: any) => {
+              if (q.branchingRules && Array.isArray(q.branchingRules)) {
+                q.branchingRules.forEach((r: any) => {
+                  if (
+                    r.targetSectionId &&
+                    !allBranchingRules.some(
+                      (b: any) => b.questionId === q.id && b.optionLabel === r.optionLabel
+                    )
+                  ) {
+                    allBranchingRules.push({
+                      questionId: q.id,
+                      sectionId: secId,
+                      optionLabel: r.optionLabel,
+                      targetSectionId: r.targetSectionId,
+                      isOtherOption: r.isOtherOption || false,
+                    });
+                  }
+                });
+              }
+            });
+          });
+
+          setFormSectionBranching(allBranchingRules);
+
           // Transform backend form to frontend format
           // Reconstruct nested follow-up questions from flat array or use existing nested structure
           const sectionsWithNestedFollowUps = (backendForm.sections || []).map(
             (section: any) => {
+              const currentSecId = section.id || section._id;
               const mainQuestions: Question[] = [];
               const followUpMap = new Map<string, FollowUpQuestion[]>();
 
@@ -328,13 +357,31 @@ export default function FormCreator() {
                 }
               });
 
-              // Second pass: attach follow-ups to their parent questions and initialize followUpConfig
+              // Second pass: attach follow-ups to their parent questions and initialize followUpConfig & branchingRules
               const questionsWithFollowUps = mainQuestions.map((q) => {
                 // Use existing nested follow-ups if present, otherwise reconstruct from flat array
                 const followUps =
                   q.followUpQuestions && q.followUpQuestions.length > 0
                     ? q.followUpQuestions
                     : followUpMap.get(q.id) || [];
+
+                // Attach question-level branchingRules from allBranchingRules or q.branchingRules
+                const questionBranchingRules =
+                  q.branchingRules && q.branchingRules.length > 0
+                    ? q.branchingRules
+                    : allBranchingRules
+                        .filter(
+                          (rule: any) =>
+                            rule.questionId === q.id ||
+                            (rule.sectionId === currentSecId &&
+                              rule.optionLabel &&
+                              q.options?.includes(rule.optionLabel))
+                        )
+                        .map((rule: any) => ({
+                          optionLabel: rule.optionLabel,
+                          targetSectionId: rule.targetSectionId,
+                          isOtherOption: rule.isOtherOption || false,
+                        }));
 
                 // Initialize followUpConfig if not present
                 const followUpConfig = q.followUpConfig || {};
@@ -361,6 +408,7 @@ export default function FormCreator() {
 
                 return {
                   ...q,
+                  branchingRules: questionBranchingRules,
                   followUpQuestions: followUps,
                   followUpConfig: followUpConfig,
                 };
@@ -368,7 +416,7 @@ export default function FormCreator() {
 
               return {
                 ...section,
-                id: section.id || section._id,
+                id: currentSecId,
                 nextSectionId: section.nextSectionId,
                 questions: questionsWithFollowUps,
               };
@@ -385,14 +433,10 @@ export default function FormCreator() {
             followUpQuestions: backendForm.followUpQuestions || [],
           });
 
-          // Load branching rules for the form
-          if (backendForm.sectionBranching) {
-            setFormSectionBranching(backendForm.sectionBranching);
-            console.log(
-              "Branching rules loaded from form:",
-              backendForm.sectionBranching
-            );
-          }
+          console.log(
+            "Branching rules loaded from form:",
+            allBranchingRules
+          );
         } catch (error) {
           console.error("Failed to load form:", error);
           // Fallback to local storage if API fails
@@ -5804,11 +5848,28 @@ export default function FormCreator() {
           options={branchingConfigQuestion.options}
           sections={form.sections}
           existingRules={
-            form.sections
-              .find((s) => s.id === branchingConfigQuestion.sectionId)
-              ?.questions.find(
+            (() => {
+              const sec = form.sections.find(
+                (s) => s.id === branchingConfigQuestion.sectionId
+              );
+              const q = sec?.questions.find(
                 (q) => q.id === branchingConfigQuestion.questionId
-              )?.branchingRules || []
+              );
+              if (q?.branchingRules && q.branchingRules.length > 0) {
+                return q.branchingRules;
+              }
+              return formSectionBranching
+                .filter(
+                  (r) =>
+                    r.questionId === branchingConfigQuestion.questionId &&
+                    r.targetSectionId
+                )
+                .map((r) => ({
+                  optionLabel: r.optionLabel,
+                  targetSectionId: r.targetSectionId,
+                  isOtherOption: r.isOtherOption || false,
+                }));
+            })()
           }
           onSave={handleSaveBranchingRules}
           onUpdateSection={handleUpdateSection}

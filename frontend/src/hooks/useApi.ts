@@ -73,8 +73,15 @@ export function useApi<T>(
 }
 
 // Specific hooks for common operations
-export function useForms(enabled: boolean = true) {
-  return useApi(apiClient.getForms.bind(apiClient), true, 0, enabled);
+export function useForms(
+  enabled: boolean = true,
+  params?: { isGlobal?: boolean; search?: string; skipCounts?: boolean; summaryOnly?: boolean }
+) {
+  const fetchForms = useCallback(
+    () => apiClient.getForms(params),
+    [params?.isGlobal, params?.search, params?.skipCounts, params?.summaryOnly]
+  );
+  return useApi(fetchForms, true, 0, enabled);
 }
 
 export function useResponses() {

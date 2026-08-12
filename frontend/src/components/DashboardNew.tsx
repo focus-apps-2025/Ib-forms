@@ -30,7 +30,7 @@ export default function DashboardNew() {
   const navigate = useNavigate();
   const { t } = useLanguage();
   const { user, tenant: currentTenant } = useAuth();
-  const { data: formsData, loading: formsLoading, error: formsError } = useForms();
+  const { data: formsData, loading: formsLoading, error: formsError } = useForms(true, { skipCounts: true });
   const { data: responsesData, loading: responsesLoading, error: responsesError } = useResponses();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState("");

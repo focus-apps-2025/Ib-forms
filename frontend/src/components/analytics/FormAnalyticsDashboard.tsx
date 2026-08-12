@@ -777,28 +777,34 @@ export default function FormAnalyticsDashboard() {
         setLoading(true);
         setError(null);
 
-        // Fetch form details
-        const formData = await apiClient.getForm(id);
-        setForm(formData.form);
+        // Fetch form details, responses, and global stats in parallel (split loading)
+        const [formData, responsesData] = await Promise.all([
+          apiClient.getForm(id),
+          apiClient.getFormResponses(id).catch((err) => {
+            console.error("Failed to load form responses:", err);
+            return { responses: [] };
+          }),
+        ]);
 
-        // Initialize selected sections for responses view - select all by default
-        if (formData.form?.sections && formData.form.sections.length > 0) {
-          setSelectedResponsesSectionIds(formData.form.sections.map((s: Section) => s.id));
+        if (formData?.form) {
+          setForm(formData.form);
+          if (formData.form.sections && formData.form.sections.length > 0) {
+            setSelectedResponsesSectionIds(
+              formData.form.sections.map((s: Section) => s.id)
+            );
+          }
         }
-
-        // Fetch responses for this form
-        const responsesData = await apiClient.getFormResponses(id);
         setResponses(responsesData.responses || []);
 
-        if (formData.form?.isGlobal) {
-          try {
-            const statsRes = await apiClient.getGlobalFormStats(formData.form._id || formData.form.id || id);
-            if (statsRes && statsRes.stats) {
-              setGlobalStats(statsRes.stats);
-            }
-          } catch (statErr) {
-            console.warn("Failed to load global form stats:", statErr);
-          }
+        if (formData?.form?.isGlobal) {
+          apiClient
+            .getGlobalFormStats(formData.form._id || formData.form.id || id)
+            .then((statsRes) => {
+              if (statsRes?.stats) setGlobalStats(statsRes.stats);
+            })
+            .catch((statErr) => {
+              console.warn("Failed to load global form stats:", statErr);
+            });
         }
       } catch (err) {
         console.error("Error fetching analytics data:", err);

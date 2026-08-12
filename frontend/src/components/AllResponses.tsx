@@ -917,7 +917,7 @@ const handleCancelWeightageEdit = () => {
       setLoading(true);
       const [responsesData, formsData] = await Promise.all([
         apiClient.getResponses(),
-        apiClient.getForms(),
+        apiClient.getForms({ skipCounts: true }),
       ]);
 
       const formsMap = formsData.forms.reduce(
