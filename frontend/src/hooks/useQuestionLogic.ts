@@ -45,7 +45,7 @@ export function useQuestionLogic() {
           orderedQuestions.push(followUp);
 
           // Recursively process nested follow-ups if this follow-up has an answer
-          if (answers[followUp.id]) {
+          if (answers[followUp.id] !== undefined && answers[followUp.id] !== null) {
             console.log(
               `Follow-up "${followUp.text}" has an answer, checking for nested follow-ups...`
             );
@@ -60,7 +60,7 @@ export function useQuestionLogic() {
       orderedQuestions.push(question);
 
       // If this question has an answer that might trigger follow-ups
-      if (answers[question.id]) {
+      if (answers[question.id] !== undefined && answers[question.id] !== null) {
         console.log(
           `Question "${question.text}" (${question.id}) has answer:`,
           answers[question.id]
@@ -74,17 +74,18 @@ export function useQuestionLogic() {
   };
 
   const evaluateCondition = (answer: any, condition: any): boolean => {
-    if (!answer) return false;
+    if (answer === undefined || answer === null || answer === "") return false;
 
     if (Array.isArray(answer)) {
-      return answer.includes(condition);
+      return answer.includes(condition) || answer.map(String).includes(String(condition));
     }
 
     if (typeof answer === "object") {
-      return Object.values(answer).includes(condition);
+      const vals = Object.values(answer);
+      return vals.includes(condition) || vals.map(String).includes(String(condition));
     }
 
-    return answer === condition;
+    return answer === condition || String(answer) === String(condition);
   };
 
   const getFollowUpQuestions = (

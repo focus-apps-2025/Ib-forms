@@ -55,6 +55,8 @@ export default function GlobalFormManagement() {
   const [forms, setForms] = useState<Form[]>([]);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingTenants, setLoadingTenants] = useState(false);
+  const [loadingStats, setLoadingStats] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [showStatsModal, setShowStatsModal] = useState(false);
@@ -114,24 +116,37 @@ export default function GlobalFormManagement() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [formsData, tenantsData] = await Promise.all([
-        apiClient.getForms({ isGlobal: true, skipCounts: true }),
-        apiClient.getTenants("", "active")
-      ]);
-      
-      setForms(formsData.forms);
-      setTenants(tenantsData.tenants);
+      const formsData = await apiClient.getForms({ isGlobal: true, skipCounts: true, summaryOnly: true });
+      setForms(formsData.forms || []);
+      setLoading(false);
+
+      // Fetch active tenants in background without blocking form list render
+      apiClient.getTenants("", "active").then(tenantsData => {
+        setTenants(tenantsData.tenants || []);
+      }).catch(err => {
+        console.error("Error fetching background tenants:", err);
+      });
     } catch (error: any) {
-      showError(error.response?.message || "Failed to fetch data");
-    } finally {
+      showError(error.response?.message || "Failed to fetch forms");
       setLoading(false);
     }
   };
 
-  const handleOpenAssign = (form: Form) => {
+  const handleOpenAssign = async (form: Form) => {
     setSelectedForm(form);
     setSelectedTenants(form.sharedWithTenants || []);
     setShowAssignModal(true);
+    if (tenants.length === 0) {
+      setLoadingTenants(true);
+      try {
+        const tenantsData = await apiClient.getTenants("", "active");
+        setTenants(tenantsData.tenants || []);
+      } catch (error: any) {
+        showError(error.response?.message || "Failed to fetch active tenants");
+      } finally {
+        setLoadingTenants(false);
+      }
+    }
   };
 
   const handleViewStats = async (form: Form) => {
@@ -418,42 +433,49 @@ export default function GlobalFormManagement() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 sm:p-8 custom-scrollbar">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                {tenants.map((tenant) => (
-                  <button
-                    key={tenant._id}
-                    onClick={() => handleToggleTenant(tenant._id)}
-                    className={`group relative flex items-center justify-between p-4 sm:p-5 rounded-2xl border-2 transition-all duration-300 ${
-                      selectedTenants.includes(tenant._id)
-                        ? "border-primary-500 bg-primary-50 dark:bg-primary-900/20 shadow-lg shadow-primary-500/10"
-                        : "border-gray-100 dark:border-gray-800 hover:border-primary-200 dark:hover:border-primary-800 bg-white dark:bg-gray-800/40"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
-                      <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center transition-all duration-300 flex-shrink-0 ${
+              {loadingTenants ? (
+                <div className="flex flex-col items-center justify-center p-12">
+                  <div className="animate-spin rounded-full h-10 w-10 border-4 border-primary-200 border-t-primary-600"></div>
+                  <p className="mt-4 text-xs sm:text-sm text-gray-500 font-medium">Loading active tenants...</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                  {tenants.map((tenant) => (
+                    <button
+                      key={tenant._id}
+                      onClick={() => handleToggleTenant(tenant._id)}
+                      className={`group relative flex items-center justify-between p-4 sm:p-5 rounded-2xl border-2 transition-all duration-300 ${
                         selectedTenants.includes(tenant._id)
-                          ? "bg-primary-600 text-white scale-110 shadow-lg"
-                          : "bg-gray-100 dark:bg-gray-700 text-gray-400 group-hover:scale-105"
-                      }`}>
-                        <Building2 className="w-5 h-5 sm:w-6 sm:h-6" />
-                      </div>
-                      <div className="text-left min-w-0 flex-1">
-                        <p className={`font-black text-xs sm:text-sm tracking-tight truncate ${
-                          selectedTenants.includes(tenant._id) ? "text-primary-900 dark:text-primary-100" : "text-gray-700 dark:text-gray-300"
+                          ? "border-primary-500 bg-primary-50 dark:bg-primary-900/20 shadow-lg shadow-primary-500/10"
+                          : "border-gray-100 dark:border-gray-800 hover:border-primary-200 dark:hover:border-primary-800 bg-white dark:bg-gray-800/40"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
+                        <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center transition-all duration-300 flex-shrink-0 ${
+                          selectedTenants.includes(tenant._id)
+                            ? "bg-primary-600 text-white scale-110 shadow-lg"
+                            : "bg-gray-100 dark:bg-gray-700 text-gray-400 group-hover:scale-105"
                         }`}>
-                          {tenant.companyName || tenant.name}
-                        </p>
-                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider truncate">{tenant.name}</p>
+                          <Building2 className="w-5 h-5 sm:w-6 sm:h-6" />
+                        </div>
+                        <div className="text-left min-w-0 flex-1">
+                          <p className={`font-black text-xs sm:text-sm tracking-tight truncate ${
+                            selectedTenants.includes(tenant._id) ? "text-primary-900 dark:text-primary-100" : "text-gray-700 dark:text-gray-300"
+                          }`}>
+                            {tenant.companyName || tenant.name}
+                          </p>
+                          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider truncate">{tenant.name}</p>
+                        </div>
                       </div>
-                    </div>
-                    {selectedTenants.includes(tenant._id) && (
-                      <div className="bg-primary-500 rounded-full p-1 shadow-lg ml-2 flex-shrink-0">
-                        <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
-                      </div>
-                    )}
-                  </button>
-                ))}
-              </div>
+                      {selectedTenants.includes(tenant._id) && (
+                        <div className="bg-primary-500 rounded-full p-1 shadow-lg ml-2 flex-shrink-0">
+                          <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="p-4 sm:p-8 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col sm:flex-row items-center justify-between gap-3">

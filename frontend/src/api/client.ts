@@ -271,7 +271,7 @@ class ApiClient {
   }
 
   // Forms
-  async getForms(params?: { isGlobal?: boolean; search?: string; skipCounts?: boolean }) {
+  async getForms(params?: { isGlobal?: boolean; search?: string; skipCounts?: boolean; summaryOnly?: boolean }) {
     const query = new URLSearchParams();
     if (params?.isGlobal !== undefined) {
       query.set("isGlobal", params.isGlobal.toString());
@@ -281,6 +281,9 @@ class ApiClient {
     }
     if (params?.skipCounts) {
       query.set("skipCounts", "true");
+    }
+    if (params?.summaryOnly) {
+      query.set("summaryOnly", "true");
     }
     const endpoint = `/forms${query.toString() ? `?${query.toString()}` : ""}`;
     return this.request<{ forms: any[] }>(endpoint);

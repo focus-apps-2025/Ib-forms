@@ -30,17 +30,64 @@ export default function ResponseEdit({
     onSave(updatedResponse);
   };
 
-  // Get all questions from sections or fallback to followUpQuestions
-  const allQuestions = question.sections.length > 0
-    ? question.sections.flatMap(section => section.questions)
-    : question.followUpQuestions;
+  // Extract ALL questions recursively from sections, questions, and nested followUpQuestions
+  const getAllQuestionsRecursive = (formObj: any): any[] => {
+    const result: any[] = [];
+    const visited = new Set<string>();
 
+    const addQuestion = (q: any) => {
+      if (!q || !q.id || visited.has(q.id)) return;
+      visited.add(q.id);
+      result.push(q);
+
+      if (Array.isArray(q.followUpQuestions)) {
+        q.followUpQuestions.forEach((fq: any) => addQuestion(fq));
+      }
+    };
+
+    if (Array.isArray(formObj?.sections) && formObj.sections.length > 0) {
+      formObj.sections.forEach((section: any) => {
+        if (Array.isArray(section.questions)) {
+          section.questions.forEach((q: any) => addQuestion(q));
+        }
+      });
+    }
+
+    if (Array.isArray(formObj?.questions)) {
+      formObj.questions.forEach((q: any) => addQuestion(q));
+    }
+
+    if (Array.isArray(formObj?.followUpQuestions)) {
+      formObj.followUpQuestions.forEach((fq: any) => addQuestion(fq));
+    }
+
+    return result;
+  };
+
+  const allQuestions = getAllQuestionsRecursive(question);
   const visibleQuestions = getOrderedVisibleQuestions(allQuestions, answers);
+
+  // Map questionId -> section title for section headers
+  const questionSectionMap = new Map<string, string>();
+  if (Array.isArray(question?.sections)) {
+    question.sections.forEach((section: any) => {
+      const secTitle = section.title || section.name || "";
+      if (Array.isArray(section.questions)) {
+        section.questions.forEach((q: any) => {
+          if (q && q.id) {
+            questionSectionMap.set(q.id, secTitle);
+          }
+        });
+      }
+    });
+  }
+
+  let lastSectionTitle = "";
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto m-4">
-        <div className="sticky top-0 bg-white dark:bg-gray-800 border-b dark:border-gray-700 px-6 py-4 flex justify-between items-center">
+        <div className="sticky top-0 bg-white dark:bg-gray-800 border-b dark:border-gray-700 px-6 py-4 flex justify-between items-center z-10">
           <h3 className="text-xl font-semibold text-gray-900 dark:text-white">
             Edit Response
           </h3>
@@ -70,14 +117,32 @@ export default function ResponseEdit({
         </div>
 
         <form id="response-edit-form" onSubmit={handleSubmit} className="p-6 space-y-6">
-          {visibleQuestions.map((q) => (
-            <QuestionRenderer
-              key={q.id}
-              question={q}
-              value={answers[q.id]}
-              onChange={(value) => setAnswers({ ...answers, [q.id]: value })}
-            />
-          ))}
+          {visibleQuestions.map((q) => {
+            const sectionTitle = questionSectionMap.get(q.id);
+            const showSectionHeader = Boolean(sectionTitle && sectionTitle !== lastSectionTitle);
+            if (showSectionHeader && sectionTitle) {
+              lastSectionTitle = sectionTitle;
+            }
+
+            return (
+              <React.Fragment key={q.id}>
+                {showSectionHeader && (
+                  <div className="pt-4 pb-2 border-b border-gray-200 dark:border-gray-700">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                      {sectionTitle}
+                    </h4>
+                  </div>
+                )}
+                <div className={q.showWhen ? "pl-4 border-l-2 border-emerald-500/30 py-1" : ""}>
+                  <QuestionRenderer
+                    question={q}
+                    value={answers[q.id]}
+                    onChange={(value) => setAnswers({ ...answers, [q.id]: value })}
+                  />
+                </div>
+              </React.Fragment>
+            );
+          })}
         </form>
       </div>
     </div>
