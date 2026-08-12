@@ -17,7 +17,7 @@ import { useNavigate } from "react-router-dom";
 export default function DashboardNew() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { data: formsData, loading: formsLoading } = useForms();
+  const { data: formsData, loading: formsLoading } = useForms(true, { skipCounts: true });
 
   const recentForms = formsData?.forms?.slice(0, 5) || [];
 

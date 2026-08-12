@@ -102,7 +102,7 @@ export default function AllResponses() {
       setLoading(true);
       const [responsesData, formsData] = await Promise.all([
         apiClient.getResponses(),
-        apiClient.getForms(),
+        apiClient.getForms({ skipCounts: true }),
       ]);
 
       // Create a map using both _id and id for compatibility

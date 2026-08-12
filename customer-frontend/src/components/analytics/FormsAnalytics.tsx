@@ -45,7 +45,7 @@ export default function FormsAnalytics() {
   const isSuperAdmin = user?.role === "superadmin";
   const [searchTerm, setSearchTerm] = useState("");
 
-  const { data: formsData, loading, error, execute: refetchForms } = useForms();
+  const { data: formsData, loading, error, execute: refetchForms } = useForms(true, { skipCounts: true });
 
   const { data: responsesData, loading: responsesLoading } = useResponses();
 
@@ -151,7 +151,7 @@ export default function FormsAnalytics() {
     });
   };
 
-  if (loading || responsesLoading) {
+  if (loading) {
     return (
       <div className="p-6">
         <div className="text-center py-12">

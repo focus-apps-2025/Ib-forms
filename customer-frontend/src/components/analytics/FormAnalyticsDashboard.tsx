@@ -71,16 +71,24 @@ export default function FormAnalyticsDashboard() {
       }
       setError(null);
 
-      // Fetch form details
-      const formData = await apiClient.getForm(id);
-      setForm(formData.form);
+      // Split parallel fetch for form, responses, and analytics data
+      const [formData, responsesData, analyticsData] = await Promise.all([
+        apiClient.getForm(id),
+        apiClient.getFormResponses(id).catch((err) => {
+          console.error("Failed to load form responses:", err);
+          return { responses: [] };
+        }),
+        apiClient.getFormAnalytics(id).catch((err) => {
+          console.error("Failed to load form analytics:", err);
+          return null;
+        }),
+      ]);
 
-      // Fetch responses for this form
-      const responsesData = await apiClient.getFormResponses(id);
-      setResponses(responsesData.responses || []);
+      if (formData?.form) {
+        setForm(formData.form);
+      }
+      setResponses(responsesData?.responses || []);
 
-      // Fetch analytics data for question-level insights
-      const analyticsData = await apiClient.getFormAnalytics(id);
       if (analyticsData?.data?.questionInsights) {
         const {
           sections,

@@ -127,10 +127,37 @@ export default function FormCreator() {
             setSelectedTenantId(backendForm.tenantId);
           }
 
+          // Extract all section branching rules from backendForm.sectionBranching AND question objects
+          const allBranchingRules: any[] = [...(backendForm.sectionBranching || [])];
+          (backendForm.sections || []).forEach((sec: any) => {
+            const secId = sec.id || sec._id;
+            (sec.questions || []).forEach((q: any) => {
+              if (q.branchingRules && Array.isArray(q.branchingRules)) {
+                q.branchingRules.forEach((r: any) => {
+                  if (
+                    r.targetSectionId &&
+                    !allBranchingRules.some(
+                      (b: any) => b.questionId === q.id && b.optionLabel === r.optionLabel
+                    )
+                  ) {
+                    allBranchingRules.push({
+                      questionId: q.id,
+                      sectionId: secId,
+                      optionLabel: r.optionLabel,
+                      targetSectionId: r.targetSectionId,
+                      isOtherOption: r.isOtherOption || false,
+                    });
+                  }
+                });
+              }
+            });
+          });
+
           // Transform backend form to frontend format
           // Reconstruct nested follow-up questions from flat array
           const sectionsWithNestedFollowUps = (backendForm.sections || []).map(
             (section: any) => {
+              const currentSecId = section.id || section._id;
               const mainQuestions: Question[] = [];
               const followUpMap = new Map<string, FollowUpQuestion[]>();
 
@@ -149,14 +176,35 @@ export default function FormCreator() {
                 }
               });
 
-              // Second pass: attach follow-ups to their parent questions
-              const questionsWithFollowUps = mainQuestions.map((q) => ({
-                ...q,
-                followUpQuestions: followUpMap.get(q.id) || [],
-              }));
+              // Second pass: attach follow-ups and branchingRules to their parent questions
+              const questionsWithFollowUps = mainQuestions.map((q) => {
+                const questionBranchingRules =
+                  q.branchingRules && q.branchingRules.length > 0
+                    ? q.branchingRules
+                    : allBranchingRules
+                        .filter(
+                          (rule: any) =>
+                            rule.questionId === q.id ||
+                            (rule.sectionId === currentSecId &&
+                              rule.optionLabel &&
+                              q.options?.includes(rule.optionLabel))
+                        )
+                        .map((rule: any) => ({
+                          optionLabel: rule.optionLabel,
+                          targetSectionId: rule.targetSectionId,
+                          isOtherOption: rule.isOtherOption || false,
+                        }));
+
+                return {
+                  ...q,
+                  branchingRules: questionBranchingRules,
+                  followUpQuestions: followUpMap.get(q.id) || [],
+                };
+              });
 
               return {
                 ...section,
+                id: currentSecId,
                 questions: questionsWithFollowUps,
               };
             }

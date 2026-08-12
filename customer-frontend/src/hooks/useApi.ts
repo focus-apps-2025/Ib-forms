@@ -72,8 +72,15 @@ export function useApi<T>(
 }
 
 // Specific hooks for common operations
-export function useForms() {
-  return useApi(apiClient.getForms.bind(apiClient), true, 5000); // Poll every 5 seconds
+export function useForms(
+  enabled: boolean = true,
+  params?: { isGlobal?: boolean; search?: string; skipCounts?: boolean; summaryOnly?: boolean }
+) {
+  const fetchForms = useCallback(
+    () => apiClient.getForms(params),
+    [params?.isGlobal, params?.search, params?.skipCounts, params?.summaryOnly]
+  );
+  return useApi(fetchForms, true, 5000, enabled);
 }
 
 export function useResponses() {
