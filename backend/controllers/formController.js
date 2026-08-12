@@ -399,7 +399,7 @@ export const createForm = async (req, res) => {
 
 export const getAllForms = async (req, res) => {
   try {
-    const { page = 1, limit = 1000, search, isVisible, isActive, createdBy, isGlobal, skipCounts } = req.query;
+    const { page = 1, limit = 1000, search, isVisible, isActive, createdBy, isGlobal, skipCounts, summaryOnly } = req.query;
 
     let query = { ...req.tenantFilter };
 
@@ -477,7 +477,13 @@ export const getAllForms = async (req, res) => {
       }
     };
 
-    const forms = await Form.find(query)
+    let formQuery = Form.find(query);
+
+    if (summaryOnly === 'true') {
+      formQuery = formQuery.select('_id id title description isGlobal sharedWithTenants isActive isVisible createdAt createdBy');
+    }
+
+    const forms = await formQuery
       .populate(options.populate.path, options.populate.select)
       .sort(options.sort)
       .limit(options.limit * 1)
