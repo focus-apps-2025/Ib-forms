@@ -22,7 +22,6 @@ export default function CustomerFormsList({
   tenantSlug,
 }: CustomerFormsListProps) {
   const [allForms, setAllForms] = useState<Form[]>([]);
-  const [forms, setForms] = useState<Form[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -37,7 +36,6 @@ export default function CustomerFormsList({
           (form) => form.isActive === true
         );
         setAllForms(activeForms);
-        setForms(activeForms);
       } catch (err) {
         setError("Failed to load forms");
         console.error(err);
@@ -49,24 +47,14 @@ export default function CustomerFormsList({
     fetchForms();
   }, [tenantSlug]);
 
-  useEffect(() => {
-    if (searchQuery.trim() === "") {
-      setForms(allForms);
-    } else {
-      const filtered = allForms.filter((form) => {
-        const query = searchQuery.toLowerCase();
-        const titleMatch = form.title.toLowerCase().includes(query);
-        const descMatch = form.description.toLowerCase().includes(query);
-        const questionMatch =
-          form.sections?.some((section: any) =>
-            section.questions?.some((q: any) =>
-              q.text.toLowerCase().includes(query)
-            )
-          ) || false;
-        return titleMatch || descMatch || questionMatch;
-      });
-      setForms(filtered);
-    }
+  const forms = React.useMemo(() => {
+    if (!searchQuery.trim()) return allForms;
+    const query = searchQuery.toLowerCase().trim();
+    return allForms.filter((form) => {
+      const titleMatch = form.title ? form.title.toLowerCase().includes(query) : false;
+      const descMatch = form.description ? form.description.toLowerCase().includes(query) : false;
+      return titleMatch || descMatch;
+    });
   }, [searchQuery, allForms]);
 
   if (loading) {
