@@ -612,14 +612,14 @@ export const getPublicForms = async (req, res) => {
     }
     
     const forms = await Form.find(query)
-      .select('id title description logoUrl imageUrl createdAt tenantId isActive isVisible sections parentFormId viewType')
-      .populate('sections.questions')
-      .sort({ createdAt: -1 });
+      .select('id title description logoUrl imageUrl createdAt tenantId isActive isVisible parentFormId viewType')
+      .sort({ createdAt: -1 })
+      .lean();
 
     let targetTenantId = null;
     if (tenantSlug) {
       const Tenant = mongoose.model('Tenant');
-      const tenant = await Tenant.findOne({ slug: tenantSlug, isActive: true });
+      const tenant = await Tenant.findOne({ slug: tenantSlug, isActive: true }).lean();
       if (tenant) targetTenantId = tenant._id;
     } else if (req.user && req.user.role !== 'superadmin' && req.user.tenantId) {
       targetTenantId = req.user.tenantId;
@@ -627,7 +627,7 @@ export const getPublicForms = async (req, res) => {
 
     const parentForms = forms.filter((form) => !form.parentFormId);
     const publicForms = parentForms.filter((form) => form.isVisible === true).map(form => {
-      let plain = form.toObject ? form.toObject({ virtuals: true }) : form;
+      let plain = { ...form };
       if (targetTenantId) {
         plain = applyTenantHierarchyOverrides(plain, targetTenantId);
       }
@@ -888,6 +888,11 @@ export const updateForm = async (req, res) => {
       delete updateData.isGlobal;
       delete updateData.sharedWithTenants;
       delete updateData.tenantId;
+    } else if (Array.isArray(updateData.sharedWithTenants)) {
+      // Ensure sharedWithTenants contains only valid ObjectId strings
+      updateData.sharedWithTenants = updateData.sharedWithTenants
+        .map(t => typeof t === 'object' && t !== null ? (t._id || t.id || t).toString() : String(t))
+        .filter(id => id && id !== 'null' && id !== 'undefined' && mongoose.Types.ObjectId.isValid(id));
     }
 
     Object.assign(form, updateData);

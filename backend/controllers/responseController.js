@@ -10,6 +10,14 @@ import { isGoogleDriveUrl } from '../services/googleDriveService.js';
 import FormInvite from '../models/FormInvite.js';
 import { redisDel } from '../config/redis.js';
 
+const formatMapToObject = (val) => {
+  if (!val) return {};
+  if (val instanceof Map) return Object.fromEntries(val);
+  if (typeof val === 'object') return val;
+  return {};
+};
+
+
 export const createResponse = async (req, res) => {
   try {
     const { 
@@ -1571,8 +1579,8 @@ export const getAllResponses = async (req, res) => {
       console.log('[DEBUG] Response metadata from DB in getAllResponses:', responseObj.submissionMetadata);
       return {
         ...responseObj,
-        answers: Object.fromEntries(response.answers),
-        responseRanks: response.responseRanks ? Object.fromEntries(response.responseRanks) : {},
+        answers: formatMapToObject(response.answers),
+        responseRanks: formatMapToObject(response.responseRanks),
         submissionMetadata: responseObj.submissionMetadata || null
       };
     });
@@ -1619,8 +1627,8 @@ export const getResponseById = async (req, res) => {
     const responseObj = response.toObject();
     const formattedResponse = {
       ...responseObj,
-      answers: Object.fromEntries(response.answers),
-      responseRanks: response.responseRanks ? Object.fromEntries(response.responseRanks) : {},
+      answers: formatMapToObject(response.answers),
+      responseRanks: formatMapToObject(response.responseRanks),
       submissionMetadata: responseObj.submissionMetadata || null
     };
 
@@ -1679,8 +1687,8 @@ export const updateResponse = async (req, res) => {
     // Convert Map to Object for JSON serialization
     const formattedResponse = {
       ...response.toObject(),
-      answers: Object.fromEntries(response.answers),
-      responseRanks: response.responseRanks ? Object.fromEntries(response.responseRanks) : {}
+      answers: formatMapToObject(response.answers),
+      responseRanks: formatMapToObject(response.responseRanks)
     };
 
     // Emit real-time event for updated response
@@ -1691,8 +1699,8 @@ export const updateResponse = async (req, res) => {
       submittedBy: response.submittedBy,
       createdAt: response.createdAt,
       updatedAt: response.updatedAt,
-      answers: Object.fromEntries(response.answers),
-      responseRanks: response.responseRanks ? Object.fromEntries(response.responseRanks) : {}
+      answers: formatMapToObject(response.answers),
+      responseRanks: formatMapToObject(response.responseRanks)
     });
 
     res.json({
@@ -1733,7 +1741,7 @@ export const assignResponse = async (req, res) => {
     // Convert Map to Object for JSON serialization
     const formattedResponse = {
       ...response.toObject(),
-      answers: Object.fromEntries(response.answers)
+      answers: formatMapToObject(response.answers)
     };
 
     res.json({
@@ -1977,8 +1985,8 @@ export const exportResponses = async (req, res) => {
     // Convert Map to Object for JSON serialization
     const formattedResponses = responses.map(response => ({
       ...response.toObject(),
-      answers: response.answers ? Object.fromEntries(response.answers) : {},
-      responseRanks: response.responseRanks ? Object.fromEntries(response.responseRanks) : {}
+      answers: formatMapToObject(response.answers),
+      responseRanks: formatMapToObject(response.responseRanks)
     }));
 
     if (format === 'json') {
