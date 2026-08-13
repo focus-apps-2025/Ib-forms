@@ -84,6 +84,7 @@ export default function PreviewForm({
   );
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
   const [navigationHistory, setNavigationHistory] = useState<number[]>([0]);
+  const [loadedSectionIndices, setLoadedSectionIndices] = useState<Set<number>>(new Set([0]));
   const [validationErrors, setValidationErrors] = useState<Set<string>>(
     new Set(),
   );
@@ -1215,6 +1216,36 @@ export default function PreviewForm({
     return baseSections;
   };
 
+  // Progressive Preloading Effect: Load Section 1 immediately for fast initial page open,
+  // and asynchronously preload the next section (Section 2, 3...) as the user fills out the current section.
+  useEffect(() => {
+    if (!form || !form.sections) return;
+    const mainSections = getMainSections();
+    if (mainSections.length === 0) return;
+
+    const nextIdx = currentSectionIndex + 1;
+    if (nextIdx < mainSections.length && !loadedSectionIndices.has(nextIdx)) {
+      const timer = setTimeout(() => {
+        setLoadedSectionIndices((prev) => {
+          const updated = new Set(prev);
+          updated.add(currentSectionIndex);
+          updated.add(nextIdx);
+          return updated;
+        });
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [currentSectionIndex, answers, form, loadedSectionIndices]);
+
+  useEffect(() => {
+    setLoadedSectionIndices((prev) => {
+      if (prev.has(currentSectionIndex)) return prev;
+      const updated = new Set(prev);
+      updated.add(currentSectionIndex);
+      return updated;
+    });
+  }, [currentSectionIndex]);
+
   // Calculate next section based on branching rules
   const getNextSectionIndex = () => {
     if (!form) return currentSectionIndex + 1;
@@ -1431,6 +1462,14 @@ export default function PreviewForm({
       if (nextSectionIndex < mainSections.length) {
         setNavigationHistory((prev) => [...prev, nextSectionIndex]);
         setCurrentSectionIndex(nextSectionIndex);
+        setLoadedSectionIndices((prev) => {
+          const updated = new Set(prev);
+          updated.add(nextSectionIndex);
+          if (nextSectionIndex + 1 < mainSections.length) {
+            updated.add(nextSectionIndex + 1);
+          }
+          return updated;
+        });
         console.log(
           `[handleSectionSubmit] Navigation: Moving to section index: ${nextSectionIndex}`,
         );
@@ -1456,6 +1495,14 @@ export default function PreviewForm({
     if (form && nextSectionIndex < mainSections.length) {
       setNavigationHistory((prev) => [...prev, nextSectionIndex]);
       setCurrentSectionIndex(nextSectionIndex);
+      setLoadedSectionIndices((prev) => {
+        const updated = new Set(prev);
+        updated.add(nextSectionIndex);
+        if (nextSectionIndex + 1 < mainSections.length) {
+          updated.add(nextSectionIndex + 1);
+        }
+        return updated;
+      });
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };

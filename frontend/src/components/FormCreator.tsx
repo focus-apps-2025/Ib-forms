@@ -303,7 +303,10 @@ export default function FormCreator() {
           }
           
           if (backendForm.sharedWithTenants) {
-            setSharedWithTenants(backendForm.sharedWithTenants);
+            const sanitized = (backendForm.sharedWithTenants || []).map((t: any) =>
+              typeof t === 'object' && t !== null ? (t._id || t.id || t).toString() : String(t)
+            );
+            setSharedWithTenants(sanitized);
           }
 
           // Extract all section branching rules from backendForm.sectionBranching AND question objects

@@ -30,7 +30,8 @@ export default function DashboardNew() {
   const navigate = useNavigate();
   const { t } = useLanguage();
   const { user, tenant: currentTenant } = useAuth();
-  const { data: formsData, loading: formsLoading, error: formsError } = useForms(true, { skipCounts: true });
+  const formsParams = React.useMemo(() => ({ skipCounts: true }), []);
+  const { data: formsData, loading: formsLoading, error: formsError } = useForms(true, formsParams);
   const { data: responsesData, loading: responsesLoading, error: responsesError } = useResponses();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -77,12 +78,12 @@ export default function DashboardNew() {
       
       // Create tenant object from currentTenant
       const tenantObj: Tenant = {
-        _id: currentTenant.id,
+        _id: (currentTenant as any)._id || (currentTenant as any).id,
         name: currentTenant.name,
         companyName: currentTenant.companyName,
         slug: currentTenant.slug,
         isActive: currentTenant.isActive !== false,
-        createdAt: currentTenant.createdAt || new Date().toISOString()
+        createdAt: (currentTenant as any).createdAt || new Date().toISOString()
       };
       
       console.log("Created tenant object:", tenantObj);
@@ -468,7 +469,7 @@ export default function DashboardNew() {
     console.log("Filtered forms:", filteredForms.length);
     console.log("Selected tenant:", selectedTenant);
 
-    if (formsLoading || responsesLoading) {
+    if (formsLoading) {
       return (
         <div className="text-center py-12">
           <div className="animate-spin rounded-full h-8 w-8 border-4 border-blue-600 border-t-transparent mx-auto mb-4"></div>
@@ -479,17 +480,17 @@ export default function DashboardNew() {
       );
     }
 
-    if (formsError || responsesError) {
+    if (formsError) {
       return (
         <div className="text-center py-12">
           <div className="w-16 h-16 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center mx-auto mb-4">
             <FileText className="w-8 h-8 text-red-600 dark:text-red-400" />
           </div>
           <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-            Error loading data
+            Error loading forms
           </h3>
           <p className="text-gray-600 dark:text-gray-400">
-            {formsError || responsesError}
+            {formsError}
           </p>
         </div>
       );

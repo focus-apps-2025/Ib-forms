@@ -134,7 +134,10 @@ export default function GlobalFormManagement() {
 
   const handleOpenAssign = async (form: Form) => {
     setSelectedForm(form);
-    setSelectedTenants(form.sharedWithTenants || []);
+    const sanitizedTenants = (form.sharedWithTenants || []).map((t: any) =>
+      typeof t === 'object' && t !== null ? (t._id || t.id || t).toString() : String(t)
+    );
+    setSelectedTenants(sanitizedTenants);
     setShowAssignModal(true);
     if (tenants.length === 0) {
       setLoadingTenants(true);
@@ -187,7 +190,8 @@ export default function GlobalFormManagement() {
       setShowAssignModal(false);
       fetchData();
     } catch (error: any) {
-      showError(error.response?.message || "Failed to update assignments");
+      console.error("Failed to save assignments:", error);
+      showError(error.response?.message || error.message || "Failed to update assignments");
     }
   };
 
