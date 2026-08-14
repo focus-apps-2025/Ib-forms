@@ -7,6 +7,9 @@ export const initializeSocket = (server) => {
     "https://servicerequests.netlify.app",
     "https://formsadmin.netlify.app",
     "https://formsuperadmin.focusengineeringapp.com",
+    "https://focusformsresponses.netlify.app",
+    "https://focusformsnew.netlify.app",
+    "https://focusforms-1.onrender.com",
     ...(process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',').map(url => url.trim()) : [])
   ];
 
@@ -31,7 +34,12 @@ export const initializeSocket = (server) => {
         if (!origin) {
           return callback(null, true);
         }
-        if (allOrigins.includes(origin)) {
+        if (
+          allOrigins.includes(origin) ||
+          origin.includes("netlify.app") ||
+          origin.includes("onrender.com") ||
+          origin.includes("focusengineeringapp.com")
+        ) {
           callback(null, true);
         } else {
           console.warn(`🚫 Socket.IO CORS blocked: ${origin}`);

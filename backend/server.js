@@ -49,6 +49,9 @@ const allowedOrigins = [
   "https://servicerequests.netlify.app",
   "https://formsadmin.netlify.app",
   "https://formsuperadmin.focusengineeringapp.com",
+  "https://focusformsresponses.netlify.app",
+  "https://focusformsnew.netlify.app",
+  "https://focusforms-1.onrender.com",
   ...(process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',').map(url => url.trim()) : [])
 ];
 
@@ -77,7 +80,8 @@ app.use(cors({
       allAllowedOrigins.indexOf(origin) !== -1 ||
       origin.includes("amazonaws.com") ||
       origin.includes("focusengineeringapp.com") ||
-      origin.includes("netlify.app")
+      origin.includes("netlify.app") ||
+      origin.includes("onrender.com")
     ) {
       callback(null, true);
     } else {
