@@ -1,5 +1,6 @@
 import { io, Socket } from "socket.io-client";
 
+// Automatically detect environment and set Socket URL
 const SOCKET_URL = (() => {
   if (import.meta.env.VITE_API_BASE_URL) {
     return import.meta.env.VITE_API_BASE_URL.replace(/\/api\/?$/, "");
@@ -16,6 +17,10 @@ const SOCKET_URL = (() => {
 
   if (hostname.includes("s3-website") || hostname.includes("amazonaws.com")) {
     return "http://15.252.76.16:5000";
+  }
+
+  if (hostname.includes("focusformsresponses.netlify.app") || hostname.includes("onrender.com")) {
+    return "https://focusforms-1.onrender.com";
   }
 
   return "https://formsapi.focusengineeringapp.com";
