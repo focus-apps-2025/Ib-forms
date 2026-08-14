@@ -17,6 +17,10 @@ const API_BASE_URL = (() => {
     return "http://15.252.76.16:5000/api";
   }
 
+  if (hostname.includes("focusformsnew.netlify.app") || hostname.includes("onrender.com")) {
+    return "https://focusforms-1.onrender.com/api";
+  }
+
   return "https://formsapi.focusengineeringapp.com/api";
 })();
 
