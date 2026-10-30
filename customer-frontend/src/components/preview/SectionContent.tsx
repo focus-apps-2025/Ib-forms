@@ -53,29 +53,35 @@ export default function SectionContent({
   };
 
   return (
-    <div className="w-full space-y-8">
+    <div className="w-full space-y-6 sm:space-y-8">
       {section.title && section.title !== formTitle && (
-        <div className="mb-6">
-          <div className="flex items-center gap-2 mb-1.5">
-            <div className="h-0.5 w-4 bg-blue-500 rounded-full" />
-            <h2 className={`text-[11px] font-black uppercase tracking-[0.2em] ${darkMode ? 'text-white' : 'text-slate-900'}`}>
+        <div className="mb-4 pb-3 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-2 mb-1">
+            <div className="h-4 w-1 bg-blue-600 rounded-full" />
+            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
               <TranslatedText text={section.title} />
-            </h2>
+            </h3>
           </div>
           {section.description && (
-            <p className={`text-[10px] font-medium leading-relaxed max-w-xl ${darkMode ? 'text-slate-500' : 'text-slate-500'}`}>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl pl-3">
               <TranslatedText text={section.description} />
             </p>
           )}
         </div>
       )}
 
-      <div className="space-y-8">
-        {visibleQuestions.map((q) => (
+      <div className="space-y-6 sm:space-y-8">
+        {visibleQuestions.map((q, idx) => (
           <div
             key={q.id}
-            className={`transition-all duration-500 ${
-              q.showWhen ? "ml-1.5 sm:ml-4 pl-2 sm:pl-4 border-l-2 border-blue-500/20 py-1" : ""
+            className={`p-4 sm:p-6 rounded-2xl border transition-all duration-300 ${
+              validationErrors?.has(q.id)
+                ? "border-red-400/80 bg-red-50/20 dark:border-red-900/60 dark:bg-red-950/10 shadow-sm shadow-red-500/5"
+                : darkMode
+                  ? "bg-slate-900/40 border-slate-800/80 hover:border-slate-700/80"
+                  : "bg-slate-50/60 border-slate-200/80 hover:border-slate-300"
+            } ${
+              q.showWhen ? "ml-2 sm:ml-6 pl-4 border-l-4 border-l-blue-500" : ""
             }`}
           >
             <QuestionRenderer
@@ -93,11 +99,11 @@ export default function SectionContent({
             />
 
             {(q.type === "radio" || q.type === "yesNoNA") && answers[q.id] && (
-              <div className="mt-4 sm:mt-6 ml-2 sm:ml-4 space-y-4 sm:space-y-6 animate-in fade-in slide-in-from-left-2 duration-500">
+              <div className="mt-4 sm:mt-6 space-y-4 animate-fade-in">
                 {getFollowUpQuestionsForOption(q.id, answers[q.id]).map((fq) => (
                   <div
                     key={fq.id}
-                    className={`pl-3 sm:pl-5 border-l-2 border-emerald-500/20 py-3 sm:py-4 rounded-r-2xl transition-colors ${darkMode ? 'bg-emerald-500/5' : 'bg-emerald-50/30'}`}
+                    className="p-4 sm:p-5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 transition-colors"
                   >
                     <QuestionRenderer
                       question={fq}
@@ -118,12 +124,12 @@ export default function SectionContent({
             )}
 
             {q.type === "checkbox" && Array.isArray(answers[q.id]) && (
-              <div className="mt-4 sm:mt-6 ml-2 sm:ml-4 space-y-4 sm:space-y-6 animate-in fade-in slide-in-from-left-2 duration-500">
+              <div className="mt-4 sm:mt-6 space-y-4 animate-fade-in">
                 {answers[q.id].map((selectedOption: string) =>
                   getFollowUpQuestionsForOption(q.id, selectedOption).map((fq) => (
                     <div
                       key={fq.id}
-                      className={`pl-3 sm:pl-5 border-l-2 border-emerald-500/20 py-3 sm:py-4 rounded-r-2xl transition-colors ${darkMode ? 'bg-emerald-500/5' : 'bg-emerald-50/30'}`}
+                      className="p-4 sm:p-5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 transition-colors"
                     >
                       <QuestionRenderer
                         question={fq}

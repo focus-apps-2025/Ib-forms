@@ -14,6 +14,11 @@ import {
   Moon,
   AlertTriangle,
   Database,
+  ArrowLeft,
+  ArrowRight,
+  ShieldCheck,
+  Sparkles,
+  Building2,
 } from "lucide-react";
 import { useFormPersistence } from "../../hooks/useFormPersistence";
 import { useTheme } from "../../context/ThemeContext";
@@ -1617,28 +1622,6 @@ export default function CustomerFormFiller({
   })();
 
   if (submitted) {
-    return <ThankYouMessage redirectPath={`/${tenantSlug}`} />;
-  }
-
-  if (loading) {
-    return (
-      <div
-        className={`min-h-screen ${darkMode ? "bg-slate-950 text-slate-400" : "bg-slate-50 text-slate-500"} flex flex-col items-center justify-center gap-3 transition-colors duration-300`}
-      >
-        <div className="relative">
-          <div
-            className={`h-12 w-12 rounded-full border-4 ${darkMode ? "border-slate-800" : "border-slate-200"} border-t-blue-500 animate-spin`}
-          ></div>
-          <div className="absolute inset-0 flex items-center justify-center">
-            <Loader2 className="h-5 w-5 text-blue-500" />
-          </div>
-        </div>
-        <p className="text-xs font-medium animate-pulse">Loading form...</p>
-      </div>
-    );
-  }
-
-  if (submitted) {
     return (
       <ThankYouMessage
         tenantSlug={tenantSlug}
@@ -1647,35 +1630,60 @@ export default function CustomerFormFiller({
     );
   }
 
+  if (loading) {
+    return (
+      <div
+        className={`min-h-screen ${darkMode ? "bg-slate-950 text-slate-400" : "bg-slate-50 text-slate-600"} flex flex-col items-center justify-center p-6 transition-colors duration-300`}
+      >
+        <div className="relative mb-4">
+          <div className="h-16 w-16 rounded-2xl bg-blue-600/10 dark:bg-blue-500/20 flex items-center justify-center animate-pulse">
+            <Loader2 className="h-8 w-8 text-blue-600 dark:text-blue-400 animate-spin" />
+          </div>
+          <div className="absolute -inset-1 rounded-2xl border-2 border-blue-500/30 border-t-blue-500 animate-spin" />
+        </div>
+        <h3 className="text-sm font-bold tracking-wider uppercase text-slate-900 dark:text-white">
+          {t("Preparing Form...")}
+        </h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          {t("Loading questions and logic rules")}
+        </p>
+      </div>
+    );
+  }
+
   if (error || !form) {
     return (
       <div
-        className={`min-h-screen ${darkMode ? "bg-slate-950" : "bg-slate-50"} flex items-center justify-center p-4 transition-colors duration-300`}
+        className={`min-h-screen ${darkMode ? "bg-slate-950 text-slate-200" : "bg-slate-50 text-slate-800"} flex items-center justify-center p-6 transition-colors duration-300`}
       >
-        <div
-          className={`max-w-sm w-full ${darkMode ? "bg-red-500/10 border-red-500/20" : "bg-red-50 border-red-100"} border rounded-xl p-5 text-center`}
-        >
-          <div
-            className={`inline-flex items-center justify-center w-10 h-10 rounded-full ${darkMode ? "bg-red-500/20 text-red-500" : "bg-red-100 text-red-600"} mb-3`}
-          >
-            <MapPin className="h-5 w-5" />
+        <div className="max-w-md w-full bg-white dark:bg-slate-900 rounded-3xl border border-red-200 dark:border-red-900/50 shadow-2xl p-8 text-center space-y-5">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 flex items-center justify-center text-red-600 dark:text-red-400">
+            <AlertTriangle className="h-6 w-6" />
           </div>
-          <h3
-            className={`text-base font-semibold ${darkMode ? "text-white" : "text-slate-900"} mb-1.5`}
-          >
-            Error
-          </h3>
-          <p
-            className={`text-xs ${darkMode ? "text-red-400/80" : "text-red-500"} mb-5`}
-          >
-            {error || "Form not found"}
-          </p>
-          <button
-            onClick={() => window.location.reload()}
-            className="px-5 py-2 bg-red-500 text-white text-sm rounded-lg font-medium hover:bg-red-600 transition-colors"
-          >
-            Try Again
-          </button>
+          <div className="space-y-1.5">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+              {t("Form Unavailable")}
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              {error || t("The requested form could not be found or is currently inactive.")}
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <button
+              onClick={() => navigate(`/${tenantSlug}`)}
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-all"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>{t("Back to Forms")}</span>
+            </button>
+            <button
+              onClick={() => window.location.reload()}
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-all shadow-md shadow-blue-500/25 active:scale-95"
+            >
+              <RefreshCw className="h-4 w-4" />
+              <span>{t("Retry")}</span>
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -1684,193 +1692,115 @@ export default function CustomerFormFiller({
   if (!locationConfirmed) {
     return (
       <div
-        className={`min-h-screen ${darkMode ? "bg-slate-950 text-slate-200" : "bg-slate-50 text-slate-700"} selection:bg-blue-500/30 text-xs transition-colors duration-300`}
+        className={`min-h-screen ${darkMode ? "bg-slate-950 text-slate-100" : "bg-gradient-to-b from-slate-50 via-white to-slate-100 text-slate-900"} flex flex-col justify-center items-center p-4 sm:p-6 transition-colors duration-300`}
       >
-        {/* Decorative Background Elements */}
-        <div className="fixed inset-0 overflow-hidden pointer-events-none">
-          <div
-            className={`absolute top-0 left-1/4 w-[400px] h-[400px] ${darkMode ? "bg-blue-600/5" : "bg-blue-600/10"} rounded-full blur-[100px] -translate-y-1/2`}
-          />
-          <div
-            className={`absolute bottom-0 right-1/4 w-[400px] h-[400px] ${darkMode ? "bg-indigo-600/5" : "bg-indigo-600/10"} rounded-full blur-[100px] translate-y-1/2`}
-          />
-        </div>
-
-        <div className="relative mx-auto max-w-2xl px-6 py-12">
-          <div
-            className={`mb-6 rounded-xl border ${darkMode ? "border-slate-800 bg-slate-900/40" : "border-slate-200 bg-white shadow-sm"} overflow-hidden backdrop-blur-sm`}
-          >
-            <div
-              className={`border-b ${darkMode ? "border-slate-800 bg-slate-900/40" : "border-slate-100 bg-slate-50/50"} px-6 py-6`}
-            >
-              <h1
-                className={`text-2xl font-black tracking-tight ${darkMode ? "text-white" : "text-slate-900"}`}
-              >
+        <div className="max-w-xl w-full bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xl overflow-hidden backdrop-blur-xl">
+          {/* Card Top Banner */}
+          <div className="p-6 sm:p-8 border-b border-slate-100 dark:border-slate-800/80 bg-gradient-to-r from-blue-50/60 to-indigo-50/60 dark:from-blue-950/20 dark:to-indigo-950/20 flex items-start justify-between gap-4">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-[11px] font-bold uppercase tracking-wider">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>{t("Verification Required")}</span>
+              </div>
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white pt-1">
+                {t("Location Verification")}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
                 {form.title}
-              </h1>
-              {form.description && (
-                <p
-                  className={`mt-2 text-sm ${darkMode ? "text-slate-400" : "text-slate-500"} leading-relaxed`}
-                >
-                  {form.description}
-                </p>
-              )}
+              </p>
             </div>
+
+            <button
+              onClick={toggleDarkMode}
+              className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-blue-600 transition-colors shadow-sm shrink-0"
+              title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+            >
+              {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
           </div>
 
-          <div
-            className={`rounded-xl border ${darkMode ? "border-slate-800 bg-slate-900/40" : "border-slate-200 bg-white shadow-sm"} overflow-hidden backdrop-blur-sm`}
-          >
-            <div
-              className={`border-b ${darkMode ? "border-slate-800 bg-slate-900/40" : "border-slate-100 bg-slate-50/50"} px-6 py-4 flex items-center justify-between`}
-            >
-              <h2
-                className={`text-base font-bold ${darkMode ? "text-white" : "text-slate-900"}`}
-              >
-                Location Verification
-              </h2>
-              <button
-                onClick={toggleDarkMode}
-                className={`p-2 rounded-full transition-all duration-300 ${
-                  darkMode
-                    ? "bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-700/50"
-                    : "bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200"
-                }`}
-                title={
-                  darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"
-                }
-              >
-                {darkMode ? (
-                  <Sun className="h-3.5 w-3.5" />
-                ) : (
-                  <Moon className="h-3.5 w-3.5" />
-                )}
-              </button>
-            </div>
-            <div className="p-6">
-              <p
-                className={`text-sm ${darkMode ? "text-slate-400" : "text-slate-500"} leading-relaxed`}
-              >
-                Completing this step helps the school understand where responses
-                are coming from. We will use the confirmed location details only
-                for operational insights.
-              </p>
+          <div className="p-6 sm:p-8 space-y-6">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              {t("To ensure response authenticity and regional verification, this form captures your approximate location. Your information is securely encrypted and used strictly for verification.")}
+            </p>
 
-              {location ? (
-                <div
-                  className={`mt-6 rounded-xl border ${darkMode ? "border-emerald-500/10 bg-emerald-500/5" : "border-emerald-100/50 bg-emerald-50/30"} p-6`}
-                >
-                  <div className="flex items-center gap-3 mb-5">
-                    <div
-                      className={`flex h-8 w-8 items-center justify-center rounded-full ${darkMode ? "bg-emerald-500/20 text-emerald-400" : "bg-emerald-100 text-emerald-600"}`}
-                    >
-                      <MapPin className="h-4 w-4" />
-                    </div>
-                    <span
-                      className={`text-sm font-bold ${darkMode ? "text-emerald-400" : "text-emerald-900"}`}
-                    >
-                      Location captured successfully
+            {location ? (
+              <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 p-5 space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <MapPin className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-emerald-900 dark:text-emerald-300">
+                      {t("Location Detected Successfully")}
+                    </h4>
+                    <p className="text-xs text-emerald-700/80 dark:text-emerald-400/80">
+                      {locationDisplayName || `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 pt-2 text-xs border-t border-emerald-200/60 dark:border-emerald-900/40">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700/70 dark:text-emerald-400/70 block">
+                      {t("Coordinates")}
+                    </span>
+                    <span className="font-mono text-emerald-900 dark:text-emerald-200 text-xs">
+                      {location.latitude.toFixed(4)}, {location.longitude.toFixed(4)}
                     </span>
                   </div>
-                  <div className="grid gap-5 text-xs sm:grid-cols-3">
-                    <div>
-                      <p
-                        className={`font-bold ${darkMode ? "text-slate-300" : "text-slate-900"}`}
-                      >
-                        Coordinates
-                      </p>
-                      <p
-                        className={`mt-1 font-mono ${darkMode ? "text-slate-500" : "text-slate-600"}`}
-                      >
-                        {location.latitude.toFixed(5)},{" "}
-                        {location.longitude.toFixed(5)}
-                      </p>
-                    </div>
-                    <div>
-                      <p
-                        className={`font-bold ${darkMode ? "text-slate-300" : "text-slate-900"}`}
-                      >
-                        Approximate area
-                      </p>
-                      <p
-                        className={`mt-1 ${darkMode ? "text-slate-500" : "text-slate-600"} line-clamp-2`}
-                      >
-                        {locationDisplayName || "Loading..."}
-                      </p>
-                    </div>
-                    <div>
-                      <p
-                        className={`font-bold ${darkMode ? "text-slate-300" : "text-slate-900"}`}
-                      >
-                        Accuracy
-                      </p>
-                      <p
-                        className={`mt-1 ${darkMode ? "text-slate-500" : "text-slate-600"}`}
-                      >
-                        ±{Math.round(location.accuracy)}m
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                    <button
-                      onClick={handleRefreshLocation}
-                      className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all duration-200 ${
-                        darkMode
-                          ? "bg-slate-800/50 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
-                          : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-                      }`}
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                      Refresh
-                    </button>
-                    <button
-                      onClick={handleConfirmLocation}
-                      className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 py-2 text-xs font-bold text-white hover:bg-blue-700 transition-all duration-200 shadow-lg shadow-blue-500/10 active:scale-[0.98]"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Confirm & Continue
-                    </button>
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700/70 dark:text-emerald-400/70 block">
+                      {t("Accuracy")}
+                    </span>
+                    <span className="font-semibold text-emerald-900 dark:text-emerald-200 text-xs">
+                      ±{Math.round(location.accuracy)} {t("meters")}
+                    </span>
                   </div>
                 </div>
-              ) : locationError ? (
-                <div
-                  className={`mt-6 rounded-xl border ${darkMode ? "border-red-500/10 bg-red-500/5" : "border-red-100/50 bg-red-50/30"} p-6`}
-                >
-                  <p
-                    className={`text-xs font-bold ${darkMode ? "text-red-400" : "text-red-700"}`}
-                  >
-                    ⚠️ {locationError}
-                  </p>
-                  <button
-                    onClick={() =>
-                      locationError.includes("refresh")
-                        ? window.location.reload()
-                        : handleRefreshLocation()
-                    }
-                    className={`mt-4 w-full inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all duration-200 ${
-                      darkMode
-                        ? "bg-red-500/10 text-red-400 hover:bg-red-500/20"
-                        : "bg-red-50 text-red-700 hover:bg-red-100"
-                    }`}
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    {locationError.includes("refresh")
-                      ? "Refresh Page"
-                      : "Try Again"}
-                  </button>
+              </div>
+            ) : locationError ? (
+              <div className="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/20 p-5 space-y-3">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <h4 className="text-sm font-bold text-amber-900 dark:text-amber-300">
+                      {t("Location Permission Notice")}
+                    </h4>
+                    <p className="text-xs text-amber-800/80 dark:text-amber-400/80 leading-relaxed">
+                      {locationError}
+                    </p>
+                  </div>
                 </div>
-              ) : (
-                <div
-                  className={`mt-6 flex items-center gap-3 rounded-lg border ${darkMode ? "border-blue-500/20 bg-blue-500/5" : "border-blue-100 bg-blue-50/50"} px-6 py-4`}
-                >
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
-                  <span
-                    className={`text-xs font-bold ${darkMode ? "text-blue-400" : "text-blue-700"}`}
-                  >
-                    Capturing your location...
-                  </span>
-                </div>
-              )}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/50 dark:bg-blue-950/20 p-5 flex items-center gap-3">
+                <Loader2 className="h-5 w-5 text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
+                <span className="text-xs font-semibold text-blue-900 dark:text-blue-300">
+                  {t("Requesting device location...")}
+                </span>
+              </div>
+            )}
+
+            {/* Actions */}
+            <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={handleRefreshLocation}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-all"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>{t("Refresh Location")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleConfirmLocation}
+                className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-all shadow-md shadow-blue-500/25 active:scale-95"
+              >
+                <span>{t("Confirm & Continue to Form")}</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
             </div>
           </div>
         </div>
@@ -1878,41 +1808,50 @@ export default function CustomerFormFiller({
     );
   }
 
+  const isDebugMode = searchParams.get("debug") === "true" || import.meta.env.DEV;
+
   return (
     <div
-      className={`min-h-screen ${darkMode ? "bg-slate-950 text-slate-200" : "bg-slate-50 text-slate-700"} selection:bg-blue-500/30 text-xs sm:text-sm transition-colors duration-300`}
+      className={`min-h-screen ${darkMode ? "bg-slate-950 text-slate-100" : "bg-slate-50 text-slate-800"} selection:bg-blue-500/25 transition-colors duration-300 flex flex-col`}
     >
-      {/* Decorative Background Elements */}
+      {/* Decorative Subtle Background Elements */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div
-          className={`absolute top-0 left-1/4 w-[400px] h-[400px] ${darkMode ? "bg-blue-600/5" : "bg-blue-600/10"} rounded-full blur-[100px] -translate-y-1/2`}
+          className={`absolute top-0 left-1/4 w-[500px] h-[500px] ${darkMode ? "bg-blue-600/5" : "bg-blue-500/5"} rounded-full blur-3xl -translate-y-1/2`}
         />
         <div
-          className={`absolute bottom-0 right-1/4 w-[400px] h-[400px] ${darkMode ? "bg-indigo-600/5" : "bg-indigo-600/10"} rounded-full blur-[100px] translate-y-1/2`}
+          className={`absolute bottom-0 right-1/4 w-[500px] h-[500px] ${darkMode ? "bg-indigo-600/5" : "bg-indigo-500/5"} rounded-full blur-3xl translate-y-1/2`}
         />
       </div>
 
       {/* Header Section */}
-      <div
-        className={`sticky top-0 z-40 border-b ${darkMode ? "border-slate-800 bg-slate-950/90" : "border-slate-200 bg-white/90"} backdrop-blur-xl transition-colors duration-300`}
+      <header
+        className="sticky top-0 z-40 backdrop-blur-xl bg-white/85 dark:bg-slate-950/85 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300 shadow-sm"
       >
-        <div className="w-full max-w-full mx-auto px-4 sm:px-8 lg:px-12 py-3">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-6">
+            {/* Form Info */}
             <div className="flex flex-col flex-1 min-w-0 w-full sm:w-auto">
-              <h1
-                className={`text-sm sm:text-base md:text-lg font-black tracking-tight ${darkMode ? "text-white" : "text-slate-900"} truncate`}
-              >
-                <TranslatedText text={form.title} />
-              </h1>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/60">
+                  {tenantSlug}
+                </span>
+                <h1
+                  className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate"
+                >
+                  <TranslatedText text={form.title} />
+                </h1>
+              </div>
               {form.description && (
                 <p
-                  className={`text-xs font-medium leading-relaxed ${darkMode ? "text-slate-400" : "text-slate-500"} truncate sm:whitespace-normal`}
+                  className="text-xs text-slate-500 dark:text-slate-400 truncate sm:whitespace-normal mt-0.5"
                 >
                   <TranslatedText text={form.description} />
                 </p>
               )}
             </div>
 
+            {/* Stepper Progress Bar */}
             {form.sections && (() => {
               const mainSections = getMainSections();
               const currentSection = mainSections[currentSectionIndex];
@@ -1924,89 +1863,90 @@ export default function CustomerFormFiller({
               
               if (effectiveViewType === "question-wise" && currentSection?.isVirtual) {
                 progressPercentage = ((currentSection.originalSectionIndex + 1) / currentSection.totalOriginalSections) * 100;
-                progressLabel = `${currentSection.originalSectionIndex + 1} / ${currentSection.totalOriginalSections}`;
+                progressLabel = `${currentSection.originalSectionIndex + 1} of ${currentSection.totalOriginalSections}`;
               } else {
                 progressPercentage = ((currentSectionIndex + 1) / totalSections) * 100;
-                progressLabel = `${currentSectionIndex + 1} / ${totalSections}`;
+                progressLabel = `${currentSectionIndex + 1} of ${totalSections}`;
               }
 
+              const getMotivationalText = (pct: number) => {
+                if (pct <= 25) return t("👋 Off to a great start!");
+                if (pct <= 50) return t("🚀 Keep going, you're doing great!");
+                if (pct <= 75) return t("⭐ More than halfway there!");
+                if (pct < 100) return t("🎉 Almost finished!");
+                return t("✨ All done! Ready to submit");
+              };
+
               return (
-                <div className="flex items-center gap-3 w-full sm:w-auto sm:flex-1 sm:max-w-md justify-between sm:justify-end">
+                <div className="flex flex-col gap-1 w-full sm:w-auto sm:flex-1 sm:max-w-xs justify-between sm:justify-end">
+                  <div className="flex items-center justify-between text-xs font-semibold">
+                    <span className="text-slate-600 dark:text-slate-300 text-[11px] font-bold truncate flex items-center gap-1">
+                      <span>{getMotivationalText(progressPercentage)}</span>
+                    </span>
+                    <span className="text-blue-600 dark:text-blue-400 font-bold text-xs whitespace-nowrap ml-2">
+                      {Math.round(progressPercentage)}%
+                    </span>
+                  </div>
                   <div
-                    className={`flex-1 h-1.5 overflow-hidden rounded-full ${darkMode ? "bg-slate-800" : "bg-slate-200"}`}
+                    className="w-full h-2 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800"
                   >
                     <div
-                      className="h-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)] transition-all duration-700 ease-out"
+                      className="h-full bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 rounded-full transition-all duration-500 ease-out shadow-sm"
                       style={{
                         width: `${progressPercentage}%`,
                       }}
                     />
                   </div>
-                  <div className="flex items-center gap-2 whitespace-nowrap">
-                    <span
-                      className={`text-xs font-black ${darkMode ? "text-blue-400" : "text-blue-600"}`}
-                    >
-                      {Math.round(progressPercentage)}%
-                    </span>
-                    <span
-                      className={`text-[10px] font-bold uppercase tracking-widest ${darkMode ? "text-slate-500" : "text-slate-400"}`}
-                    >
-                      {progressLabel}
+                  <div className="flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500 font-medium">
+                    <span>{effectiveViewType === "question-wise" ? t("Question") : t("Section")} {progressLabel}</span>
+                    <span className="flex items-center gap-1">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      {t("Auto-saved")}
                     </span>
                   </div>
                 </div>
               );
             })()}
 
+            {/* Controls */}
             <div className="flex items-center gap-2 self-end sm:self-center">
-              <button
-                type="button"
-                onClick={handleLoadSampleData}
-                disabled={loadingSampleData}
-                className={`p-2 rounded-full transition-all duration-300 ${
-                  darkMode
-                    ? "bg-blue-500/10 text-blue-400 hover:text-white hover:bg-blue-500/20"
-                    : "bg-blue-50 text-blue-600 hover:text-blue-700 hover:bg-blue-100"
-                } ${loadingSampleData ? "opacity-60 cursor-not-allowed" : ""}`}
-                title={loadingSampleData ? t("Loading Sample Data...") : t("Load Sample Data")}
-              >
-                {loadingSampleData ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
-                ) : (
-                  <Database className="h-4 w-4" />
-                )}
-              </button>
+              {isDebugMode && (
+                <button
+                  type="button"
+                  onClick={handleLoadSampleData}
+                  disabled={loadingSampleData}
+                  className="p-2 rounded-xl text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 hover:bg-blue-100 transition-colors"
+                  title={loadingSampleData ? t("Loading Sample Data...") : t("Debug: Load Sample Data")}
+                >
+                  {loadingSampleData ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Database className="h-4 w-4" />
+                  )}
+                </button>
+              )}
 
               <LanguageToggle compact={true} />
 
               <button
                 onClick={toggleDarkMode}
-                className={`p-2 rounded-full transition-all duration-300 ${
-                  darkMode
-                    ? "bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-700/50"
-                    : "bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200"
-                }`}
+                className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors shadow-sm"
+                title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
               >
-                  {darkMode ? (
-                    <Sun className="h-4 w-4" />
-                  ) : (
-                    <Moon className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
+                {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
             </div>
           </div>
         </div>
+      </header>
 
-      {/* Main Content */}
-      <div className="relative py-4 sm:py-8">
-        <div className="w-full max-w-full mx-auto px-4 sm:px-8 lg:px-12">
-          {/* Top Location Status Banner */}
-
+      {/* Main Form Content */}
+      <main className="flex-1 py-6 sm:py-10">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <form
             id="customer-form"
             onSubmit={handleSubmit}
-            className="space-y-0"
+            className="space-y-6"
           >
             {(() => {
               const mainSections = getMainSections();
@@ -2022,31 +1962,39 @@ export default function CustomerFormFiller({
               const allSectionsToDisplay = [currentMainSection, ...subsections];
 
               return (
-                <div className="space-y-4">
-                  {/* Suggestion Status Banner */}
+                <div className="space-y-6">
+                  {/* Smart Suggestion Status Banner */}
                   {(fetchingSuggestionsForId || (suggestedAnswers && lastSuggestionSource)) && (
-                    <div className="animate-in fade-in slide-in-from-top-4 duration-500">
+                    <div className="animate-fade-in">
                       {fetchingSuggestionsForId ? (
-                        <div className={`flex items-center justify-between p-6 rounded-2xl border-2 ${darkMode ? "bg-blue-950/40 border-blue-500/50" : "bg-blue-50 border-blue-200"} shadow-2xl backdrop-blur-xl animate-pulse`}>
-                          <div className="flex items-center gap-5">
-                            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-blue-500/20 ring-4 ring-blue-500/10">
-                              <RefreshCw className="h-6 w-6 text-blue-500 animate-spin" />
+                        <div className="flex items-center justify-between p-4 rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50/80 dark:bg-blue-950/40 backdrop-blur-md shadow-sm">
+                          <div className="flex items-center gap-3">
+                            <div className="flex items-center justify-center w-8 h-8 rounded-xl bg-blue-500/20 text-blue-600 dark:text-blue-400">
+                              <RefreshCw className="h-4 w-4 animate-spin" />
                             </div>
                             <div>
-                              <p className={`text-sm font-black uppercase tracking-[0.2em] ${darkMode ? "text-blue-400" : "text-blue-600"}`}>Searching Database...</p>
-                              <p className={`text-[11px] font-bold ${darkMode ? "text-slate-400" : "text-slate-500"}`}>Checking for matching historical records</p>
+                              <p className="text-xs font-bold text-blue-700 dark:text-blue-300">
+                                {t("Checking Smart Suggestions...")}
+                              </p>
+                              <p className="text-[11px] text-blue-600/70 dark:text-blue-400/70">
+                                {t("Searching historical records to assist auto-fill")}
+                              </p>
                             </div>
                           </div>
                         </div>
                       ) : suggestedAnswers?._no_match ? (
-                        <div className={`flex items-center justify-between p-6 rounded-2xl border-2 ${darkMode ? "bg-slate-900/60 border-slate-700" : "bg-slate-100 border-slate-200"} shadow-xl backdrop-blur-md`}>
-                          <div className="flex items-center gap-5">
-                            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-slate-500/10">
-                              <AlertTriangle className="h-6 w-6 text-slate-400" />
+                        <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+                          <div className="flex items-center gap-3">
+                            <div className="flex items-center justify-center w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500">
+                              <AlertTriangle className="h-4 w-4" />
                             </div>
                             <div>
-                              <p className={`text-sm font-black uppercase tracking-[0.2em] ${darkMode ? "text-slate-400" : "text-slate-600"}`}>No Match Found</p>
-                              <p className={`text-[11px] font-bold ${darkMode ? "text-slate-500" : "text-slate-500"}`}>No previous data matches your entry</p>
+                              <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                {t("No Previous Match")}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {t("No historical data matches your entry for this field")}
+                              </p>
                             </div>
                           </div>
                           <button 
@@ -2055,38 +2003,42 @@ export default function CustomerFormFiller({
                               setSuggestedAnswers(null);
                               setLastSuggestionSource(null);
                             }}
-                            className={`px-4 py-2 rounded-xl bg-slate-200/50 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition-all font-black uppercase tracking-widest text-[10px] text-slate-500 dark:text-slate-400`}
+                            className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 text-xs font-semibold transition-colors"
                           >
-                            Dismiss
+                            {t("Dismiss")}
                           </button>
                         </div>
                       ) : (
-                        <div className={`flex items-center justify-between p-6 rounded-2xl border-2 ${darkMode ? "bg-emerald-950/40 border-emerald-500/50" : "bg-emerald-50 border-emerald-200"} shadow-2xl shadow-emerald-500/10 backdrop-blur-xl animate-in zoom-in-95 duration-500`}>
-                          <div className="flex items-center gap-5">
-                            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-500/40 ring-4 ring-emerald-500/10">
-                              <CheckCircle2 className="h-6 w-6" />
+                        <div className="flex items-center justify-between p-4 sm:p-5 rounded-2xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/90 dark:bg-emerald-950/40 shadow-sm backdrop-blur-md">
+                          <div className="flex items-center gap-3.5">
+                            <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-emerald-500 text-white shadow-md shadow-emerald-500/20">
+                              <Sparkles className="h-5 w-5" />
                             </div>
                             <div>
-                              <p className={`text-sm font-black uppercase tracking-[0.2em] ${darkMode ? "text-emerald-400" : "text-emerald-600"}`}>Match Found!</p>
-                              <p className={`text-[11px] font-bold ${darkMode ? "text-emerald-500/70" : "text-emerald-600/70"}`}>We found previous records for this keyword</p>
+                              <p className="text-xs sm:text-sm font-bold text-emerald-900 dark:text-emerald-200">
+                                {t("Historical Answers Found")}
+                              </p>
+                              <p className="text-xs text-emerald-700/80 dark:text-emerald-400/80">
+                                {t("We found matching details from your previous responses")}
+                              </p>
                             </div>
                           </div>
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-2">
                             <button
-                                type="button"
-                                onClick={() => setSuggestedAnswers(null)}
-                                className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest ${darkMode ? "text-slate-500 hover:text-slate-300" : "text-slate-400 hover:text-slate-600"} transition-colors`}
+                              type="button"
+                              onClick={() => setSuggestedAnswers(null)}
+                              className="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
                             >
-                                Dismiss
+                              {t("Dismiss")}
                             </button>
                             {suggestedAnswers?._is_substantial && (
-                                <button
+                              <button
                                 type="button"
                                 onClick={applySuggestions}
-                                className="px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-[0.15em] bg-emerald-600 text-white hover:bg-emerald-700 shadow-xl shadow-emerald-600/20 transition-all duration-300 transform active:scale-95 hover:-translate-y-0.5"
-                                >
-                                Auto-Fill Everything
-                                </button>
+                                className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all active:scale-95 whitespace-nowrap"
+                              >
+                                {t("Auto-Fill All")}
+                              </button>
                             )}
                           </div>
                         </div>
@@ -2094,76 +2046,97 @@ export default function CustomerFormFiller({
                     </div>
                   )}
 
+                  {/* Section Main Container Card */}
                   <div
-                    className={`rounded-xl border ${darkMode ? "border-slate-800 bg-slate-900/40" : "border-slate-200 bg-white shadow-sm shadow-slate-200/50"} overflow-hidden backdrop-blur-sm`}
+                    className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xl shadow-slate-900/5 dark:shadow-black/20 overflow-hidden transition-all duration-300"
                   >
+                    {/* Section Header */}
                     <div
-                      className={`border-b ${darkMode ? "border-slate-800 bg-slate-900/40" : "border-slate-100 bg-slate-50/50"} px-6 py-6`}
+                      className="p-6 sm:p-8 border-b border-slate-100 dark:border-slate-800/80 bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900 dark:to-transparent"
                     >
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex-1">
-                          <div className={`inline-flex items-center gap-2.5 ${(currentMainSection.title || (currentMainSection.description && currentMainSection.description !== form.description)) ? 'mb-3' : ''}`}>
-                            <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-blue-600 text-white font-black text-[11px] shadow-lg shadow-blue-500/20">
-                              {currentSectionIndex + 1}
-                            </div>
-                            <div className="flex flex-col">
-                              <span
-                                className={`text-[8px] font-black uppercase tracking-[0.25em] ${darkMode ? "text-slate-600" : "text-slate-400"}`}
-                              >
-                                {effectiveViewType === "question-wise" && currentMainSection.isVirtual
-                                  ? `${t("Section")} ${currentMainSection.originalSectionIndex + 1}`
-                                  : t("Current Phase")}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="space-y-2 flex-1">
+                          <div className="inline-flex items-center gap-2">
+                            <span className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-300 text-xs font-bold">
+                              {effectiveViewType === "question-wise" && currentMainSection.isVirtual
+                                ? `${t("Section")} ${currentMainSection.originalSectionIndex + 1}`
+                                : `${t("Section")} 0${currentSectionIndex + 1} / 0${mainSections.length}`}
+                            </span>
+                            {effectiveViewType === "question-wise" && currentMainSection.isVirtual && (
+                              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                • {t("Question")} {currentMainSection.questionIndex + 1} {t("of")} {currentMainSection.totalQuestionsInSection}
                               </span>
-                              <span
-                                className={`text-[10px] font-bold ${darkMode ? "text-blue-400" : "text-blue-600"}`}
-                              >
-                                {effectiveViewType === "question-wise" && currentMainSection.isVirtual ? (
-                                  <>
-                                    {t("Question")} {currentMainSection.questionIndex + 1} {t("of")} {currentMainSection.totalQuestionsInSection}
-                                  </>
-                                ) : (
-                                  <>
-                                    0{currentSectionIndex + 1} {t("of")} 0{mainSections.length}
-                                  </>
-                                )}
-                              </span>
-                            </div>
+                            )}
                           </div>
+
                           {currentMainSection.title && currentMainSection.title !== form.title && (
                             <h2
-                              className={`text-lg font-black tracking-tight ${darkMode ? "text-white" : "text-slate-900"}`}
+                              className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white"
                             >
                               <TranslatedText text={currentMainSection.title || currentMainSection.name} />
                             </h2>
                           )}
+
                           {currentMainSection.description &&
-                            currentMainSection.description !==
-                              form.description && (
+                            currentMainSection.description !== form.description && (
                               <p
-                                className={`mt-1 text-xs ${darkMode ? "text-slate-500" : "text-slate-500"}`}
+                                className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl"
                               >
                                 <TranslatedText text={currentMainSection.description} />
                               </p>
                             )}
                         </div>
+
+                        {/* Interactive Section Progress Pill */}
+                        {(() => {
+                          const secQuestions = currentMainSection.questions || [];
+                          const answeredCount = secQuestions.filter((q: any) => {
+                            const val = responses[q.id];
+                            return val !== undefined && val !== null && (Array.isArray(val) ? val.length > 0 : String(val).trim() !== "");
+                          }).length;
+                          const isComplete = answeredCount === secQuestions.length && secQuestions.length > 0;
+
+                          return (
+                            <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                              <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
+                                isComplete
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 shadow-sm'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                              }`}>
+                                {isComplete ? (
+                                  <>
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                    <span>{t("Section Complete")}</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span className="h-2 w-2 rounded-full bg-blue-500 animate-pulse" />
+                                    <span>{answeredCount} of {secQuestions.length} answered</span>
+                                  </>
+                                )}
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
 
-                    <div className="px-6 py-8 space-y-6">
+                    {/* Section Questions Content */}
+                    <div className="p-6 sm:p-10 space-y-8">
                       {allSectionsToDisplay.map((section) => (
                         <div key={section.id}>
                           {section.isSubsection && (
                             <div
-                              className={`mb-4 pb-2 border-b ${darkMode ? "border-emerald-500/10" : "border-emerald-100/50"}`}
+                              className="mb-6 pb-3 border-b border-emerald-100 dark:border-emerald-900/40"
                             >
                               <h3
-                                className={`text-sm font-bold ${darkMode ? "text-emerald-400" : "text-emerald-700"}`}
+                                className="text-base font-bold text-emerald-800 dark:text-emerald-300"
                               >
                                 <TranslatedText text={section.title} />
                               </h3>
                               {section.description && (
                                 <p
-                                  className={`text-[11px] ${darkMode ? "text-emerald-500/60" : "text-emerald-600/80"}`}
+                                  className="text-xs text-emerald-600/80 dark:text-emerald-400/80 mt-0.5"
                                 >
                                   <TranslatedText text={section.description} />
                                 </p>
@@ -2192,75 +2165,70 @@ export default function CustomerFormFiller({
             })()}
           </form>
         </div>
-      </div>
+      </main>
 
       {/* Sticky Bottom Navigation */}
-      <div
-        className={`sticky bottom-0 z-40 border-t ${darkMode ? "border-slate-800 bg-slate-950/90" : "border-slate-200 bg-white/90"} backdrop-blur-xl transition-colors duration-300`}
+      <footer
+        className="sticky bottom-0 z-40 backdrop-blur-xl bg-white/90 dark:bg-slate-950/90 border-t border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300 py-3.5 sm:py-4 shadow-lg shadow-black/5"
       >
-        <div className="w-full max-w-full sm:max-w-3xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
+            {/* Left: Back to Portal & Location status */}
             <div className="flex items-center justify-between sm:justify-start gap-3">
               <button
                 type="button"
                 onClick={() => navigate(`/${tenantSlug}`)}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 sm:px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all duration-200 ${
-                  darkMode
-                    ? "bg-slate-800/50 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
-                    : "bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
-                }`}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
               >
-                {t("Back to Portal")}
+                <ArrowLeft className="h-4 w-4" />
+                <span>{t("Back to Portal")}</span>
               </button>
 
-              {/* Location Status Badge */}
-              <div className="hidden sm:block h-4 w-[1px] bg-slate-200 dark:bg-slate-800" />
+              <div className="hidden sm:block h-4 w-px bg-slate-200 dark:bg-slate-800" />
 
+              {/* Location Badge */}
               <div className="flex items-center gap-2">
                 {location ? (
                   <div
-                    className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border ${darkMode ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400" : "bg-emerald-50 border-emerald-100 text-emerald-700"}`}
+                    className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 text-xs font-medium"
+                    title={locationDisplayName || `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`}
                   >
-                    <MapPin className="h-3.5 w-3.5" />
-                    <span className="text-[10px] font-black uppercase tracking-tight truncate max-w-[120px] sm:max-w-[180px]">
-                      {locationDisplayName ||
-                        `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`}
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <span className="truncate max-w-[140px] sm:max-w-[200px]">
+                      {locationDisplayName || `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`}
                     </span>
                   </div>
                 ) : locationError ? (
                   <div
-                    className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border ${darkMode ? "bg-red-500/10 border-red-500/20 text-red-400" : "bg-red-50 border-red-100 text-red-700"}`}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 text-xs font-medium"
                   >
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                    <span className="text-[10px] font-black uppercase tracking-tight">
-                      {t("Location Disabled")}
-                    </span>
+                    <AlertTriangle className="h-3 w-3" />
+                    <span>{t("Location Disabled")}</span>
                   </div>
                 ) : (
                   <div
-                    className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border ${darkMode ? "bg-blue-500/10 border-blue-500/20 text-blue-400" : "bg-blue-50 border-blue-100 text-blue-700"}`}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-blue-200 dark:border-blue-900/60 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400 text-xs font-medium"
                   >
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span className="text-[10px] font-black uppercase tracking-tight">
-                      {t("Capturing...")}
-                    </span>
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    <span>{t("Verifying location...")}</span>
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
+            {/* Right: Step Navigation Buttons */}
+            <div className="flex items-center gap-3 w-full sm:w-auto">
+              <span className="hidden lg:inline-flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500 mr-1">
+                <span>💡 {t("Review answers before submitting")}</span>
+              </span>
+
               {currentSectionIndex > 0 && (
                 <button
                   type="button"
                   onClick={handlePrevSection}
-                  className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition-all duration-200 ${
-                    darkMode
-                      ? "bg-slate-800/50 text-slate-300 hover:bg-slate-800 hover:text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-                  }`}
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold text-xs sm:text-sm transition-all"
                 >
-                  <ChevronUp className="h-4 w-4" />
+                  <ArrowLeft className="h-4 w-4" />
                   <span>{t("Previous")}</span>
                 </button>
               )}
@@ -2270,7 +2238,7 @@ export default function CustomerFormFiller({
                   type="button"
                   onClick={handleSectionSubmit}
                   disabled={sectionSubmitting}
-                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-blue-700 active:scale-[0.98] disabled:opacity-50 transition-all duration-200 shadow-lg shadow-blue-500/20"
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm transition-all shadow-md shadow-blue-500/25 active:scale-95 disabled:opacity-50"
                 >
                   {sectionSubmitting ? (
                     <>
@@ -2279,8 +2247,8 @@ export default function CustomerFormFiller({
                     </>
                   ) : (
                     <>
-                      <CheckCircle2 className="h-4 w-4" />
                       <span>{t("Next Section")}</span>
+                      <ArrowRight className="h-4 w-4" />
                     </>
                   )}
                 </button>
@@ -2290,7 +2258,7 @@ export default function CustomerFormFiller({
                   form="customer-form"
                   onClick={handleSubmit}
                   disabled={submitting}
-                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50 transition-all duration-200 shadow-lg shadow-emerald-500/20"
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-7 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm transition-all shadow-md shadow-emerald-500/25 active:scale-95 disabled:opacity-50"
                 >
                   {submitting ? (
                     <>
@@ -2308,7 +2276,7 @@ export default function CustomerFormFiller({
             </div>
           </div>
         </div>
-      </div>
+      </footer>
     </div>
   );
 }

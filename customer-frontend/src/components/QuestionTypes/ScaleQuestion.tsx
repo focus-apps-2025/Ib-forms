@@ -31,11 +31,11 @@ export default function ScaleQuestion({
   const maxLabel = question.maxLabel || (max === 10 ? "Extremely likely" : "Very satisfied");
 
   return (
-    <div className={`space-y-4 px-1 p-2 rounded-xl transition-all duration-300 ${
-      error ? "border border-red-500 ring-4 ring-red-500/10" : ""
+    <div className={`space-y-4 p-3 rounded-2xl transition-all duration-300 ${
+      error ? "border border-red-500/50 bg-red-50/20 dark:bg-red-950/20 ring-4 ring-red-500/10" : ""
     }`}>
       <div className="flex flex-col items-center">
-        <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 mb-2 w-full">
+        <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 mb-3 w-full">
           {range.map((num) => {
             const isSelected = currentValue === num;
             return (
@@ -44,13 +44,13 @@ export default function ScaleQuestion({
                 type="button"
                 onClick={() => !readOnly && onChange(num.toString())}
                 disabled={readOnly}
-                className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full border flex items-center justify-center text-[13px] font-black transition-all duration-300 ${
+                className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center text-xs sm:text-sm font-bold transition-all duration-200 ${
                   isSelected
-                    ? 'bg-slate-900 border-slate-900 text-white shadow-lg scale-110 z-10'
+                    ? 'bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-500/30 scale-105 z-10'
                     : darkMode
-                      ? 'bg-slate-800 border-slate-700 text-slate-300 hover:border-blue-500'
-                      : 'bg-white border-slate-200 text-slate-600 hover:border-blue-400 hover:shadow-sm'
-                } ${readOnly ? 'cursor-not-allowed opacity-70' : 'cursor-pointer active:scale-90 hover:scale-105'}`}
+                      ? 'bg-slate-900 border-slate-800 text-slate-300 hover:border-blue-500/60 hover:text-white'
+                      : 'bg-white border-slate-200 text-slate-700 hover:border-blue-500/50 hover:bg-blue-50/50'
+                } ${readOnly ? 'cursor-not-allowed opacity-60' : 'cursor-pointer active:scale-95'}`}
               >
                 {num}
               </button>
@@ -58,11 +58,11 @@ export default function ScaleQuestion({
           })}
         </div>
         
-        <div className="flex justify-between w-full px-1 mt-1">
-          <span className={`text-[10px] font-medium tracking-tight max-w-[45%] ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>
+        <div className="flex justify-between w-full px-1">
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 max-w-[45%]">
             {minLabel}
           </span>
-          <span className={`text-[10px] font-medium tracking-tight text-right max-w-[45%] ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 text-right max-w-[45%]">
             {maxLabel}
           </span>
         </div>

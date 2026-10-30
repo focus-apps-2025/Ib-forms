@@ -53,31 +53,38 @@ export default function GridQuestion({
   };
 
   return (
-    <div className={`overflow-x-auto rounded-lg border transition-all duration-300 ${
-      darkMode ? 'border-slate-800' : 'border-slate-200'
+    <div className={`overflow-x-auto rounded-2xl border transition-all duration-300 ${
+      darkMode ? 'border-slate-800 bg-slate-900/60' : 'border-slate-200 bg-white'
     } ${
-      error ? "border-red-500 ring-4 ring-red-500/10" : ""
-    }`}>
+      error ? "border-red-500/50 ring-4 ring-red-500/10" : ""
+    } shadow-sm`}>
       <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
-        <thead className={darkMode ? 'bg-slate-900/50' : 'bg-slate-50'}>
+        <thead className={darkMode ? 'bg-slate-900' : 'bg-slate-50'}>
           <tr>
-            <th className="px-4 py-3 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-              {question.text}
+            <th className="px-5 py-3.5 text-left text-xs font-bold text-slate-600 dark:text-slate-400">
+              {question.text || "Criteria"}
             </th>
             {columns.map((col) => (
               <th
                 key={col}
-                className="px-4 py-3 text-center text-[10px] font-bold text-slate-500 uppercase tracking-wider"
+                className="px-4 py-3.5 text-center text-xs font-bold text-slate-600 dark:text-slate-400 whitespace-nowrap"
               >
                 {col}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className={`divide-y ${darkMode ? 'bg-slate-900/20 divide-slate-800' : 'bg-white divide-slate-200'}`}>
-          {rows.map((row) => (
-            <tr key={row} className={`transition-colors duration-150 ${darkMode ? 'hover:bg-slate-800/30' : 'hover:bg-slate-50'}`}>
-              <td className="px-4 py-3 whitespace-nowrap text-[11px] font-medium text-slate-700 dark:text-slate-300">
+        <tbody className={`divide-y ${darkMode ? 'divide-slate-800/80' : 'divide-slate-100'}`}>
+          {rows.map((row, idx) => (
+            <tr
+              key={row}
+              className={`transition-colors duration-150 ${
+                idx % 2 === 0
+                  ? darkMode ? 'bg-slate-900/30' : 'bg-white'
+                  : darkMode ? 'bg-slate-900/70' : 'bg-slate-50/50'
+              } hover:bg-blue-50/40 dark:hover:bg-blue-950/20`}
+            >
+              <td className="px-5 py-3.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200">
                 {row}
               </td>
               {columns.map((col) => {
@@ -88,16 +95,17 @@ export default function GridQuestion({
                 return (
                   <td
                     key={col}
-                    className="px-4 py-3 whitespace-nowrap text-center"
+                    onClick={() => !readOnly && handleChange(row, col, !isSelected)}
+                    className="px-4 py-3.5 whitespace-nowrap text-center cursor-pointer"
                   >
-                    <div className="flex justify-center">
+                    <div className="flex justify-center items-center">
                       <input
                         type={type}
                         name={`${question.id}-${row}`}
                         checked={isSelected}
                         onChange={(e) => handleChange(row, col, e.target.checked)}
                         disabled={readOnly}
-                        className={`h-3.5 w-3.5 text-blue-600 focus:ring-blue-500/20 border-slate-300 dark:border-slate-700 dark:bg-slate-900 ${
+                        className={`h-4 w-4 text-blue-600 focus:ring-blue-500/20 border-slate-300 dark:border-slate-700 dark:bg-slate-900 ${
                           readOnly ? "cursor-not-allowed opacity-50" : "cursor-pointer"
                         } ${type === 'radio' ? 'rounded-full' : 'rounded'}`}
                         required={

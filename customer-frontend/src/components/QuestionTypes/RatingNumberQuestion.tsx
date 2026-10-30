@@ -25,16 +25,26 @@ export default function RatingNumberQuestion({
 
   const range = Array.from({ length: max - min + 1 }, (_, i) => min + i);
 
-  // Labels matching the screenshot
   const minLabel = question.minLabel || (max === 10 ? "Not at all likely" : "Very unsatisfied");
   const maxLabel = question.maxLabel || (max === 10 ? "Extremely likely" : "Very satisfied");
 
+  const getButtonColor = (num: number, isSelected: boolean) => {
+    if (!isSelected) {
+      return darkMode
+        ? 'bg-slate-900 border-slate-800 text-slate-300 hover:border-blue-500/60 hover:text-white'
+        : 'bg-white border-slate-200 text-slate-700 hover:border-blue-400 hover:bg-blue-50/50';
+    }
+    if (num <= 6) return 'bg-amber-500 border-amber-500 text-white shadow-md shadow-amber-500/25 scale-105';
+    if (num <= 8) return 'bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-500/25 scale-105';
+    return 'bg-emerald-600 border-emerald-600 text-white shadow-md shadow-emerald-500/25 scale-105';
+  };
+
   return (
-    <div className={`space-y-3 px-1 transition-all duration-300 ${
-      error ? "ring-2 ring-red-500/20 p-2 rounded-xl" : ""
+    <div className={`space-y-3 p-3 rounded-2xl transition-all duration-300 ${
+      error ? "border border-red-500/50 bg-red-50/20 dark:bg-red-950/20 ring-4 ring-red-500/10" : ""
     }`}>
-      <div className="flex flex-col inline-flex">
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 mb-2">
+      <div className="flex flex-col items-center">
+        <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-3 w-full">
           {range.map((num) => {
             const isSelected = currentValue === num;
             return (
@@ -43,13 +53,9 @@ export default function RatingNumberQuestion({
                 type="button"
                 onClick={() => !readOnly && onChange(num.toString())}
                 disabled={readOnly}
-                className={`w-9 h-9 sm:w-11 sm:h-11 rounded-full border flex items-center justify-center text-[14px] font-medium transition-all duration-200 ${
-                  isSelected
-                    ? 'bg-slate-900 border-slate-900 text-white shadow-md'
-                    : darkMode
-                      ? 'bg-slate-800 border-slate-700 text-slate-300 hover:border-slate-500'
-                      : 'bg-white border-slate-300 text-slate-600 hover:border-slate-500'
-                } ${readOnly ? 'cursor-not-allowed opacity-70' : 'cursor-pointer active:scale-95'}`}
+                className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center text-xs sm:text-sm font-bold transition-all duration-200 ${
+                  getButtonColor(num, isSelected)
+                } ${readOnly ? 'cursor-not-allowed opacity-60' : 'cursor-pointer active:scale-95'}`}
               >
                 {num}
               </button>
@@ -57,11 +63,11 @@ export default function RatingNumberQuestion({
           })}
         </div>
         
-        <div className="flex justify-between w-full mt-1 px-1">
-          <span className={`text-[10px] sm:text-[11px] font-normal tracking-tight text-slate-500 dark:text-slate-400`}>
+        <div className="flex justify-between w-full px-1">
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 max-w-[45%]">
             {minLabel}
           </span>
-          <span className={`text-[10px] sm:text-[11px] font-normal tracking-tight text-slate-500 dark:text-slate-400`}>
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 text-right max-w-[45%]">
             {maxLabel}
           </span>
         </div>

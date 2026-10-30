@@ -1,6 +1,19 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, ArrowRight, FileText, LayoutGrid, Sun, Moon } from "lucide-react";
+import {
+  Search,
+  ArrowRight,
+  FileText,
+  Sun,
+  Moon,
+  Sparkles,
+  Building2,
+  Clock,
+  CheckCircle2,
+  X,
+  RefreshCw,
+  FolderOpen,
+} from "lucide-react";
 import { apiClient } from "../../api/client";
 import { useTheme } from "../../context/ThemeContext";
 import { useLanguage, TranslatedText } from "../../context/LanguageContext";
@@ -32,8 +45,8 @@ export default function CustomerFormsList({
     const fetchForms = async () => {
       try {
         const response = await apiClient.getPublicForms(tenantSlug);
-        const activeForms = response.forms.filter(
-          (form) => form.isActive === true
+        const activeForms = (response.forms || []).filter(
+          (form: any) => form.isActive === true
         );
         setAllForms(activeForms);
       } catch (err) {
@@ -47,6 +60,13 @@ export default function CustomerFormsList({
     fetchForms();
   }, [tenantSlug]);
 
+  const getGreeting = () => {
+    const hr = new Date().getHours();
+    if (hr < 12) return t("Good morning");
+    if (hr < 18) return t("Good afternoon");
+    return t("Good evening");
+  };
+
   const forms = React.useMemo(() => {
     if (!searchQuery.trim()) return allForms;
     const query = searchQuery.toLowerCase().trim();
@@ -57,34 +77,48 @@ export default function CustomerFormsList({
     });
   }, [searchQuery, allForms]);
 
+  // Loading State
   if (loading) {
     return (
-      <div className={`min-h-screen ${darkMode ? 'bg-slate-950 text-slate-400' : 'bg-slate-50 text-slate-500'} flex flex-col items-center justify-center gap-3 transition-colors duration-300`}>
-        <div className="relative">
-          <div className={`h-10 w-10 rounded-full border-4 ${darkMode ? 'border-slate-800' : 'border-slate-200'} border-t-blue-500 animate-spin`}></div>
-          <div className="absolute inset-0 flex items-center justify-center">
-            <LayoutGrid className="h-4 w-4 text-blue-500" />
+      <div className={`min-h-screen ${darkMode ? "bg-slate-950 text-slate-400" : "bg-slate-50 text-slate-600"} flex flex-col items-center justify-center p-6 transition-colors duration-300`}>
+        <div className="relative mb-4">
+          <div className="h-14 w-14 rounded-2xl bg-blue-600/10 dark:bg-blue-500/20 flex items-center justify-center animate-pulse">
+            <FileText className="h-7 w-7 text-blue-600 dark:text-blue-400" />
           </div>
+          <div className="absolute -inset-1 rounded-2xl border-2 border-blue-500/30 border-t-blue-500 animate-spin" />
         </div>
-        <p className="text-[11px] font-bold uppercase tracking-widest animate-pulse">{t("Loading Workspace")}</p>
+        <h3 className="text-sm font-bold tracking-wider uppercase text-slate-900 dark:text-white">
+          {t("Loading Workspace Forms")}
+        </h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          {t("Retrieving active modules for")} <span className="font-semibold text-blue-600 dark:text-blue-400">{tenantSlug}</span>...
+        </p>
       </div>
     );
   }
 
+  // Error State
   if (error) {
     return (
-      <div className={`min-h-screen ${darkMode ? 'bg-slate-950' : 'bg-slate-50'} flex items-center justify-center p-4 transition-colors duration-300`}>
-        <div className={`max-w-sm w-full ${darkMode ? 'bg-red-500/10 border-red-500/20' : 'bg-red-50 border-red-100'} border rounded-xl p-6 text-center`}>
-          <div className={`inline-flex items-center justify-center w-10 h-10 rounded-full ${darkMode ? 'bg-red-500/20 text-red-500' : 'bg-red-100 text-red-600'} mb-3`}>
-            <Search className="h-5 w-5" />
+      <div className={`min-h-screen ${darkMode ? "bg-slate-950 text-slate-200" : "bg-slate-50 text-slate-800"} flex items-center justify-center p-6 transition-colors duration-300`}>
+        <div className="max-w-md w-full bg-white dark:bg-slate-900 rounded-3xl border border-red-200 dark:border-red-900/50 shadow-2xl p-8 text-center space-y-5">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 flex items-center justify-center text-red-600 dark:text-red-400">
+            <RefreshCw className="h-6 w-6" />
           </div>
-          <h3 className={`text-[13px] font-bold uppercase tracking-wider ${darkMode ? 'text-white' : 'text-slate-900'} mb-1`}>{t("Connection Error")}</h3>
-          <p className={`text-[11px] ${darkMode ? 'text-red-400/80' : 'text-red-500'} mb-5 font-medium`}>{t(error)}</p>
-          <button 
+          <div className="space-y-1.5">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+              {t("Unable to Load Forms")}
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              {t("We encountered an issue connecting to")} <span className="font-semibold">{tenantSlug}</span>. {t("Please check your connection and try again.")}
+            </p>
+          </div>
+          <button
             onClick={() => window.location.reload()}
-            className="px-5 py-2 bg-red-500 text-white text-[10px] font-bold uppercase tracking-wider rounded-md hover:bg-red-600 transition-colors shadow-lg shadow-red-500/20"
+            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs uppercase tracking-wider transition-all shadow-md shadow-blue-500/25 active:scale-95"
           >
-            {t("Reconnect")}
+            <RefreshCw className="h-4 w-4" />
+            <span>{t("Retry Connection")}</span>
           </button>
         </div>
       </div>
@@ -92,117 +126,249 @@ export default function CustomerFormsList({
   }
 
   return (
-    <div className={`min-h-screen ${darkMode ? 'bg-slate-950 text-slate-200' : 'bg-slate-50 text-slate-700'} selection:bg-blue-500/30 transition-colors duration-300`}>
-      <header className={`sticky top-0 z-50 border-b ${darkMode ? 'border-slate-800 bg-slate-950/80' : 'border-slate-200 bg-white/80'} backdrop-blur-xl transition-colors duration-300`}>
-        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-3 flex items-center justify-between gap-2 sm:gap-4">
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded bg-blue-600 text-white shadow-lg shadow-blue-500/20">
-              <FileText className="h-4 w-4" />
+    <div className={`min-h-screen ${darkMode ? "bg-slate-950 text-slate-100" : "bg-slate-50 text-slate-900"} flex flex-col transition-colors duration-300 selection:bg-blue-500/25`}>
+      {/* Top Navigation Bar */}
+      <header className="sticky top-0 z-50 backdrop-blur-xl bg-white/80 dark:bg-slate-950/80 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          {/* Brand & Organization */}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 shrink-0">
+              <FileText className="h-5 w-5" />
             </div>
-            <span className={`text-sm sm:text-base font-black tracking-tighter uppercase ${darkMode ? 'text-white' : 'text-slate-900'}`}>
-              Focus <span className={`text-blue-500 text-[9px] font-bold align-top border ${darkMode ? 'border-blue-500/30 bg-blue-500/10' : 'border-blue-200 bg-blue-50'} px-1 rounded ml-0.5`}>PRO</span>
-            </span>
+            <div className="min-w-0 flex items-center gap-2">
+              <span className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
+                Focus
+              </span>
+              <span className="hidden sm:inline-block text-slate-300 dark:text-slate-700">/</span>
+              <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 truncate">
+                <Building2 className="h-3 w-3 text-blue-500 shrink-0" />
+                <span className="truncate">{tenantSlug}</span>
+              </div>
+            </div>
           </div>
 
+          {/* Quick Actions */}
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="relative group">
-              <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
-                <Search className={`h-3.5 w-3.5 ${darkMode ? 'text-slate-600' : 'text-slate-400'} group-focus-within:text-blue-500 transition-colors`} />
-              </div>
+            {/* Search Input on Desktop */}
+            <div className="relative hidden md:block">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500 pointer-events-none" />
               <input
                 type="text"
-                placeholder={t("Search...")}
+                placeholder={t("Filter forms...")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-32 sm:w-56 ${
-                  darkMode 
-                    ? 'bg-slate-900 border-slate-800 text-slate-200 placeholder-slate-700 focus:bg-slate-900' 
-                    : 'bg-slate-100 border-slate-200 text-slate-900 placeholder-slate-400 focus:bg-white'
-                } border rounded-md pl-8 pr-3 py-1.5 text-[11px] font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500/40 transition-all duration-300`}
+                className="w-56 lg:w-64 pl-9 pr-8 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500/50 transition-all"
               />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
 
             <LanguageToggle compact={true} />
 
             <button
               onClick={toggleDarkMode}
-              className={`p-2 rounded-md border ${darkMode ? 'border-slate-800 bg-slate-900 text-slate-500 hover:text-white hover:border-slate-700' : 'border-slate-200 bg-white text-slate-400 hover:text-slate-900 hover:border-slate-300'} transition-all duration-300`}
+              className="p-2 sm:p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200 shadow-sm"
+              title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
             >
-              {darkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
           </div>
         </div>
       </header>
 
-      <main className="relative px-4 sm:px-6 pt-6 sm:pt-8 pb-16 sm:pb-20">
-        <div className="mx-auto max-w-[1400px]">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex flex-col gap-0.5">
-              <h2 className={`text-xs font-bold uppercase tracking-widest ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+      {/* Hero Welcome Banner */}
+      <section className="relative overflow-hidden border-b border-slate-200/80 dark:border-slate-800/80 bg-gradient-to-b from-blue-50/50 via-white to-transparent dark:from-blue-950/20 dark:via-slate-950 dark:to-transparent py-8 sm:py-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div className="space-y-3 max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-semibold shadow-sm">
+                <Sparkles className="h-3.5 w-3.5 text-blue-500 animate-pulse" />
+                <span>{getGreeting()}! {t("Welcome to the Feedback & Forms Portal")}</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                {t("Available Modules for")}{" "}
+                <span className="capitalize text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">{tenantSlug}</span>
+              </h1>
+              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+                {t("Select any active form below to submit your details or share feedback. All progress is automatically saved to your device as you type.")}
+              </p>
+            </div>
+
+            {/* Quick Metrics */}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center gap-3">
+                <div className="h-8 w-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-sm">
+                  {forms.length}
+                </div>
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    {t("Active Forms")}
+                  </div>
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                    {forms.length} {t("Ready to Fill")}
+                  </div>
+                </div>
+              </div>
+
+              <div className="px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center gap-3">
+                <div className="h-8 w-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <CheckCircle2 className="h-4 w-4" />
+                </div>
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    {t("Portal Status")}
+                  </div>
+                  <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    {t("Live & Active")}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Mobile Search Bar */}
+          <div className="mt-6 md:hidden">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                placeholder={t("Search forms by title or keyword...")}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500/50"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Main Content: Forms Grid */}
+      <main className="flex-1 py-8 sm:py-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          {/* Section Toolbar */}
+          <div className="flex items-center justify-between mb-6 pb-3 border-b border-slate-200 dark:border-slate-800/80">
+            <div className="flex items-center gap-2">
+              <FolderOpen className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                 {t("Available Modules")}
               </h2>
-              <div className="h-0.5 w-8 bg-blue-500 rounded-full" />
             </div>
-            <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${darkMode ? 'bg-slate-900 text-slate-500 border border-slate-800' : 'bg-white text-slate-400 border border-slate-200'}`}>
-              {forms.length} {t("Total")}
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {forms.length} {forms.length === 1 ? t("Form Available") : t("Forms Available")}
             </span>
           </div>
 
+          {/* Empty State */}
           {forms.length === 0 ? (
-            <div className={`relative overflow-hidden rounded-xl border border-dashed ${darkMode ? 'border-slate-800 bg-slate-900/20' : 'border-slate-300 bg-white'} px-6 py-16 text-center`}>
-              <div className="relative">
-                <div className={`mx-auto flex h-12 w-12 items-center justify-center rounded-xl ${darkMode ? 'bg-slate-900 text-slate-700' : 'bg-slate-50 text-slate-300'} text-xl mb-4`}>
-                  {searchQuery ? <Search className="h-6 w-6" /> : <FileText className="h-6 w-6" />}
-                </div>
-                <h2 className={`text-[13px] font-bold uppercase tracking-wider ${darkMode ? 'text-white' : 'text-slate-900'} mb-2`}>
-                  {searchQuery ? t("No results found") : t("No active modules")}
-                </h2>
-                <p className={`text-slate-500 text-[11px] font-medium max-w-xs mx-auto leading-relaxed`}>
-                  {searchQuery
-                    ? `${t("No requests match your current filters. Try adjusting your search or form selection.")}`
-                    : t("There are currently no active modules available for your account.")}
-                </p>
+            <div className="rounded-3xl border border-dashed border-slate-300 dark:border-slate-800 bg-white/50 dark:bg-slate-900/40 p-12 text-center max-w-lg mx-auto">
+              <div className="w-16 h-16 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-4">
+                {searchQuery ? <Search className="h-8 w-8" /> : <FileText className="h-8 w-8" />}
               </div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white mb-2">
+                {searchQuery ? t("No matching forms found") : t("No active forms available")}
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed mb-6">
+                {searchQuery
+                  ? t("No modules match your search query. Try searching with different keywords.")
+                  : t("There are currently no active public forms configured for this organization.")}
+              </p>
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-colors shadow-sm"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  <span>{t("Clear Search Filter")}</span>
+                </button>
+              )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-              {forms.map((form) => (
-                <Link
-                  key={form.id}
-                  to={`/${tenantSlug}/forms/${form.id}`}
-                  className={`group relative flex flex-col justify-between overflow-hidden rounded-lg border ${darkMode ? 'border-slate-800 bg-slate-900/30 hover:border-blue-500/50 hover:bg-slate-900/60' : 'border-slate-200 bg-white hover:border-blue-500/40 hover:bg-slate-50/50'} p-4 transition-all duration-300 hover:shadow-xl hover:shadow-blue-500/5`}
-                >
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-500/10 text-blue-500 group-hover:bg-blue-500 group-hover:text-white transition-all duration-300 shadow-sm">
-                      <FileText className="h-3.5 w-3.5" />
-                    </div>
-                    <ArrowRight className={`h-3.5 w-3.5 ${darkMode ? 'text-slate-700 group-hover:text-blue-400' : 'text-slate-300 group-hover:text-blue-500'} transition-all transform group-hover:translate-x-1`} />
-                  </div>
-                  
-                  <div className="flex flex-col gap-1">
-                    <h3 className={`text-[13px] font-bold transition-colors ${darkMode ? 'text-white group-hover:text-blue-400' : 'text-slate-900 group-hover:text-blue-600'}`}>
-                      <TranslatedText text={form.title} />
-                    </h3>
-                    {form.description && (
-                      <p className={`text-[11px] font-medium leading-relaxed line-clamp-2 ${darkMode ? 'text-slate-500 group-hover:text-slate-400' : 'text-slate-500 group-hover:text-slate-600'} transition-colors`}>
-                        <TranslatedText text={form.description} />
-                      </p>
-                    )}
-                  </div>
+            /* Cards Grid */
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+              {forms.map((form) => {
+                const sectionCount = form.sections ? form.sections.length : 1;
+                return (
+                  <Link
+                    key={form.id}
+                    to={`/${tenantSlug}/forms/${form.id}`}
+                    className="group relative flex flex-col justify-between rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-blue-500/60 dark:hover:border-blue-500/60 p-6 transition-all duration-300 hover:shadow-xl hover:shadow-blue-500/10 hover:-translate-y-1 overflow-hidden"
+                  >
+                    {/* Top Accent Gradient Bar on Hover */}
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-600 to-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
 
-                  <div className={`mt-4 pt-3 border-t ${darkMode ? 'border-slate-800/50' : 'border-slate-100'}`}>
-                    <div className="flex items-center gap-2">
-                      <span className={`text-[9px] font-black uppercase tracking-[0.2em] ${darkMode ? 'text-slate-600 group-hover:text-blue-500/70' : 'text-slate-400 group-hover:text-blue-500/70'}`}>
-                        {t("Start Module")}
-                      </span>
+                    <div>
+                      {/* Card Header with Icon & Active Badge */}
+                      <div className="flex items-start justify-between gap-3 mb-4">
+                        <div className="h-11 w-11 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center transition-all duration-300 shadow-sm">
+                          <FileText className="h-5 w-5" />
+                        </div>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          {t("Active")}
+                        </span>
+                      </div>
+
+                      {/* Title & Description */}
+                      <div className="space-y-2 mb-6">
+                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 leading-snug">
+                          <TranslatedText text={form.title} />
+                        </h3>
+                        {form.description ? (
+                          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 line-clamp-3 leading-relaxed">
+                            <TranslatedText text={form.description} />
+                          </p>
+                        ) : (
+                          <p className="text-xs text-slate-400 dark:text-slate-600 italic">
+                            {t("No specific instructions provided. Click to open and begin filling.")}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </Link>
-              ))}
+
+                    {/* Metadata & Start Button */}
+                    <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5 text-slate-400" />
+                          <span>~2-4 min</span>
+                        </span>
+                        {sectionCount > 1 && (
+                          <span>• {sectionCount} {t("Sections")}</span>
+                        )}
+                      </div>
+
+                      <div className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-blue-400 group-hover:translate-x-1 transition-transform duration-200">
+                        <span>{t("Start Form")}</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           )}
         </div>
       </main>
+
+      {/* Footer */}
+      <footer className="py-6 border-t border-slate-200 dark:border-slate-800/80 text-center text-xs text-slate-500 dark:text-slate-400">
+        <p>Focus Enterprise Customer Experience • {tenantSlug}</p>
+      </footer>
     </div>
   );
 }
