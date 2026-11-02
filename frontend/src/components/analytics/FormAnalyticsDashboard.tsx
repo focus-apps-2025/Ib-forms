@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Users,
@@ -19,6 +19,11 @@ import {
   X,
   Building2,
   MapPin,
+  HelpCircle,
+  RotateCw,
+  ChevronDown,
+  Check,
+  Sparkles,
 } from "lucide-react";
 import { Pie, Doughnut, Radar } from "react-chartjs-2";
 import {
@@ -734,6 +739,14 @@ export default function FormAnalyticsDashboard() {
   const [comparisonViewMode, setComparisonViewMode] = useState<"dashboard" | "responses">("dashboard");
   const [globalStats, setGlobalStats] = useState<any[]>([]);
 
+  // Auto-refresh and live polling states
+  const [autoRefreshInterval, setAutoRefreshInterval] = useState<number>(15); // in seconds (0 = paused)
+  const [countdown, setCountdown] = useState<number>(15);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
+  const [showRefreshMenu, setShowRefreshMenu] = useState<boolean>(false);
+  const [trendMetric, setTrendMetric] = useState<"count" | "percentage">("count");
+
   const complianceLabels = useMemo(() => {
     const defaultLabels = { yes: "Yes", no: "No", na: "N/A" };
     let labels = { ...defaultLabels };
@@ -769,12 +782,16 @@ export default function FormAnalyticsDashboard() {
     return labels;
   }, [form]);
 
-  useEffect(() => {
-    const fetchData = async () => {
+  const fetchData = useCallback(
+    async (isSilent: boolean = false) => {
       if (!id) return;
 
       try {
-        setLoading(true);
+        if (!isSilent) {
+          setLoading(true);
+        } else {
+          setIsRefreshing(true);
+        }
         setError(null);
 
         // Fetch form details, responses, and global stats in parallel (split loading)
@@ -789,12 +806,15 @@ export default function FormAnalyticsDashboard() {
         if (formData?.form) {
           setForm(formData.form);
           if (formData.form.sections && formData.form.sections.length > 0) {
-            setSelectedResponsesSectionIds(
-              formData.form.sections.map((s: Section) => s.id)
+            setSelectedResponsesSectionIds((prev) =>
+              prev.length > 0
+                ? prev
+                : formData.form.sections.map((s: Section) => s.id)
             );
           }
         }
         setResponses(responsesData.responses || []);
+        setLastUpdated(new Date());
 
         if (formData?.form?.isGlobal) {
           apiClient
@@ -808,16 +828,66 @@ export default function FormAnalyticsDashboard() {
         }
       } catch (err) {
         console.error("Error fetching analytics data:", err);
-        setError(
-          err instanceof Error ? err.message : "Failed to load analytics"
-        );
+        if (!isSilent) {
+          setError(
+            err instanceof Error ? err.message : "Failed to load analytics"
+          );
+        }
       } finally {
-        setLoading(false);
+        if (!isSilent) {
+          setLoading(false);
+        } else {
+          setIsRefreshing(false);
+        }
+      }
+    },
+    [id]
+  );
+
+  // Initial fetch
+  useEffect(() => {
+    fetchData(false);
+  }, [fetchData]);
+
+  // Auto-refresh countdown & polling effect
+  useEffect(() => {
+    if (autoRefreshInterval <= 0) return;
+
+    setCountdown(autoRefreshInterval);
+
+    const timer = setInterval(() => {
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          fetchData(true);
+          return autoRefreshInterval;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [autoRefreshInterval, fetchData]);
+
+  // Tab visibility: silent sync when user switches back to browser tab
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        fetchData(true);
       }
     };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [fetchData]);
 
-    fetchData();
-  }, [id]);
+  // Click-outside listener for refresh dropdown menu
+  useEffect(() => {
+    if (!showRefreshMenu) return;
+    const handleOutsideClick = () => setShowRefreshMenu(false);
+    window.addEventListener("click", handleOutsideClick);
+    return () => window.removeEventListener("click", handleOutsideClick);
+  }, [showRefreshMenu]);
 
   // Add this useEffect to update selectedQuestion
   useEffect(() => {
@@ -863,12 +933,22 @@ export default function FormAnalyticsDashboard() {
     form.sections.forEach(section => {
       if (section.questions) {
         section.questions.forEach(q => {
-          if (q.correctAnswer !== undefined) {
+          const hasCorrect =
+            (q.correctAnswer !== undefined &&
+              q.correctAnswer !== null &&
+              String(q.correctAnswer).trim() !== "") ||
+            (Array.isArray(q.correctAnswers) && q.correctAnswers.length > 0);
+          if (hasCorrect) {
             allQs.push(q);
           }
           if (q.followUpQuestions) {
             q.followUpQuestions.forEach(fq => {
-              if (fq.correctAnswer !== undefined) {
+              const fqHasCorrect =
+                (fq.correctAnswer !== undefined &&
+                  fq.correctAnswer !== null &&
+                  String(fq.correctAnswer).trim() !== "") ||
+                (Array.isArray(fq.correctAnswers) && fq.correctAnswers.length > 0);
+              if (fqHasCorrect) {
                 allQs.push(fq);
               }
             });
@@ -941,16 +1021,40 @@ export default function FormAnalyticsDashboard() {
     let wrong = 0;
 
     quizQuestions.forEach((q) => {
-      const answer = response.answers?.[q.id];
+      const qId = q.id || q._id;
+      const answer = response.answers?.[qId] ?? (q.id ? response.answers?.[q.id] : undefined);
       if (answer !== undefined && answer !== null && answer !== "") {
-        const answerStr = Array.isArray(answer)
-          ? answer.join(", ").toLowerCase()
-          : String(answer).toLowerCase();
-        const correctStr = Array.isArray(q.correctAnswer)
-          ? q.correctAnswer.join(", ").toLowerCase()
-          : String(q.correctAnswer).toLowerCase();
+        const correctList: string[] =
+          Array.isArray(q.correctAnswers) && q.correctAnswers.length > 0
+            ? q.correctAnswers.map((c: any) => String(c).trim().toLowerCase())
+            : Array.isArray(q.correctAnswer)
+            ? q.correctAnswer.map((c: any) => String(c).trim().toLowerCase())
+            : q.correctAnswer !== undefined &&
+              q.correctAnswer !== null &&
+              String(q.correctAnswer).trim() !== ""
+            ? [String(q.correctAnswer).trim().toLowerCase()]
+            : [];
 
-        if (answerStr === correctStr) {
+        if (correctList.length === 0) return;
+
+        let isCorrect = false;
+        if (Array.isArray(answer)) {
+          const normalizedAnswer = answer.map((a: any) =>
+            String(a).trim().toLowerCase()
+          );
+          if (correctList.length > 1) {
+            isCorrect =
+              normalizedAnswer.length === correctList.length &&
+              normalizedAnswer.every((a) => correctList.includes(a));
+          } else {
+            isCorrect = normalizedAnswer.includes(correctList[0]);
+          }
+        } else {
+          const normalizedAnswer = String(answer).trim().toLowerCase();
+          isCorrect = correctList.includes(normalizedAnswer);
+        }
+
+        if (isCorrect) {
           correct++;
         } else {
           wrong++;
@@ -1100,13 +1204,12 @@ export default function FormAnalyticsDashboard() {
       return date.toISOString().split("T")[0];
     }).reverse();
 
-    const maxCount = Math.max(
-      ...last7Days.map((date) => responseTrend[date] || 0),
-      1
+    const countData = last7Days.map((date) => responseTrend[date] || 0);
+    const maxCount = Math.max(...countData, 1);
+    const percentageData = countData.map((val) =>
+      Math.round((val / maxCount) * 100)
     );
-    const percentageData = last7Days.map((date) =>
-      Math.round(((responseTrend[date] || 0) / maxCount) * 100)
-    );
+    const totalLast7Days = countData.reduce((a, b) => a + b, 0);
 
     return {
       total,
@@ -1116,7 +1219,9 @@ export default function FormAnalyticsDashboard() {
       recentResponses,
       responseTrend,
       last7Days,
+      countData,
       percentageData,
+      totalLast7Days,
     };
   }, [filteredResponses]);
 
@@ -1923,141 +2028,190 @@ export default function FormAnalyticsDashboard() {
   }, [form, filteredResponses]);
 
   const OverallQualityPieChart = () => {
-    const data = {
+    const isQuizForm = overallStats.totalQuizQuestions > 0;
+    const hasQuizSubmissions = overallStats.totalCorrect + overallStats.totalWrong > 0;
+    const hasQualitySubmissions = totalPieChartData.counts.total > 0;
 
-      datasets: [
-        {
-          data: [totalPieChartData.yes, totalPieChartData.no, totalPieChartData.na],
-          backgroundColor: [
-            'rgba(34, 197, 94)', // Green for Yes
-            'rgba(239, 68, 68, 0.8)', // Red for No
-            'rgba(156, 163, 175, 0.8)' // Gray for N/A
+    const data = isQuizForm
+      ? {
+          labels: ["Correct", "Wrong"],
+          datasets: [
+            {
+              data: [overallStats.totalCorrect, overallStats.totalWrong],
+              backgroundColor: ["rgba(16, 185, 129, 0.9)", "rgba(244, 63, 94, 0.9)"],
+              borderColor: ["rgb(16, 185, 129)", "rgb(244, 63, 94)"],
+              borderWidth: 2,
+              hoverOffset: 12,
+            },
           ],
-          borderColor: [
-            'rgb(34, 197, 94)',
-            'rgb(239, 68, 68)',
-            'rgb(156, 163, 175)'
-          ],
-          borderWidth: 2,
-          hoverOffset: 15
         }
-      ]
-    };
+      : {
+          labels: [complianceLabels.yes, complianceLabels.no, complianceLabels.na],
+          datasets: [
+            {
+              data: [totalPieChartData.yes, totalPieChartData.no, totalPieChartData.na],
+              backgroundColor: [
+                "rgba(16, 185, 129, 0.9)",
+                "rgba(244, 63, 94, 0.9)",
+                "rgba(148, 163, 184, 0.8)",
+              ],
+              borderColor: [
+                "rgb(16, 185, 129)",
+                "rgb(244, 63, 94)",
+                "rgb(148, 163, 184)",
+              ],
+              borderWidth: 2,
+              hoverOffset: 12,
+            },
+          ],
+        };
 
     const options = {
       responsive: true,
       maintainAspectRatio: false,
       plugins: {
         datalabels: {
-          color: 'white'
+          color: "white",
+          font: { weight: "bold" as const, size: 11 },
+          formatter: (value: any, ctx: any) => {
+            const sum = ctx.dataset.data.reduce((a: number, b: number) => a + b, 0);
+            if (!sum || value === 0) return "";
+            return `${Math.round((value / sum) * 100)}%`;
+          },
         },
         legend: {
-          position: 'bottom',
+          position: "bottom" as const,
           labels: {
             color: document.documentElement.classList.contains("dark")
-              ? "#e5e7eb"
-              : "#374151",
-            font: {
-              size: 10
-            },
-            padding: 10
-          }
+              ? "#e2e8f0"
+              : "#334155",
+            font: { size: 11, weight: "bold" as const },
+            padding: 12,
+            usePointStyle: true,
+          },
         },
         tooltip: {
+          backgroundColor: "rgba(15, 23, 42, 0.9)",
+          titleColor: "#fff",
+          bodyColor: "#fff",
+          cornerRadius: 8,
+          padding: 10,
           callbacks: {
-            label: function (context) {
-              const label = context.label || '';
+            label: function (context: any) {
+              const label = context.label || "";
               const value = context.raw || 0;
-              const total = context.dataset.data.reduce((a, b) => a + b, 0);
+              const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0);
               const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-              return `${label}: ${value}% (${totalPieChartData.counts[label.toLowerCase()]} responses)`;
-            }
-          }
-        }
+              return ` ${label}: ${value} (${percentage}%)`;
+            },
+          },
+        },
       },
-      // DONUT CHART SPECIFIC OPTIONS
-      cutout: '60%', // This creates the donut hole - adjust percentage for thicker/thinner donut
+      cutout: "68%",
     };
 
+    const hasData = isQuizForm ? hasQuizSubmissions : hasQualitySubmissions;
+
     return (
-      <div className="p-6 bg-gradient-to-br from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 flex flex-col h-full rounded-xl border border-gray-200 dark:border-gray-700">
+      <div className="p-6 bg-white dark:bg-slate-900 flex flex-col h-full rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
         <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center">
-            <div className="p-2 bg-gradient-to-br from-purple-500 to-pink-600 rounded-lg mr-1.5">
-              <PieChart className="w-4 h-4 text-white" />
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-gradient-to-tr from-purple-600 to-indigo-600 rounded-xl text-white shadow-md shadow-purple-500/20">
+              <PieChart className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-primary-900 dark:text-white">
-                Overall Response Quality
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                {isQuizForm ? "Quiz Accuracy Distribution" : "Overall Quality Rating"}
               </h2>
-              <p className="text-xs text-primary-500 dark:text-primary-400">
-                Yes/No/N/A Distribution
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {isQuizForm
+                  ? `${overallStats.totalQuizQuestions} scored evaluation questions`
+                  : "Compliance distribution breakdown"}
               </p>
             </div>
           </div>
         </div>
 
-        <div className="flex-1 flex flex-col" id="overall-quality-chart">
-          {totalPieChartData.counts.total === 0 ? (
-            <div className="flex-1 flex items-center justify-center">
+        <div className="flex-1 flex flex-col justify-center" id="overall-quality-chart">
+          {!hasData ? (
+            <div className="flex-1 flex items-center justify-center py-10">
               <div className="text-center">
-                <PieChart className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
-                <p className="text-primary-500 dark:text-primary-400 font-medium">
-                  No quality data available
+                <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-2 text-slate-400">
+                  <PieChart className="w-6 h-6 opacity-60" />
+                </div>
+                <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  {isQuizForm ? "No Quiz Submissions Yet" : "No Quality Data Available"}
                 </p>
-                <p className="text-xs text-primary-400 dark:text-primary-500 mt-1">
-                  Will appear when sections have Yes/No/N/A questions
+                <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 max-w-xs">
+                  {isQuizForm
+                    ? "Evaluations and accuracy breakdown will appear as responses arrive."
+                    : "Will automatically populate when questions with quality ratings are answered."}
                 </p>
               </div>
             </div>
           ) : (
             <>
-              <div style={{ height: "220px" }} >
-                {/* Only change needed here - use Doughnut instead of Pie */}
+              <div className="relative" style={{ height: "200px" }}>
                 <Doughnut data={data} options={options} />
-              </div>
-
-              {/* Stats summary */}
-              <div className="mt-4 grid grid-cols-3 gap-4">
-                {/* Yes */}
-                <div className="text-center">
-                  <div className="text-sm font-bold text-green-600 dark:text-green-400">
-                    {totalPieChartData.yes}%
-                  </div>
-                  <div className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                    {complianceLabels.yes}
-                  </div>
-                  <div className="text-xs text-gray-600 dark:text-gray-500">
-                    ({totalPieChartData.counts.yes})
-                  </div>
-                </div>
-
-                {/* No */}
-                <div className="text-center">
-                  <div className="text-sm font-bold text-red-600 dark:text-red-400">
-                    {totalPieChartData.no}%
-                  </div>
-                  <div className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                    {complianceLabels.no}
-                  </div>
-                  <div className="text-xs text-gray-600 dark:text-gray-500">
-                    ({totalPieChartData.counts.no})
-                  </div>
-                </div>
-
-                {/* N/A */}
-                <div className="text-center">
-                  <div className="text-sm font-bold text-gray-600 dark:text-gray-400">
-                    {totalPieChartData.na}%
-                  </div>
-                  <div className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                    {complianceLabels.na}
-                  </div>
-                  <div className="text-xs text-gray-600 dark:text-gray-500">
-                    ({totalPieChartData.counts.na})
-                  </div>
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none pb-7">
+                  <span className="text-2xl font-black text-slate-900 dark:text-white">
+                    {isQuizForm
+                      ? `${overallStats.averageAccuracy}%`
+                      : `${totalPieChartData.yes}%`}
+                  </span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    {isQuizForm ? "Accuracy" : "Positive"}
+                  </span>
                 </div>
               </div>
+
+              {isQuizForm ? (
+                <div className="mt-4 grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <div className="text-center p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/40">
+                    <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                      {overallStats.totalCorrect} Correct
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                      Answers
+                    </div>
+                  </div>
+                  <div className="text-center p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-100 dark:border-rose-900/40">
+                    <div className="text-xs font-bold text-rose-700 dark:text-rose-400">
+                      {overallStats.totalWrong} Wrong
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                      Answers
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-4 grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <div className="text-center">
+                    <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                      {totalPieChartData.yes}%
+                    </div>
+                    <div className="text-[10px] font-medium text-slate-600 dark:text-slate-400">
+                      {complianceLabels.yes} ({totalPieChartData.counts.yes})
+                    </div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-xs font-bold text-rose-600 dark:text-rose-400">
+                      {totalPieChartData.no}%
+                    </div>
+                    <div className="text-[10px] font-medium text-slate-600 dark:text-slate-400">
+                      {complianceLabels.no} ({totalPieChartData.counts.no})
+                    </div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                      {totalPieChartData.na}%
+                    </div>
+                    <div className="text-[10px] font-medium text-slate-600 dark:text-slate-400">
+                      {complianceLabels.na} ({totalPieChartData.counts.na})
+                    </div>
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -2547,96 +2701,201 @@ export default function FormAnalyticsDashboard() {
   return (
 
 
-    <div className="px-4 py-3 space-y-3" id="analytics-scroll-container">
-      {/* Header with Tabs - Single Row */}
+    <div className="px-4 py-3 space-y-4" id="analytics-scroll-container">
+      {/* Header with Tabs - Modern Single Row */}
       {form && (
-      <div className="flex items-center justify-between gap-4 border-b border-gray-200 dark:border-gray-700">
-        <div>
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-            {form?.title || "Form"}
-          </h1>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-slate-200/80 dark:border-slate-800">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
+            <BarChart3 className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+              {form?.title || "Form Analytics"}
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Interactive reports, response distributions & performance metrics
+            </p>
+          </div>
         </div>
         
-        {/* Tabs - Center */}
-        <div className="flex items-center gap-1 flex-1 justify-center overflow-x-auto px-4">
+        {/* Modern Pill Tabs */}
+        <div className="flex items-center gap-1.5 overflow-x-auto p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200/60 dark:border-slate-700/60">
           <button
             onClick={() => setAnalyticsView("dashboard")}
-            className={`px-3 py-2.5 font-semibold transition-all duration-200 flex items-center gap-2 border-b-2 whitespace-nowrap text-sm ${analyticsView === "dashboard"
-              ? "text-blue-600 dark:text-blue-400 border-blue-600 dark:border-blue-400"
-              : "text-gray-600 dark:text-gray-400 border-transparent hover:text-gray-900 dark:hover:text-gray-200"
-              }`}
+            className={`px-3.5 py-1.5 font-bold rounded-xl transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs ${
+              analyticsView === "dashboard"
+                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            }`}
           >
-            <BarChart3 className="w-4 h-4" />
-            Dashboard
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>Dashboard</span>
           </button>
           <button
             onClick={() => setAnalyticsView("question")}
-            className={`px-3 py-2.5 font-semibold transition-all duration-200 flex items-center gap-2 border-b-2 whitespace-nowrap text-sm ${analyticsView === "question"
-              ? "text-blue-600 dark:text-blue-400 border-blue-600 dark:border-blue-400"
-              : "text-gray-600 dark:text-gray-400 border-transparent hover:text-gray-900 dark:hover:text-gray-200"
-              }`}
+            className={`px-3.5 py-1.5 font-bold rounded-xl transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs ${
+              analyticsView === "question"
+                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            }`}
           >
-            <BarChart3 className="w-4 h-4" />
-            Questions
+            <HelpCircle className="w-3.5 h-3.5" />
+            <span>Questions</span>
+            {quizQuestions.length > 0 && (
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                analyticsView === "question"
+                  ? "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400"
+                  : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+              }`}>
+                {quizQuestions.length}
+              </span>
+            )}
           </button>
           <button
             onClick={() => setAnalyticsView("section")}
-            className={`px-3 py-2.5 font-semibold transition-all duration-200 flex items-center gap-2 border-b-2 whitespace-nowrap text-sm ${analyticsView === "section"
-              ? "text-blue-600 dark:text-blue-400 border-blue-600 dark:border-blue-400"
-              : "text-gray-600 dark:text-gray-400 border-transparent hover:text-gray-900 dark:hover:text-gray-200"
-              }`}
+            className={`px-3.5 py-1.5 font-bold rounded-xl transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs ${
+              analyticsView === "section"
+                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            }`}
           >
-            <FileText className="w-4 h-4" />
-            Sections
+            <FileText className="w-3.5 h-3.5" />
+            <span>Sections</span>
           </button>
           <button
             onClick={() => setAnalyticsView("table")}
-            className={`px-3 py-2.5 font-semibold transition-all duration-200 flex items-center gap-2 border-b-2 whitespace-nowrap text-sm ${analyticsView === "table"
-              ? "text-blue-600 dark:text-blue-400 border-blue-600 dark:border-blue-400"
-              : "text-gray-600 dark:text-gray-400 border-transparent hover:text-gray-900 dark:hover:text-gray-200"
-              }`}
+            className={`px-3.5 py-1.5 font-bold rounded-xl transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs ${
+              analyticsView === "table"
+                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            }`}
           >
-            <Table className="w-4 h-4" />
-            Table
+            <Table className="w-3.5 h-3.5" />
+            <span>Table</span>
           </button>
           <button
             onClick={() => setAnalyticsView("responses")}
-            className={`px-3 py-2.5 font-semibold transition-all duration-200 flex items-center gap-2 border-b-2 whitespace-nowrap text-sm ${analyticsView === "responses"
-              ? "text-blue-600 dark:text-blue-400 border-blue-600 dark:border-blue-400"
-              : "text-gray-600 dark:text-gray-400 border-transparent hover:text-gray-900 dark:hover:text-gray-200"
-              }`}
+            className={`px-3.5 py-1.5 font-bold rounded-xl transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs ${
+              analyticsView === "responses"
+                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            }`}
           >
-            <Users className="w-4 h-4" />
-            Responses
+            <Users className="w-3.5 h-3.5" />
+            <span>Responses</span>
           </button>
           <button
             onClick={() => setAnalyticsView("comparison")}
-            className={`px-3 py-2.5 font-semibold transition-all duration-200 flex items-center gap-2 border-b-2 whitespace-nowrap text-sm ${analyticsView === "comparison"
-              ? "text-blue-600 dark:text-blue-400 border-blue-600 dark:border-blue-400"
-              : "text-gray-600 dark:text-gray-400 border-transparent hover:text-gray-900 dark:hover:text-gray-200"
-              }`}
+            className={`px-3.5 py-1.5 font-bold rounded-xl transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs ${
+              analyticsView === "comparison"
+                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            }`}
           >
-            <Users className="w-4 h-4" />
-            Comparison
+            <Users className="w-3.5 h-3.5" />
+            <span>Comparison</span>
           </button>
         </div>
         
-        {/* Right Side - Count and Actions */}
-        <div className="flex items-center gap-3 whitespace-nowrap">
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-            <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <div className="text-right">
-              <div className="text-base font-bold text-gray-900 dark:text-white">
-                {analytics.total}
+        {/* Right Side - Live Auto-Refresh & Actions */}
+        <div className="flex items-center gap-2 whitespace-nowrap self-end lg:self-auto flex-wrap">
+          {/* Live Auto-Refresh Pill & Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowRefreshMenu((prev) => !prev);
+              }}
+              className="flex items-center gap-2 px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm text-xs font-semibold transition-all"
+              title="Click to configure live auto-refresh frequency"
+            >
+              {autoRefreshInterval > 0 ? (
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+              ) : (
+                <span className="inline-flex rounded-full h-2 w-2 bg-slate-400"></span>
+              )}
+              <span>
+                {autoRefreshInterval > 0 ? `Live (${countdown}s)` : "Paused"}
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
+            </button>
+
+            {showRefreshMenu && (
+              <div
+                className="absolute right-0 mt-1.5 w-52 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl z-50 py-1.5 text-xs animate-in fade-in zoom-in-95 duration-100"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                  <span>Auto-Refresh Rate</span>
+                  <span className="text-[10px] text-slate-500">Live Polling</span>
+                </div>
+                {[
+                  { value: 10, label: "⚡ Every 10 seconds" },
+                  { value: 15, label: "⏱️ Every 15s (Default)" },
+                  { value: 30, label: "⏱️ Every 30 seconds" },
+                  { value: 60, label: "⏱️ Every 60 seconds" },
+                  { value: 0, label: "⏸️ Pause (Manual only)" },
+                ].map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => {
+                      setAutoRefreshInterval(opt.value);
+                      setCountdown(opt.value);
+                      setShowRefreshMenu(false);
+                    }}
+                    className={`w-full px-3 py-2 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors ${
+                      autoRefreshInterval === opt.value
+                        ? "text-blue-600 dark:text-blue-400 font-bold bg-blue-50/50 dark:bg-blue-950/30"
+                        : "text-slate-700 dark:text-slate-300"
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    {autoRefreshInterval === opt.value && (
+                      <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    )}
+                  </button>
+                ))}
               </div>
+            )}
+          </div>
+
+          {/* Manual Refresh Button */}
+          <button
+            type="button"
+            onClick={() => fetchData(true)}
+            disabled={isRefreshing}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm text-xs font-semibold transition-all active:scale-95 disabled:opacity-60"
+            title={`Last updated: ${lastUpdated.toLocaleTimeString()}`}
+          >
+            <RotateCw
+              className={`w-3.5 h-3.5 ${
+                isRefreshing ? "animate-spin text-blue-600" : ""
+              }`}
+            />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+
+          {/* Submissions Badge */}
+          <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 dark:bg-blue-950/60 rounded-xl border border-blue-200 dark:border-blue-900/60">
+            <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <div className="text-xs font-bold text-slate-900 dark:text-white">
+              {analytics.total} Submissions
             </div>
           </div>
+
+          {/* Filter Modal Trigger */}
           <button
             onClick={() => setShowFilterModal(true)}
-            className={`p-1.5 rounded transition-colors relative ${
+            className={`p-1.5 rounded-xl border transition-all relative ${
               appliedFilters.length > 0 
-                ? "text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 bg-indigo-50 dark:bg-indigo-900/20" 
-                : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                ? "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 border-indigo-200 dark:border-indigo-800" 
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-sm hover:bg-slate-50"
             }`}
             title="Advanced Filters"
           >
@@ -2644,24 +2903,28 @@ export default function FormAnalyticsDashboard() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
             </svg>
             {appliedFilters.length > 0 && (
-              <span className="absolute top-0 right-0 flex items-center justify-center w-4 h-4 text-xs font-bold text-white bg-red-500 rounded-full -translate-y-1 translate-x-1">
+              <span className="absolute top-0 right-0 flex items-center justify-center w-4 h-4 text-[10px] font-bold text-white bg-rose-500 rounded-full -translate-y-1 translate-x-1 shadow-sm">
                 {appliedFilters.length}
               </span>
             )}
           </button>
+
+          {/* PDF Download */}
           <button
             onClick={handleDownloadPDF}
-            className="flex items-center gap-2 px-2 py-1.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors"
-            title="Download as PDF"
+            className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl shadow-sm hover:bg-slate-50 transition-all"
+            title="Download as PDF Report"
           >
             <Download className="w-4 h-4" />
           </button>
+
+          {/* Back Button */}
           <button
             onClick={() => navigate(-1)}
-            className="p-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors"
+            className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl shadow-sm hover:bg-slate-50 transition-all"
             title="Go back"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -2672,120 +2935,232 @@ export default function FormAnalyticsDashboard() {
       {/* Dashboard View */}
       {analyticsView === "dashboard" && (
         <>
-          <div className="flex items-center justify-center py-4 sm:py-8 px-2 sm:px-4" id="summary-cards">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-8 w-full">
-            {/* Response Trend Chart - COMPACT */}
-            <div className="p-6 bg-gradient-to-br from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 flex flex-col rounded-xl border border-gray-200 dark:border-gray-700 shadow-lg hover:shadow-xl transition-shadow">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center">
-                <div className="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg mr-2">
-                  <BarChart3 className="w-4 h-4 text-white" />
+          {/* Executive KPI Bento Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-4">
+              <div className="h-12 w-12 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 shadow-inner">
+                <Users className="h-6 w-6" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  Total Submissions
                 </div>
-                <div>
-                  <h3 className="text-md font-bold text-primary-900 dark:text-white">
-                    Response Trend
-                  </h3>
-                  <p className="text-xs text-primary-500 dark:text-primary-400">
-                    Last 7 days
-                  </p>
+                <div className="text-2xl font-black text-slate-900 dark:text-white mt-0.5">
+                  {analytics.total}
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {analytics.verified} verified • {analytics.pending} pending
                 </div>
               </div>
             </div>
 
-            {Object.keys(analytics.responseTrend).length === 0 ? (
-              <div className="flex-1 flex items-center justify-center min-h-[280px]">
-                <div className="text-center">
-                  <div className="mb-2">
-                    <BarChart3 className="w-8 h-8 text-gray-300 dark:text-gray-600 mx-auto" />
-                  </div>
-                  <p className="text-sm text-primary-500 dark:text-primary-400 font-medium">
-                    No responses yet
-                  </p>
+            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-4">
+              <div className="h-12 w-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-inner">
+                <CheckCircle className="h-6 w-6" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  {overallStats.totalQuizQuestions > 0 ? "Quiz Accuracy" : "Quality Compliance"}
+                </div>
+                <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
+                  {overallStats.totalQuizQuestions > 0
+                    ? `${overallStats.averageAccuracy}%`
+                    : `${totalPieChartData.yes}%`}
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {overallStats.totalQuizQuestions > 0
+                    ? `${overallStats.totalCorrect} correct answers`
+                    : `${totalPieChartData.counts?.yes || 0} positive ratings`}
                 </div>
               </div>
-            ) : (
-              <div className="flex-1 flex flex-col">
-                <div style={{ height: "293px" }} id="response-trend-chart">
-                  <Line
-                    data={{
-                      labels: analytics.last7Days.map((date) =>
-                        new Date(date).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                        })
-                      ),
-                      datasets: [
-                        {
-                          label: "Responses %",
-                          data: analytics.percentageData,
-                          borderColor: "rgb(59, 130, 246)",
-                          backgroundColor: "rgba(59, 130, 246, 0.1)",
-                          fill: true,
-                          tension: 0.4,
-                          pointRadius: 4,
-                          pointHoverRadius: 6,
-                          pointBackgroundColor: "rgb(59, 130, 246)",
-                          pointBorderColor: "#fff",
-                          pointBorderWidth: 2,
-                          borderWidth: 2,
-                        },
-                      ],
-                    }}
-                    options={{
-                      responsive: true,
-                      maintainAspectRatio: false,
-                      plugins: {
-                        legend: {
-                          display: false,
-                        },
-                        tooltip: {
-                          backgroundColor: "rgba(0, 0, 0, 0.8)",
-                          titleColor: "#fff",
-                          bodyColor: "#fff",
-                          cornerRadius: 6,
-                          padding: 10,
-                          titleFont: { size: 11, weight: "bold" },
-                          bodyFont: { size: 11 },
-                          callbacks: {
-                            label: function (context) {
-                              return `${context.parsed.y}%`;
-                            },
-                          },
-                        },
-                      },
-                      scales: {
-                        y: {
-                          beginAtZero: true,
-                          max: 100,
-                          grid: {
-                            color: "rgba(0, 0, 0, 0.05)",
-                            drawBorder: false,
-                          },
-                          ticks: {
-                            color: "rgb(107, 114, 128)",
-                            font: { size: 10 },
-                            callback: function (value) {
-                              return value + "%";
-                            },
-                          },
-                        },
-                        x: {
-                          grid: {
-                            display: false,
-                            drawBorder: false,
-                          },
-                          ticks: {
-                            color: "rgb(107, 114, 128)",
-                            font: { size: 10 },
-                          },
-                        },
-                      },
-                    }}
-                  />
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-4">
+              <div className="h-12 w-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 shadow-inner">
+                <FileText className="h-6 w-6" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  Form Structure
+                </div>
+                <div className="text-2xl font-black text-slate-900 dark:text-white mt-0.5">
+                  {form?.sections?.length || 0}
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {quizQuestions.length} scored questions
                 </div>
               </div>
-            )}
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-4">
+              <div className="h-12 w-12 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 shadow-inner">
+                <MapPin className="h-6 w-6" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  Geographic Capture
+                </div>
+                <div className="text-2xl font-black text-slate-900 dark:text-white mt-0.5">
+                  {filteredResponses.filter(r => r.submissionMetadata?.capturedLocation?.latitude != null || r.submissionMetadata?.location?.city).length}
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {effectiveGlobalStats.filter(s => s.responseCount > 0).length} active organization(s)
+                </div>
+              </div>
+            </div>
           </div>
+
+          <div className="flex items-center justify-center py-4 sm:py-6" id="summary-cards">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 w-full">
+            {/* Response Trend Chart */}
+            <div className="p-6 bg-white dark:bg-slate-900 flex flex-col rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+              <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-xl text-white shadow-md shadow-blue-500/20">
+                    <BarChart3 className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Response Trend
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {analytics.totalLast7Days} submissions in past 7 days
+                    </p>
+                  </div>
+                </div>
+
+                {/* Metric toggle: Count vs Percentage */}
+                <div className="inline-flex rounded-xl p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setTrendMetric("count")}
+                    className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+                      trendMetric === "count"
+                        ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                  >
+                    Count (#)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTrendMetric("percentage")}
+                    className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+                      trendMetric === "percentage"
+                        ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                  >
+                    Ratio (%)
+                  </button>
+                </div>
+              </div>
+
+              {Object.keys(analytics.responseTrend).length === 0 ? (
+                <div className="flex-1 flex items-center justify-center min-h-[240px]">
+                  <div className="text-center">
+                    <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-2 text-slate-400">
+                      <BarChart3 className="w-6 h-6 opacity-60" />
+                    </div>
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      No Responses Recorded Yet
+                    </p>
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 max-w-xs">
+                      Daily submission volumes will automatically plot here as responses are submitted.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex-1 flex flex-col">
+                  <div style={{ height: "240px" }} id="response-trend-chart">
+                    <Line
+                      data={{
+                        labels: analytics.last7Days.map((date) =>
+                          new Date(date).toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                          })
+                        ),
+                        datasets: [
+                          {
+                            label: trendMetric === "count" ? "Submissions" : "Response Ratio %",
+                            data:
+                              trendMetric === "count"
+                                ? analytics.countData
+                                : analytics.percentageData,
+                            borderColor: "rgb(59, 130, 246)",
+                            backgroundColor: "rgba(59, 130, 246, 0.12)",
+                            fill: true,
+                            tension: 0.35,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            pointBackgroundColor: "rgb(59, 130, 246)",
+                            pointBorderColor: "#fff",
+                            pointBorderWidth: 2,
+                            borderWidth: 2.5,
+                          },
+                        ],
+                      }}
+                      options={{
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                          legend: {
+                            display: false,
+                          },
+                          tooltip: {
+                            backgroundColor: "rgba(15, 23, 42, 0.9)",
+                            titleColor: "#fff",
+                            bodyColor: "#fff",
+                            cornerRadius: 8,
+                            padding: 10,
+                            titleFont: { size: 11, weight: "bold" },
+                            bodyFont: { size: 11 },
+                            callbacks: {
+                              label: function (context) {
+                                return trendMetric === "count"
+                                  ? ` ${context.parsed.y} submissions`
+                                  : ` ${context.parsed.y}% volume`;
+                              },
+                            },
+                          },
+                        },
+                        scales: {
+                          y: {
+                            beginAtZero: true,
+                            ...(trendMetric === "percentage" ? { max: 100 } : {}),
+                            grid: {
+                              color: "rgba(148, 163, 184, 0.1)",
+                              drawBorder: false,
+                            },
+                            ticks: {
+                              color: "rgb(148, 163, 184)",
+                              font: { size: 10 },
+                              stepSize: trendMetric === "count" ? 1 : undefined,
+                              callback: function (value) {
+                                if (trendMetric === "percentage") return value + "%";
+                                if (Number.isInteger(value)) return value;
+                                return "";
+                              },
+                            },
+                          },
+                          x: {
+                            grid: {
+                              display: false,
+                              drawBorder: false,
+                            },
+                            ticks: {
+                              color: "rgb(148, 163, 184)",
+                              font: { size: 10 },
+                            },
+                          },
+                        },
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
 
           {/* Location Heatmap - Self-contained component */}
           <LocationHeatmap
