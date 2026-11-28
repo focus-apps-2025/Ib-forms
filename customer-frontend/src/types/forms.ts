@@ -9,27 +9,20 @@ export interface ShowWhen {
   questionId: string;
   value: string | number;
 }
+export type VehicleType = "2W_BIKE" | "2W_SCOOTER" | "3W";
+
 
 export interface Section {
   id: string;
   title: string;
   description?: string;
+  weightage?: number;
   nextSectionId?: string;
   questions: FollowUpQuestion[];
-  isSubsection?: boolean;
-  parentSectionId?: string;
-  weightage?: number;
+  linkedToOption?: string;
+  linkedToQuestionId?: string;
   merging?: string;
-  followUpConfig?: Record<
-    string,
-    {
-      hasFollowUp: boolean;
-      required: boolean;
-      linkedSectionId?: string;
-      linkedFormId?: string;
-      goToSection?: string;
-    }
-  >;
+  vehicleType?: VehicleType | string;
 }
 
 export interface FollowUpQuestion {
@@ -39,6 +32,8 @@ export interface FollowUpQuestion {
   required?: boolean;
   options?: string[];
   allowedFileTypes?: string[];
+  correctAnswer?: string; // Single correct answer (backward compatibility)
+  correctAnswers?: string[]; // Multiple correct answers
   gridOptions?: GridOption;
   min?: number;
   max?: number;
@@ -49,51 +44,45 @@ export interface FollowUpQuestion {
   parentId?: string;
   imageUrl?: string;
   description?: string;
+  suggestion?: string;
   trackResponseRank?: boolean;
   sectionId?: string;
   subParam1?: string;
   subParam2?: string;
   selectedHierarchyValues?: any;
   customHierarchy?: any;
-  followUpQuestions?: FollowUpQuestion[];
+  followUpQuestions?: FollowUpQuestion[]; // Support nested follow-ups
   branchingRules?: Array<{
     optionLabel: string;
     targetSectionId: string;
     isOtherOption?: boolean;
   }>;
-  followUpConfig?: Record<
-    string,
-    {
-      hasFollowUp: boolean;
-      required: boolean;
-      linkedFormId?: string;
-      linkedSectionId?: string;
-      goToSection?: string;
-    }
-  >;
+  vehicleType?: VehicleType | string;
+  requireFollowUp?: boolean; // Make follow-up mandatory for certain question types
 }
 
 export interface Question {
   id: string;
-  _id?: string;
   title: string;
   description: string;
   logoUrl?: string;
   imageUrl?: string;
   sections: Section[];
   followUpQuestions: FollowUpQuestion[];
-  followUpSections?: Section[];
-  followUpForms?: Array<{
-    _id: string;
-    id: string;
-    title: string;
-    description?: string;
-    linkedTo?: string;
-  }>;
   parentFormId?: string;
   parentFormTitle?: string;
   locationEnabled?: boolean;
   viewType?: "section-wise" | "question-wise";
+  vehicleType?: VehicleType | string;
+  followUpConfig?: Record<
+    string,
+    {
+      hasFollowUp: boolean;
+      required: boolean;
+      linkedSectionId?: string;
+      linkedFormId?: string;
+    }
+  >;
 }
 
 export interface Response {
@@ -101,23 +90,17 @@ export interface Response {
   questionId: string;
   answers: Record<string, any>;
   responseRanks?: Record<string, number>;
-  timestamp?: string;
-  fallbackTimestamp?: string;
+  timestamp: string;
   parentResponseId?: string;
-  inviteId?: string;
   assignedTo?: string;
   assignedAt?: string;
   verifiedBy?: string;
   verifiedAt?: string;
   status?: "pending" | "verified" | "rejected";
   notes?: string;
-  location?: {
-    latitude: number;
-    longitude: number;
-    accuracy?: number;
-    source?: "browser" | "ip" | "manual" | "unknown";
-    capturedAt?: string;
-    displayName?: string;
+  score?: {
+    correct: number;
+    total: number;
   };
   submissionMetadata?: {
     ipAddress?: string;
@@ -143,6 +126,7 @@ export interface Response {
       capturedAt?: string;
     };
     submittedAt?: string;
+    source?: string;
   };
 }
 

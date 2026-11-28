@@ -129,9 +129,12 @@ ResponseSchema.index({ tenantId: 1, questionId: 1, createdAt: -1 });
 ResponseSchema.index({ tenantId: 1, status: 1, createdAt: -1 });
 ResponseSchema.index({ tenantId: 1, createdAt: -1 });
 ResponseSchema.index({ questionId: 1, createdAt: -1 });
-ResponseSchema.index({ tenantId: 1, questionId: 1, isSectionSubmit: 1, createdAt: -1 });
+ResponseSchema.index({ questionId: 1, status: 1 });
+ResponseSchema.index({ questionId: 1, "submissionMetadata.location.city": 1 });
+ResponseSchema.index({ questionId: 1, "submissionMetadata.capturedLocation.city": 1 });
 ResponseSchema.index({ questionId: 1, isSectionSubmit: 1, createdAt: -1 });
 ResponseSchema.index({ questionId: 1, status: 1, createdAt: -1 });
+ResponseSchema.index({ tenantId: 1, questionId: 1, isSectionSubmit: 1, createdAt: -1 });
 
 const Response = mongoose.model('Response', ResponseSchema);
 

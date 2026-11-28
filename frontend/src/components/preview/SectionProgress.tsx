@@ -1,4 +1,5 @@
 import React from "react";
+import { useLanguage } from "../../context/LanguageContext";
 
 interface SectionProgressProps {
   currentSection: number;
@@ -25,6 +26,7 @@ export default function SectionProgress({
   originalSectionIndex,
   totalOriginalSections,
 }: SectionProgressProps) {
+  const { t } = useLanguage();
   const hasBranching = visitedCount !== undefined && totalCount !== undefined && visitedCount < totalCount;
   
   return (
@@ -63,26 +65,26 @@ export default function SectionProgress({
           <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
             {viewType === "question-wise" ? (
               <>
-                Section {(originalSectionIndex || 0) + 1} of {totalOriginalSections}
+                {t("Section")} {(originalSectionIndex || 0) + 1} {t("of")} {totalOriginalSections}
                 {totalQuestionsInSection !== undefined && totalQuestionsInSection > 0 && (
                   <span className="ml-2 text-blue-500 font-normal">
-                    ({sectionTitle}: {(questionIndex || 0) + 1}/{totalQuestionsInSection})
+                    ({sectionTitle ? t(sectionTitle) : ""}: {(questionIndex || 0) + 1}/{totalQuestionsInSection})
                   </span>
                 )}
               </>
             ) : (
-              <>Section {currentSection + 1} of {totalSections}</>
+              <>{t("Section")} {currentSection + 1} {t("of")} {totalSections}</>
             )}
           </p>
           <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-            {Math.round(((currentSection + 1) / totalSections) * 100)}% of your path
+            {Math.round(((currentSection + 1) / totalSections) * 100)}% {t("Completion")}
           </p>
         </div>
       </div>
       {!viewType || viewType !== "question-wise" ? (
         hasBranching && totalCount && (
           <p className="text-xs text-gray-500 dark:text-gray-500">
-            Branching: Showing {visitedCount} of {totalCount} available sections
+            {t("Branching: Showing")} {visitedCount} {t("of")} {totalCount} {t("available sections")}
           </p>
         )
       ) : null}

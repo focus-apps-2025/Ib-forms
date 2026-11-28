@@ -108,10 +108,11 @@ export function useFormAnalytics(formId: string) {
   return useApi(getFormAnalytics, !!formId);
 }
 
-export function useFormResponses(formId: string) {
+export function useFormResponses(formId: string, options?: { analytics?: boolean }) {
+  const defaultAnalytics = true; // Always fetch all responses for analytics dashboards
   const getFormResponses = useCallback(
-    () => apiClient.getFormResponses(formId),
-    [formId]
+    () => apiClient.getFormResponses(formId, { analytics: defaultAnalytics }),
+    [formId, options]
   );
   return useApi(getFormResponses, !!formId);
 }

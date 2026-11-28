@@ -1,0 +1,313 @@
+{
+    "id": "22ede566-0c19-42b7-9a56-a3673940d9ba",
+    "questionId": "fb2843f6-f642-41ae-b93e-f5985358f676",
+    "answers": {
+        "066c520d-ba44-44f9-b620-22f34c0d3f8a": "2026-11-20",
+        "54876514-8aee-474a-a04e-cf1aaaec31ba": "Sample SURVEYOR NAME",
+        "2f18deb8-bea3-47f9-9af8-79317114f18d": "Sample LOCATION",
+        "c214b778-cf22-474e-89f8-c3efc8c92bca": "Sample BRAND and MODEL",
+        "dd7c52a3-f687-44fe-93f7-d94b3854b115": "Sample VEHICLE CHASSIS No. (VIN No.)",
+        "5fdc3532-60bd-4f3d-a730-d9356ce05a4f": "Sample ODOMETER READING (Kms)",
+        "104f3db1-4898-4604-9600-40f6500e65ac": "New",
+        "db2b4788-5203-4559-81f5-c839eb35b9e5": "2026-11-20",
+        "36d4a76d-734a-4e6b-be58-bf862790980e": "Sample USER NAME",
+        "40587989-7999-48a6-a0e5-d7aae1484c09": "Sample USER AGE",
+        "41b9f9bc-b651-40c2-9913-4b93a4381365": "Less than 20",
+        "1aa7e744-d957-4971-9a83-5e00a8391f11": "Sample PROFESSION",
+        "30e4e8a2-83a7-4b6c-9ea4-a0543e1b6857": "Sample MOBILE NUMBER",
+        "5172a977-da54-4e77-942d-22951603a8c1": "Sample ALTERNATE NUMBER",
+        "eb115d35-dde5-40c6-bf67-2f6f5b2e100a": "OWN ",
+        "d6e57270-1130-47d5-9489-26d66ad1d4a6": "Passenger taxi    ",
+        "8fa03761-7164-4082-ae50-5e421f3c1365": "Sample MODEL YEAR OF YOUR VEHICLE",
+        "ba17ba71-74f5-4e11-a203-cf73c070e0bf": "Sample HOW LONG HAVE YOU BEEN USING THIS VEHICLE?",
+        "e2ef4ed3-bb55-4fb7-a938-e590a1c70b23": "Sample PREVIOUS VEHICLE USED \r\nBrand & Model",
+        "cc2a2ef9-7dc9-4c38-80b7-1662415b3732": "Sample HOW LONG DID YOU USE THE PREVIOUS VEHICLE? (Years)",
+        "a7102695-e51a-450e-856a-1cb21d33dbfd": "Yes",
+        "d7136179-eb8d-4047-8ab9-52147d797572": "Yes",
+        "1195e1de-5817-4aa9-889a-662f65a59fc1": "10😍",
+        "8e824b22-8dc4-44cd-befb-163f307cb017": "8🙂",
+        "07b221d9-4f8d-451d-8e15-3d65d675f026": "6🫤",
+        "0dde3655-e1f3-4765-b32c-478221d246b2": "Sample 3a. 1st (Q2 If given Score 7 to 10), why will you recommend your vehicle? (Give minimum three top reasons)",
+        "452661cd-dfe1-4664-9a55-e82101d95715": "Sample 3a. 2nd (Q2 If given Score 7 to 10), why will you recommend your vehicle? (Give minimum three top reasons)",
+        "eba252b6-7397-40ae-a4e0-eb8024643f70": "Sample 3a. 3rd(Q2 If given Score 7 to 10), why will you recommend your vehicle? (Give minimum three top reasons)",
+        "537f14df-ff44-44b9-ac66-1e0bbf2cff04": "Sample 3a. 4th (Q2 If given Score 7 to 10), why will you recommend your vehicle? (Give minimum three top reasons)",
+        "ffc91f72-3984-4d42-b4ca-2b01a63543ea": "Sample 3a. 5th (Q2 If given Score 7 to 10), why will you recommend your vehicle? (Give minimum three top reasons)",
+        "eb4fad3a-6677-4792-8560-deb51ac55fbc": "Sample 3b.1 Can you please tell us if there are any areas of dissatisfaction or improvements needed?",
+        "e7dc6411-3289-4ef3-9284-ef944b9b2efd": "Sample 3b.2 Can you please tell us if there are any areas of dissatisfaction or improvements needed?",
+        "405f18bc-6ab3-4b6d-9a18-6363cc327492": "Sample 3b.3 Can you please tell us if there are any areas of dissatisfaction or improvements needed?",
+        "2ad3453a-7ad2-4059-93cf-aa2402980b1c": "Sample 3b.4 Can you please tell us if there are any areas of dissatisfaction or improvements needed?",
+        "7fea9a37-3c4a-49ce-82bb-ed135490b7a6": "Sample 3b.5 Can you please tell us if there are any areas of dissatisfaction or improvements needed?",
+        "c3b529bb-fd3f-4f64-b8b5-41cc98d68dc7": "Sample 4.1 why will you not recommend your vehicle? (Give minimum three top reasons)",
+        "2ffeff7b-4592-4536-a57b-04cbc9879de4": "Sample 4.2 (Q2 If given Score 0 to 6), why will you not recommend your vehicle? (Give minimum three top reasons)",
+        "375c6cbf-bea0-42e0-823a-6d1181f8277b": "Sample 4.3 (Q2 If given Score 0 to 6), why will you not recommend your vehicle? (Give minimum three top reasons)",
+        "b38e6e55-9e13-40df-9fed-85289c48dce1": "Sample 4.4 (Q2 If given Score 0 to 6), why will you not recommend your vehicle? (Give minimum three top reasons)",
+        "14877388-d03b-4753-a249-98bcd4958569": "Sample 4.5 (Q2 If given Score 0 to 6), why will you not recommend your vehicle? (Give minimum three top reasons)",
+        "e646892c-a18c-435b-a596-6000483fc5d3": " Authorized Workshop",
+        "c6dcdda6-379d-48c3-86d2-198e94f6e99b": "Weekly once",
+        "8d165329-a4c0-4123-8933-988457ea3ae0": "< 500kms  ",
+        "c81bd300-3e47-42dc-afba-8c450407244b": "Yes",
+        "94721d78-5b26-4306-abf9-ab4b496d721e": "Yes",
+        "c55912ed-1111-4f1a-935f-00968c536619": "10",
+        "01bf90fc-f260-43c8-8564-a3bdfe8e7f81": "8",
+        "c4a921df-ba14-4346-84bb-7c4c866700ce": "6",
+        "4a46cbbb-45c5-4e96-9b8c-cfa81d18743b": "Sample Follow-up Question",
+        "b4c8c5e9-31c4-4fe4-b2f7-0930a56047ce": "Sample A3a. 1st (Q2 If given Score 7 to 10), Which experience do you like the most to recommend Workshop / Dealer? (Give minimum three top reasons)",
+        "e17cc569-faea-453e-b748-4df1691fdb8a": "Sample A3a. 2nd (Q2 If given Score 7 to 10), Which experience do you like the most to recommend Workshop / Dealer? (Give minimum three top reasons)",
+        "6fc3f8fe-7f51-495d-ba86-92ef58b057df": "Sample A3a. 3rd (Q2 If given Score 7 to 10), Which experience do you like the most to recommend Workshop / Dealer? (Give minimum three top reasons)",
+        "ce65229e-c06e-4cf7-84d4-ffe6e799aa4c": "Sample A3b. 1st (Q2 If given Score 7 to 10), Can you please tell us if there are any expectations or areas of improvement you wish to experience in your workshop visit for Service? (Give minimum three top reasons)",
+        "fe58f3a8-8f24-4d58-bb78-1110de53fe92": "Sample A3b. 2nd (Q2 If given Score 7 to 10), Can you please tell us if there are any expectations or areas of improvement you wish to experience in your workshop visit for Service? (Give minimum three top reasons)",
+        "92e8e927-5fda-403c-942d-7149c69b65a8": "Sample A3b. 3rd (Q2 If given Score 7 to 10), Can you please tell us if there are any expectations or areas of improvement you wish to experience in your workshop visit for Service? (Give minimum three top reasons)",
+        "f4daa601-e895-4895-8b4f-1c7d509fc15b": "Sample A4. 1st (Q2 If given Score 0 to 6), What are the main reasons for you have not recommend Workshop / Dealer? (Give minimum three top reasons)",
+        "720b9479-04f1-4fad-a10c-30eee7d1ffb7": "Sample A4. 2nd (Q2 If given Score 0 to 6), What are the main reasons for you have not recommend Workshop / Dealer? (Give minimum three top reasons)",
+        "0f82fb84-ef22-4867-bbe2-9558a7252bc7": "Sample A4. 3rd (Q2 If given Score 0 to 6), What are the main reasons for you have not recommend Workshop / Dealer? (Give minimum three top reasons)",
+        "32993075-51a0-40b8-ab78-e85ba343134a": "Yes",
+        "ea1a6fb0-3bfa-478c-9e99-9cc51a2ca00d": "Yes",
+        "8fbb15d8-cc0b-4d71-ac0e-edd3e9306e89": "Yes",
+        "c8c9350b-13e2-4d6d-a107-ed6266474fa4": "OK ",
+        "719d9151-ff96-47de-b9f3-c0601e86395c": "OK",
+        "b624bc73-f6c0-4281-b731-9eb362d0c88f": "Yes",
+        "3eb7abbb-6f6e-4fa7-9949-8f268aa4a88e": "Yes",
+        "6bc694af-9e64-42c6-8548-7eae7240c782": "Yes",
+        "79ca7208-ea3a-4500-bb58-c4e4f5cd4c74": "Ok",
+        "ffba7ef4-207c-4810-bbd9-c75fdc43ab47": "Yes",
+        "79dc4dc0-b0e8-4b36-8b0c-d361c2d92ef7": "Yes",
+        "bff9141a-cb50-42b1-993f-e69b49310b6d": "Yes",
+        "683230e7-9905-453f-8be1-286a949a6407": "Yes",
+        "8a6db423-25af-4054-ba5b-9685ff3cf06a": "Yes",
+        "f24fbb58-6216-4b80-9d2d-935efddc0c8c": "Yes",
+        "d8d84057-ef03-46c6-a5c5-6b292f527d76": "Best",
+        "e148869a-6393-4491-95c7-82312cf66063": "10",
+        "02e13c43-f67e-4f71-bb58-4fc411cdb190": "8",
+        "1921df70-d1f6-4907-b683-6bbcebff33c4": "1",
+        "b2fae4bd-f1d1-4b60-bd82-1767d87e04d1": "Sample B1. 1st. Reason for not choosing the Authorized Service Centers? (Give minimum three top reasons)",
+        "11440260-bc12-413b-9025-49c6fe917251": "Sample B1. 2nd Reason for not choosing the Authorized Service Centers? (Give minimum three top reasons)",
+        "404dc6ab-11f5-4e98-a449-b4cd1cc1fb7c": "Sample B1. 3rd Reason for not choosing the Authorized Service Centers? (Give minimum three top reasons)",
+        "d3773fda-c04d-4b8d-bc3d-b3949cc467ef": "Yes",
+        "a1401bbe-50a5-44a4-91e5-ffb5152e5df4": "10",
+        "d235ba13-1512-44d1-ae81-22411e1c7e9b": "8",
+        "00979762-563a-4124-a0b2-7809bd499854": "1",
+        "6041fddc-3985-462e-9cda-51ebd3f7a044": "Sample 1.C5. What is the primary reason for the above rating (in “Ques: C1”) you given for TVS Genuine Spare Parts?",
+        "c21bfead-574e-46b3-9e3b-bf2620658a28": "Sample 2.C5. What is the primary reason for the above rating (in “Ques: C1”) you given for TVS Genuine Spare Parts?",
+        "35c68976-e1ae-4bd9-916e-7185559b01ea": "Sample 3.C5. What is the primary reason for the above rating (in “Ques: C1”) you given for TVS Genuine Spare Parts?",
+        "ef7dc818-38fe-4c88-b8a9-3cdfd9e79766": "Sample 4.C5. What is the primary reason for the above rating (in “Ques: C1”) you given for TVS Genuine Spare Parts?",
+        "d4afb748-12dc-45b7-804c-34633dc46be9": "Sample 5.C5. What is the primary reason for the above rating (in “Ques: C1”) you given for TVS Genuine Spare Parts?",
+        "2458427c-69ae-4cec-a608-8db63ab28ce9": "https://d196xvstj956a9.cloudfront.net/focus_forms/response_images/response-1795149361040-0_39f8499d-bcc6-4437-8dc7-491a14b5444f.jpg",
+        "00153523-85fc-4720-9fa3-3491b5743f66": {
+            "level1": "Brake",
+            "level2": "Disc brake is good (applicable for Apache, Raider, Ntorq, Jupiter)",
+            "level3": "",
+            "level4": "",
+            "level5": "",
+            "level6": ""
+        },
+        "b8eaf3fc-b8f1-4e5e-8863-53fbea500c3d": {
+            "level1": "Engine",
+            "level2": "Durable Engine",
+            "level3": "",
+            "level4": "",
+            "level5": "",
+            "level6": ""
+        },
+        "09a3cecd-b927-45a9-8cda-8c18c7efb731": {
+            "level1": "Engine issues",
+            "level2": "Engine parts rust",
+            "level3": "Where is the rust and specify the location name?",
+            "level4": "",
+            "level5": "",
+            "level6": ""
+        },
+        "961733fb-69f9-4aa8-8954-05b00819b655": {
+            "level1": "Load",
+            "level2": "Good to carry heavy load",
+            "level3": "",
+            "level4": "",
+            "level5": "",
+            "level6": ""
+        },
+        "add39155-8d5f-4661-8b16-3f025c148a19": {
+            "level1": "Electrical",
+            "level2": "Headlight brightness is good",
+            "level3": "",
+            "level4": "",
+            "level5": "",
+            "level6": ""
+        },
+        "6a3ad537-8656-4a6b-963c-1fab3da7e9a2": {
+            "level1": "Engine issues",
+            "level2": "Engine parts rust",
+            "level3": "Where is the rust and specify the location name?",
+            "level4": "",
+            "level5": "",
+            "level6": ""
+        },
+        "4ea0f6b0-4f20-43b7-a362-d22cbe26a0b1": "https://d196xvstj956a9.cloudfront.net/focus_forms/response_images/response-1795149361043-1_13592c09-2b58-485a-a4c0-f339a0c93f90.jpg",
+        "b39c2aa5-b1e5-4ef6-a640-7f4870e39965": {
+            "level1": "Cable issues",
+            "level2": "Brake cable",
+            "level3": "What kind of issue?",
+            "level4": "less life",
+            "level5": "less than 1000km",
+            "level6": ""
+        },
+        "790c0f76-9553-4ce3-905c-6373b75214a3": "https://d196xvstj956a9.cloudfront.net/focus_forms/response_images/response-1795149361044-2_1beb7dc1-b7e7-4d76-8c06-5da669fd93e9.jpg",
+        "9cf12b5c-25cd-44b3-b121-e76d2374e34e": {
+            "level1": "Clutch issues",
+            "level2": "Clutch Noise",
+            "level3": "At what speed clutch noise is coming?",
+            "level4": "more than 50 kmph",
+            "level5": "",
+            "level6": ""
+        },
+        "3b29eaa8-30c2-4c21-877c-c1687136a94c": "https://d196xvstj956a9.cloudfront.net/focus_forms/response_images/response-1795149361045-3_6ab2778d-f6f4-466f-84fb-425cf98548f3.jpg",
+        "b7f26842-8942-4f6f-9f2e-2591b20b22b3": {
+            "level1": "Electrical issues",
+            "level2": "Horn",
+            "level3": "What kind of issue?",
+            "level4": "intermittent working",
+            "level5": "",
+            "level6": ""
+        },
+        "cb6c9f6a-1fc8-43e7-af25-b60c339b26eb": "https://d196xvstj956a9.cloudfront.net/focus_forms/response_images/response-1795149361046-4_003eba20-5a16-4169-8cab-ce1c28c8318d.jpg",
+        "2b8ad48a-842e-40b0-bf40-383748e7c390": {
+            "level1": "Gear issues",
+            "level2": "Not Coming to Neutral",
+            "level3": "What kind of issue?",
+            "level4": "indication not showing properly",
+            "level5": "",
+            "level6": ""
+        },
+        "d9256fb2-79d1-45c3-a40f-039ebc67dded": "https://d196xvstj956a9.cloudfront.net/focus_forms/response_images/response-1795149361046-5_badcdba5-77d8-4dfe-86ef-0ffd3c468ace.jpg",
+        "aa7a9027-3ef9-49f9-b267-5ff638632cc1": {
+            "level1": "Fuel related issue",
+            "level2": "Low fuel tank capacity",
+            "level3": "Usually how many Kms are Customer using daily?",
+            "level4": "150 - 200kms",
+            "level5": "Comparing with which competition model?",
+            "level6": ""
+        },
+        "865414a7-ec7d-43d6-9ba7-43eaec8dcb55": {
+            "level1": "Vehicle body parts issue",
+            "level2": "Panel issue",
+            "level3": "Which side is the issue?",
+            "level4": "LH side",
+            "level5": "damage",
+            "level6": ""
+        },
+        "a2747930-4f1b-4041-873b-bfd74de175c0": {
+            "level1": "Operating Hours",
+            "level2": "Before 09:00 AM Workshop Opening",
+            "level3": "",
+            "level4": "",
+            "level5": "",
+            "level6": ""
+        },
+        "11e73ca2-f514-47d4-a373-3a2af1da6dec": {
+            "level1": "Service Adviser Behavior",
+            "level2": "Not Groomed",
+            "level3": "",
+            "level4": "",
+            "level5": "",
+            "level6": ""
+        },
+        "e8456084-d707-4dff-9f54-08a79af8faf8": {
+            "level1": "Skilled Manpower",
+            "level2": "Technicians",
+            "level3": "",
+            "level4": "",
+            "level5": "",
+            "level6": ""
+        },
+        "cbbb0f0f-be11-4db8-a06b-e4803223ffe5": {
+            "level1": "Service Adviser Behavior",
+            "level2": "Not Groomed",
+            "level3": "",
+            "level4": "",
+            "level5": "",
+            "level6": ""
+        },
+        "da3bb69a-92fd-4de8-8756-07556c55bdd7": {
+            "level1": "May be",
+            "level2": "7",
+            "level3": "",
+            "level4": "",
+            "level5": "",
+            "level6": ""
+        },
+        "97d8170c-fb10-40e8-8266-0ec6ef445a29": {
+            "level1": "May be",
+            "level2": "8",
+            "level3": "",
+            "level4": "",
+            "level5": "",
+            "level6": ""
+        },
+        "a9f5cabe-2466-4c00-87a6-549bbb1d816c": {
+            "level1": "YES, Always",
+            "level2": "10",
+            "level3": "",
+            "level4": "",
+            "level5": "",
+            "level6": ""
+        },
+        "277a2f96-66e5-4008-9b77-9a89eb6a6b2d": {
+            "level1": "YES, Always",
+            "level2": "10",
+            "level3": "",
+            "level4": "",
+            "level5": "",
+            "level6": ""
+        }
+    },
+    "responseRanks": {},
+    "status": "pending",
+    "isSectionSubmit": false,
+    "sectionIndex": null,
+    "score": {
+        "correct": 0,
+        "total": 0
+    },
+    "inviteId": null,
+    "submissionMetadata": {
+        "ipAddress": "127.0.0.1",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+        "browser": "Edge",
+        "device": "Desktop",
+        "os": "Windows 10",
+        "location": {
+            "country": "Local/Private Network",
+            "countryCode": "XX",
+            "region": "N/A",
+            "city": "N/A",
+            "latitude": 12.94528189147073,
+            "longitude": 78.87536540572785,
+            "timezone": "UTC",
+            "isp": "Local Network"
+        },
+        "capturedLocation": {
+            "latitude": 12.94528189147073,
+            "longitude": 78.87536540572785,
+            "accuracy": 108,
+            "source": "browser",
+            "city": null,
+            "region": null,
+            "country": null,
+            "capturedAt": {
+                "$date": "2026-11-20T04:35:59.123Z"
+            }
+        },
+        "submittedAt": {
+            "$date": "2026-11-20T04:35:58.496Z"
+        },
+        "source": "internal"
+    },
+    "tenantId": {
+        "$oid": "6af43198d177b523258e9957"
+    },
+    "createdAt": {
+        "$date": "2026-11-20T04:36:03.102Z"
+    },
+    "updatedAt": {
+        "$date": "2026-11-20T04:36:03.102Z"
+    },
+    "__v": 0
+}

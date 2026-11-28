@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef, useTransition, useDeferredValue } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Users,
@@ -41,30 +41,71 @@ import {
 } from "chart.js";
 import { Line, Bar } from "react-chartjs-2";
 import { apiClient } from "../../api/client";
-import ResponseQuestion from "./ResponseQuestion";
-import SectionAnalytics from "./SectionAnalytics";
-import LocationHeatmap from "./LocationHeatmap";
 import CascadingFilterModal from "./CascadingFilterModal";
-import * as XLSX from "xlsx-js-style";
 import { isImageUrl } from "../../utils/answerTemplateUtils";
+import { useLanguage } from "../../context/LanguageContext";
+import { LanguageToggle } from "../common/LanguageToggle";
 import ImageLink from "../ImageLink";
 import FilePreview from "../FilePreview";
 import TableColumnFilter from "./TableColumnFilter";
 import { useTheme } from "../../context/ThemeContext";
 import { formatFullLocationDisplay } from "../../utils/locationUtils";
+import { buildTemplateMatrix } from "../../utils/templateExport";
+
+// Lazy-loaded heavy tab children to optimize initial bundle size & load time
+const ResponseQuestion = React.lazy(() => import("./ResponseQuestion"));
+const SectionAnalytics = React.lazy(() => import("./SectionAnalytics"));
+const LocationHeatmap = React.lazy(() => import("./LocationHeatmap"));
+const TemplateResponsesTable = React.lazy(() => import("./TemplateResponsesTable"));
+
+// Register ChartJS plugins safely once
+let chartJsRegistered = false;
+const ensureChartJsRegistered = () => {
+  if (!chartJsRegistered) {
+    ChartJS.register(
+      CategoryScale,
+      LinearScale,
+      BarElement,
+      PointElement,
+      LineElement,
+      Title,
+      Tooltip,
+      Legend,
+      Filler,
+      RadialLinearScale
+    );
+    chartJsRegistered = true;
+  }
+};
+ensureChartJsRegistered();
 
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  Filler
-);
+// --- AbortController for fetch cancellation ---
+const fetchAbortMap = new Map<string, AbortController>();
+
+const getAbortController = (id: string): AbortController => {
+  let ctrl = fetchAbortMap.get(id);
+  if (!ctrl || ctrl.signal.aborted) {
+    ctrl = new AbortController();
+    fetchAbortMap.set(id, ctrl);
+  }
+  return ctrl;
+};
+const useAbortableFetch = (id: string) => {
+  const abortCtrl = useRef(getAbortController(id));
+
+  const abort = useCallback(() => {
+    abortCtrl.current.abort();
+    abortCtrl.current = getAbortController(id);
+  }, [id]);
+
+  useEffect(() => {
+    return () => {
+      abort();
+    };
+  }, [abort]);
+};
+// --- End AbortController ---
 
 interface Response {
   _id?: string;
@@ -324,11 +365,8 @@ const getSectionStats = (section: Section, responses: Response[]) => {
   const mainQuestionsOnly = section.questions.filter(
     (q: any) => !q.parentId && !q.showWhen?.questionId
   );
-
-  console.log('Main questions found:', mainQuestionsOnly.length);
-  console.log('All questions in section:', section.questions.length);
-
   const mainQuestionCount = mainQuestionsOnly.length;
+
   let totalFollowUpCount = 0;
   let answeredMainQuestions = 0;
   let answeredFollowUpQuestions = 0;
@@ -679,11 +717,60 @@ const getSectionYesNoStats = (
 
 export default function FormAnalyticsDashboard() {
   const { darkMode } = useTheme();
+  const { t } = useLanguage();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  // SWR State Initialization from sessionStorage for INSTANT page navigation
+  const [serverAnalytics, setServerAnalytics] = useState<any>(() => {
+    if (!id) return null;
+    try {
+      const item = sessionStorage.getItem(`focusforms_analytics_${id}`);
+      return item ? JSON.parse(item) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [form, setForm] = useState<Form | null>(() => {
+    if (!id) return null;
+    try {
+      const item = sessionStorage.getItem(`focusforms_form_${id}`);
+      if (item) {
+        const parsed = JSON.parse(item);
+        return parsed?.form || parsed;
+      }
+    } catch { }
+    return null;
+  });
+
+  const [loading, setLoading] = useState<boolean>(() => {
+    if (!id) return true;
+    try {
+      const hasAnalytics = sessionStorage.getItem(`focusforms_analytics_${id}`);
+      const hasForm = sessionStorage.getItem(`focusforms_form_${id}`);
+      // Show spinner until both form definition and analytics are available
+      return !hasAnalytics || !hasForm;
+    } catch {
+      return true;
+    }
+  });
+
   const [responses, setResponses] = useState<Response[]>([]);
-  const [form, setForm] = useState<Form | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [responsesLoading, setResponsesLoading] = useState(false);
+  const [responsesPage, setResponsesPage] = useState<number>(1);
+  const [responsesTotalPages, setResponsesTotalPages] = useState<number>(1);
+  const [responsesTotalCount, setResponsesTotalCount] = useState<number>(0);
+  const [responsesPageLoading, setResponsesPageLoading] = useState<boolean>(false);
+
+  // Transition deferral for non-critical dashboard charts
+  const [showCharts, setShowCharts] = useState(false);
+  const [, startChartTransition] = useTransition();
+
+  useEffect(() => {
+    startChartTransition(() => {
+      setShowCharts(true);
+    });
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [autoOpenSectionId, setAutoOpenSectionId] = useState<string | null>(null);
   const [analyticsView, setAnalyticsView] = useState<"question" | "section" | "table" | "responses" | "dashboard" | "comparison">(
@@ -739,6 +826,84 @@ export default function FormAnalyticsDashboard() {
   const [comparisonViewMode, setComparisonViewMode] = useState<"dashboard" | "responses">("dashboard");
   const [globalStats, setGlobalStats] = useState<any[]>([]);
 
+  // Timer ref to defer setLoading(false) so React 18 batches don't swallow the loading state
+  const loadingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Tracks when loading started so we can enforce a minimum loading duration
+  // and prevent the error from flashing before the spinner is visible
+  const loadStartTime = useRef<number>(0);
+
+  const filteredResponses = useMemo(() => {
+    const hasDate = dateFilter.type !== 'all';
+    const hasLoc = locationFilter.length > 0;
+    const cascEntries = Object.entries(cascadingFilters).filter(([, a]) => a.length > 0);
+    const hasCasc = cascEntries.length > 0;
+    const colEntries = Object.entries(columnFilters).filter(([, v]) => v !== null && v.length > 0);
+    const hasCol = colEntries.length > 0;
+
+    if (!hasDate && !hasLoc && !hasCasc && !hasCol) {
+      return responses;
+    }
+
+    const dateStart = dateFilter.startDate;
+    const dateEnd = dateFilter.endDate;
+
+    return responses.filter((response) => {
+      // 1. Date
+      if (hasDate) {
+        const ts = getResponseTimestamp(response);
+        if (!ts) return false;
+        const d = ts.slice(0, 10);
+        if (dateFilter.type === 'single' && dateStart && d !== dateStart) return false;
+        if (dateFilter.type === 'range' && dateStart && dateEnd && (d < dateStart || d > dateEnd)) return false;
+      }
+
+      // 2. Location
+      if (hasLoc) {
+        const meta = response.submissionMetadata?.location;
+        if (!meta) return false;
+        const city = meta.city || '';
+        const country = meta.country || '';
+        const locStr = city && country ? `${city}, ${country}` : country || 'Unknown';
+        if (!locationFilter.includes(locStr)) return false;
+      }
+
+      // 3. Cascading
+      if (hasCasc) {
+        for (const [qId, selected] of cascEntries) {
+          const answer = response.answers[qId];
+          if (answer == null) return false;
+          const lower = selected.map(s => s.toLowerCase());
+          if (Array.isArray(answer)) {
+            if (!answer.some(item => lower.includes(String(item).toLowerCase()))) return false;
+          } else {
+            if (!lower.includes(String(answer).toLowerCase())) return false;
+          }
+        }
+      }
+
+      // 4. Column filters
+      if (hasCol) {
+        for (const [qId, selected] of colEntries) {
+          const answer = response.answers[qId];
+          if (answer == null) {
+            if (!selected.includes("")) return false;
+            continue;
+          }
+          const lower = selected.map(s => s.toLowerCase());
+          if (Array.isArray(answer)) {
+            if (!answer.some(item => lower.includes(String(item).trim().toLowerCase()))) return false;
+          } else {
+            if (!lower.includes(String(answer).trim().toLowerCase())) return false;
+          }
+        }
+      }
+
+      return true;
+    });
+  }, [responses, cascadingFilters, dateFilter, locationFilter, columnFilters]);
+
+  const deferredResponses = useDeferredValue(filteredResponses);
+
   // Auto-refresh and live polling states
   const [autoRefreshInterval, setAutoRefreshInterval] = useState<number>(15); // in seconds (0 = paused)
   const [countdown, setCountdown] = useState<number>(15);
@@ -750,17 +915,17 @@ export default function FormAnalyticsDashboard() {
   const complianceLabels = useMemo(() => {
     const defaultLabels = { yes: "Yes", no: "No", na: "N/A" };
     let labels = { ...defaultLabels };
-    
+
     if (form?.sections) {
       for (const section of form.sections) {
         if (section.questions) {
           for (const question of section.questions) {
             if (question.type === "yesNoNA" && question.options && question.options.length >= 2) {
-              const hasCustomLabels = 
-                question.options[0] !== "Yes" || 
-                question.options[1] !== "No" || 
+              const hasCustomLabels =
+                question.options[0] !== "Yes" ||
+                question.options[1] !== "No" ||
                 (question.options[2] && question.options[2] !== "N/A");
-              
+
               if (hasCustomLabels) {
                 return {
                   yes: question.options[0] || "Yes",
@@ -768,11 +933,13 @@ export default function FormAnalyticsDashboard() {
                   na: question.options[2] || "N/A"
                 };
               }
-              
+
               if (labels.yes === "Yes") {
-                labels.yes = question.options[0] || "Yes";
-                labels.no = question.options[1] || "No";
-                labels.na = question.options[2] || "N/A";
+                labels = {
+                  yes: question.options[0] || "Yes",
+                  no: question.options[1] || "No",
+                  na: question.options[2] || "N/A",
+                };
               }
             }
           }
@@ -782,66 +949,159 @@ export default function FormAnalyticsDashboard() {
     return labels;
   }, [form]);
 
+  const serverAnalyticsRef = useRef(serverAnalytics);
+  const formRef = useRef(form);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => { serverAnalyticsRef.current = serverAnalytics; }, [serverAnalytics]);
+  useEffect(() => { formRef.current = form; }, [form]);
+
   const fetchData = useCallback(
     async (isSilent: boolean = false) => {
       if (!id) return;
 
+      const requestId = ++requestIdRef.current;
+      const isLatest = () => requestId === requestIdRef.current;
+
+      getAbortController(id).abort();
+      const ctrl = getAbortController(id);
+
       try {
-        if (!isSilent) {
+        if (isSilent) setIsRefreshing(true);
+        else {
+          // Always show the blocking spinner on non-silent fetches so the user
+          // never sees an error before the loading state has a chance to render.
           setLoading(true);
-        } else {
-          setIsRefreshing(true);
+          loadStartTime.current = Date.now();
         }
         setError(null);
 
-        // Fetch form details, responses, and global stats in parallel (split loading)
-        const [formData, responsesData] = await Promise.all([
-          apiClient.getForm(id),
-          apiClient.getFormResponses(id).catch((err) => {
-            console.error("Failed to load form responses:", err);
-            return { responses: [] };
+        const activeFilters: Record<string, any> = {};
+        if (dateFilter.type !== "all" && dateFilter.startDate) {
+          activeFilters.startDate = dateFilter.startDate;
+          if (dateFilter.type === "range" && dateFilter.endDate) {
+            activeFilters.endDate = dateFilter.endDate;
+          }
+        }
+        if (locationFilter.length > 0) activeFilters.locations = locationFilter.join(",");
+        const statusFilter = appliedFilters.find((f) => f.id === "status")?.value;
+        if (statusFilter && statusFilter !== "all") activeFilters.status = statusFilter;
+
+        const [formData, analyticsData] = await Promise.all([
+          (async () => {
+            try {
+              return await apiClient.getForm(id, { signal: ctrl.signal });
+            } catch (err: any) {
+              if (ctrl.signal.aborted) return null;
+              await new Promise((r) => setTimeout(r, 300));
+              return apiClient.getForm(id, { signal: ctrl.signal }).catch(() => null);
+            }
+          })(),
+          apiClient.getFormAnalytics(id, activeFilters, { signal: ctrl.signal }).catch((err) => {
+            if (err?.name !== "AbortError") console.error("Analytics load failed:", err);
+            return null;
           }),
         ]);
 
+        // A newer request replaced this one -> ignore its result completely
+        if (!isLatest() || ctrl.signal.aborted) return;
+
         if (formData?.form) {
+          setError(null);
           setForm(formData.form);
-          if (formData.form.sections && formData.form.sections.length > 0) {
+          try {
+            sessionStorage.setItem(`focusforms_form_${id}`, JSON.stringify(formData.form));
+          } catch { }
+          if (formData.form.sections?.length) {
             setSelectedResponsesSectionIds((prev) =>
-              prev.length > 0
-                ? prev
-                : formData.form.sections.map((s: Section) => s.id)
+              prev.length ? prev : formData.form.sections.map((s: Section) => s.id)
             );
           }
+        } else if (!formRef.current) {
+          setError("Failed to load form. Please try again.");
         }
-        setResponses(responsesData.responses || []);
-        setLastUpdated(new Date());
 
-        if (formData?.form?.isGlobal) {
-          apiClient
-            .getGlobalFormStats(formData.form._id || formData.form.id || id)
-            .then((statsRes) => {
-              if (statsRes?.stats) setGlobalStats(statsRes.stats);
-            })
-            .catch((statErr) => {
-              console.warn("Failed to load global form stats:", statErr);
-            });
-        }
-      } catch (err) {
-        console.error("Error fetching analytics data:", err);
-        if (!isSilent) {
-          setError(
-            err instanceof Error ? err.message : "Failed to load analytics"
+        if (analyticsData) {
+          setServerAnalytics(analyticsData);
+          try {
+            sessionStorage.setItem(`focusforms_analytics_${id}`, JSON.stringify(analyticsData));
+          } catch { }
+          setLastUpdated(
+            analyticsData.summary?.lastUpdated
+              ? new Date(analyticsData.summary.lastUpdated)
+              : new Date()
           );
+          if (analyticsData.globalStats?.length) setGlobalStats(analyticsData.globalStats);
+        }
+        setFormLoading(false);
+      } catch (err: any) {
+        if (err?.name === "AbortError") return;
+        console.error("Error fetching analytics data:", err);
+        if (!isSilent && isLatest() && !serverAnalyticsRef.current) {
+          setError(err?.message || "Failed to load analytics");
         }
       } finally {
-        if (!isSilent) {
-          setLoading(false);
-        } else {
+        // Stale requests must NOT touch loading state
+        if (isLatest()) {
           setIsRefreshing(false);
+          if (loadingTimer.current) {
+            clearTimeout(loadingTimer.current);
+          }
+          // Enforce a minimum loading duration (500ms) so the spinner is visible
+          // before the error state can replace it. Defer so React 18 can render
+          // the loading=true state before hiding it.
+          const elapsed = Date.now() - loadStartTime.current;
+          const minLoadDelay = Math.max(0, 500 - elapsed);
+          loadingTimer.current = setTimeout(() => {
+            setLoading(false);
+            loadingTimer.current = null;
+          }, minLoadDelay);
         }
       }
     },
-    [id]
+    [id, dateFilter, locationFilter, appliedFilters] // serverAnalytics removed
+  );
+
+  // Paginated responses fetcher for Responses tab
+  const fetchResponsesPage = useCallback(
+    async (pageToLoad: number, isSilent: boolean = false) => {
+      if (!id) return;
+      try {
+        if (!isSilent) setResponsesPageLoading(true);
+        const res = await apiClient.getFormResponses(id, {
+          page: pageToLoad,
+          limit: 50,
+          filters: {
+            status: appliedFilters.find((f) => f.id === "status")?.value,
+            startDate: dateFilter.startDate,
+            endDate: dateFilter.endDate,
+            locations: locationFilter.join(","),
+          },
+        });
+        if (res?.responses) {
+          setResponses(res.responses);
+          setResponsesPage(pageToLoad);
+          const totalCount =
+            res.total ??
+            res.pagination?.totalResponses ??
+            res.pagination?.total ??
+            res.responses.length;
+          setResponsesTotalCount(totalCount);
+          const pages =
+            res.pages ??
+            res.pagination?.totalPages ??
+            Math.ceil(totalCount / 50) ??
+            1;
+          setResponsesTotalPages(pages);
+          setResponsesLoading(false);
+        }
+      } catch (err) {
+        console.error("Failed to load paginated responses:", err);
+      } finally {
+        setResponsesPageLoading(false);
+      }
+    },
+    [id, appliedFilters, dateFilter, locationFilter]
   );
 
   // Initial fetch
@@ -849,13 +1109,25 @@ export default function FormAnalyticsDashboard() {
     fetchData(false);
   }, [fetchData]);
 
-  // Auto-refresh countdown & polling effect
+  // Lazy fetch responses when responses tab is active
+  useEffect(() => {
+    if (analyticsView === "responses") {
+      fetchResponsesPage(responsesPage);
+    }
+  }, [analyticsView, responsesPage, fetchResponsesPage]);
+
+  // Debounced auto-refresh countdown & polling effect: skips when tab hidden or fetch in flight
   useEffect(() => {
     if (autoRefreshInterval <= 0) return;
 
     setCountdown(autoRefreshInterval);
 
     const timer = setInterval(() => {
+      // Guard: skip polling when document is hidden or fetch in flight
+      if (document.visibilityState !== "visible" || isRefreshing || loading) {
+        return;
+      }
+
       setCountdown((prev) => {
         if (prev <= 1) {
           fetchData(true);
@@ -866,20 +1138,23 @@ export default function FormAnalyticsDashboard() {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [autoRefreshInterval, fetchData]);
+  }, [autoRefreshInterval, fetchData, isRefreshing, loading]);
 
-  // Tab visibility: silent sync when user switches back to browser tab
+  // Tab visibility: silent sync only if interval passed and tab was backgrounded
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
-        fetchData(true);
+        const elapsed = (Date.now() - lastUpdated.getTime()) / 1000;
+        if (elapsed >= Math.max(15, autoRefreshInterval) && !isRefreshing && !loading) {
+          fetchData(true);
+        }
       }
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [fetchData]);
+  }, [fetchData, lastUpdated, autoRefreshInterval, isRefreshing, loading]);
 
   // Click-outside listener for refresh dropdown menu
   useEffect(() => {
@@ -888,6 +1163,15 @@ export default function FormAnalyticsDashboard() {
     window.addEventListener("click", handleOutsideClick);
     return () => window.removeEventListener("click", handleOutsideClick);
   }, [showRefreshMenu]);
+
+  // Cleanup loading timer on unmount
+  useEffect(() => {
+    return () => {
+      if (loadingTimer.current) {
+        clearTimeout(loadingTimer.current);
+      }
+    };
+  }, []);
 
   // Add this useEffect to update selectedQuestion
   useEffect(() => {
@@ -901,9 +1185,6 @@ export default function FormAnalyticsDashboard() {
     const foundQuestion = firstSection.questions?.find(
       (q: any) => q.id === selectedQuestionId
     );
-
-    console.log('Found question:', foundQuestion); // For debugging
-    console.log('Question options:', foundQuestion?.options); // For debugging
 
     setSelectedQuestion(foundQuestion || null);
   }, [selectedQuestionId, form]);
@@ -926,6 +1207,43 @@ export default function FormAnalyticsDashboard() {
     });
     return Array.from(locations).sort();
   }, [responses]);
+
+  const noFiltersActive = useMemo(() => {
+    return !appliedFilters.length && !cascadingFilters.length && dateFilter.type === 'all' && dateFilter.startDate === '' && dateFilter.endDate === '' && locationFilter.length === 0 && Object.keys(columnFilters).length === 0;
+  }, [appliedFilters, cascadingFilters, dateFilter, locationFilter, columnFilters]);
+
+  const answerCountsByQuestion = useMemo(() => {
+    const questionIdToAnswerCount = new Map<string, Map<string, number>>();
+    responses.forEach((response) => {
+      if (!response.answers) return;
+      const qIds = new Set<string>();
+      // Collect all question IDs from the form sections
+      if (form?.sections) {
+        form.sections.forEach((section) => {
+          if (section.questions) {
+            section.questions.forEach((q: any) => {
+              qIds.add(q.id);
+              if (q.followUpQuestions) {
+                q.followUpQuestions.forEach((fq: any) => qIds.add(fq.id));
+              }
+            });
+          }
+        });
+      }
+      // Count answers for questions that exist in this response
+      qIds.forEach((qId) => {
+        const answer = response.answers?.[qId];
+        if (answer === null || answer === undefined) return;
+        const answerStr = String(answer).trim();
+        if (!answerStr) return;
+        const qMap = questionIdToAnswerCount.get(qId) || new Map();
+        const currentCount = qMap.get(answerStr) || 0;
+        qMap.set(answerStr, currentCount + 1);
+        questionIdToAnswerCount.set(qId, qMap);
+      });
+    });
+    return questionIdToAnswerCount;
+  }, [responses, form]);
 
   const quizQuestions = useMemo(() => {
     if (!form?.sections) return [];
@@ -962,18 +1280,12 @@ export default function FormAnalyticsDashboard() {
   const effectiveGlobalStats = useMemo(() => {
     const map = new Map<string, any>();
 
-    // 1. Initialize from API globalStats
-    (globalStats || []).forEach((s) => {
-      const key = s.tenantId ? String(s.tenantId) : "unassigned";
-      map.set(key, { ...s, responseCount: s.responseCount || 0 });
-    });
-
-    // 2. Count loaded responses dynamically
-    (responses || []).forEach((r) => {
+    // Pre-count per tenant in ONE pass
+    const tenantCounts = new Map<string, { count: number; lastResponse?: string; meta?: any }>();
+    for (const r of responses) {
       let tidStr = "unassigned";
       let cName = "General / Direct";
       let tName = "General / Direct";
-
       if (r.tenantId) {
         if (typeof r.tenantId === "object" && r.tenantId._id) {
           tidStr = String(r.tenantId._id);
@@ -983,40 +1295,35 @@ export default function FormAnalyticsDashboard() {
           tidStr = String(r.tenantId);
         }
       }
-
-      if (!map.has(tidStr)) {
-        map.set(tidStr, {
-          tenantId: tidStr === "unassigned" ? null : tidStr,
-          tenantName: tName,
-          companyName: cName,
-          responseCount: 0,
-          lastResponse: r.createdAt,
-        });
+      const entry = tenantCounts.get(tidStr) || { count: 0 };
+      entry.count += 1;
+      if (!entry.lastResponse || (r.createdAt && r.createdAt > entry.lastResponse)) {
+        entry.lastResponse = r.createdAt;
       }
+      entry.meta = { tenantId: tidStr === "unassigned" ? null : tidStr, tenantName: tName, companyName: cName };
+      tenantCounts.set(tidStr, entry);
+    }
 
-      const item = map.get(tidStr);
+    // Seed with API stats
+    (globalStats || []).forEach((s) => {
+      const key = s.tenantId ? String(s.tenantId) : "unassigned";
+      map.set(key, { ...s, responseCount: s.responseCount || 0 });
+    });
 
-      const countInArray = responses.filter((resp) => {
-        const respTid = resp.tenantId
-          ? typeof resp.tenantId === "object"
-            ? String(resp.tenantId._id)
-            : String(resp.tenantId)
-          : "unassigned";
-        return respTid === tidStr;
-      }).length;
-
-      if (item.responseCount < countInArray) {
-        item.responseCount = countInArray;
-      }
-      if (!item.lastResponse && r.createdAt) {
-        item.lastResponse = r.createdAt;
+    // Merge
+    tenantCounts.forEach((v, key) => {
+      const existing = map.get(key);
+      if (existing) {
+        existing.responseCount = Math.max(existing.responseCount, v.count);
+        if (!existing.lastResponse) existing.lastResponse = v.lastResponse;
+      } else {
+        map.set(key, { ...v.meta, responseCount: v.count, lastResponse: v.lastResponse });
       }
     });
 
     return Array.from(map.values()).sort((a, b) => b.responseCount - a.responseCount);
   }, [globalStats, responses]);
-
-  const calculateScores = (response: Response) => {
+  const calculateScores = useCallback((response: Response) => {
     let correct = 0;
     let wrong = 0;
 
@@ -1028,12 +1335,12 @@ export default function FormAnalyticsDashboard() {
           Array.isArray(q.correctAnswers) && q.correctAnswers.length > 0
             ? q.correctAnswers.map((c: any) => String(c).trim().toLowerCase())
             : Array.isArray(q.correctAnswer)
-            ? q.correctAnswer.map((c: any) => String(c).trim().toLowerCase())
-            : q.correctAnswer !== undefined &&
-              q.correctAnswer !== null &&
-              String(q.correctAnswer).trim() !== ""
-            ? [String(q.correctAnswer).trim().toLowerCase()]
-            : [];
+              ? q.correctAnswer.map((c: any) => String(c).trim().toLowerCase())
+              : q.correctAnswer !== undefined &&
+                q.correctAnswer !== null &&
+                String(q.correctAnswer).trim() !== ""
+                ? [String(q.correctAnswer).trim().toLowerCase()]
+                : [];
 
         if (correctList.length === 0) return;
 
@@ -1063,119 +1370,39 @@ export default function FormAnalyticsDashboard() {
     });
 
     return { correct, wrong };
-  };
-
-  const filteredResponses = useMemo(() => {
-    let result = responses;
-
-    // 1. Date Filter
-    if (dateFilter.type !== 'all') {
-      result = result.filter((response) => {
-        const timestamp = getResponseTimestamp(response);
-        if (!timestamp) return false;
-        const responseDate = new Date(timestamp).toISOString().split('T')[0];
-
-        if (dateFilter.type === 'single' && dateFilter.startDate) {
-          return responseDate === dateFilter.startDate;
-        } else if (dateFilter.type === 'range' && dateFilter.startDate && dateFilter.endDate) {
-          return responseDate >= dateFilter.startDate && responseDate <= dateFilter.endDate;
-        }
-        return true;
-      });
-    }
-
-    // 2. Location Filter
-    if (locationFilter.length > 0) {
-      result = result.filter((response) => {
-        const meta = response.submissionMetadata?.location;
-        if (!meta) return false;
-        
-        const city = meta.city || '';
-        const country = meta.country || '';
-        const locationStr = city && country ? `${city}, ${country}` : country || 'Unknown';
-        
-        return locationFilter.includes(locationStr);
-      });
-    }
-
-    // 3. Cascading Question Filters
-    const cascadingFiltersArray = Object.entries(cascadingFilters).filter(
-      ([_, answers]) => answers.length > 0
-    );
-
-    if (cascadingFiltersArray.length > 0) {
-      result = result.filter((response) => {
-        return cascadingFiltersArray.every(([questionId, selectedAnswers]) => {
-          const answer = response.answers[questionId];
-          if (!answer) return false;
-
-          // Handle different answer types
-          if (Array.isArray(answer)) {
-            return answer.some((item) => 
-              selectedAnswers.some((selectedAnswer) => 
-                String(item).toLowerCase() === selectedAnswer.toLowerCase()
-              )
-            );
-          }
-          return selectedAnswers.some((selectedAnswer) => 
-            String(answer).toLowerCase() === selectedAnswer.toLowerCase()
-          );
-        });
-      });
-    }
-
-    // 4. Column Filters (Excel-like filtering)
-    const columnFiltersArray = Object.entries(columnFilters).filter(
-      ([_, values]) => values !== null && values.length > 0
-    );
-
-    if (columnFiltersArray.length > 0) {
-      result = result.filter((response) => {
-        return columnFiltersArray.every(([questionId, selectedValues]) => {
-          const answer = response.answers[questionId];
-          
-          if (selectedValues === null || selectedValues.length === 0) {
-            return true;
-          }
-
-          if (answer === null || answer === undefined) {
-            return selectedValues.includes("");
-          }
-
-          // Handle different answer types
-          if (Array.isArray(answer)) {
-            return answer.some((item) => 
-              selectedValues.some((selectedValue) => 
-                String(item).trim().toLowerCase() === selectedValue.toLowerCase()
-              )
-            );
-          }
-          
-          return selectedValues.some((selectedValue) => 
-            String(answer).trim().toLowerCase() === selectedValue.toLowerCase()
-          );
-        });
-      });
-    }
-
-    return result;
-  }, [responses, cascadingFilters, dateFilter, locationFilter, columnFilters]);
-
+  }, [quizQuestions]);
   const analytics = useMemo(() => {
-    const total = filteredResponses.length;
-    const pending = filteredResponses.filter(
+    // 1. Fast path: use server-aggregated summary & trend if available and no client filters applied
+    if (serverAnalytics?.summary && serverAnalytics?.trend && noFiltersActive) {
+      return {
+        total: serverAnalytics.summary.total ?? 0,
+        pending: serverAnalytics.summary.pending ?? 0,
+        verified: serverAnalytics.summary.verified ?? 0,
+        rejected: serverAnalytics.summary.rejected ?? 0,
+        recentResponses: [],
+        responseTrend: serverAnalytics.trend.responseTrend ?? {},
+        last7Days: serverAnalytics.trend.last7Days ?? [],
+        countData: serverAnalytics.trend.countData ?? [],
+        percentageData: serverAnalytics.trend.percentageData ?? [],
+        totalLast7Days: serverAnalytics.trend.totalLast7Days ?? 0,
+      };
+    }
+
+    // Fallback path: compute from deferred responses
+    const total = deferredResponses.length;
+    const pending = deferredResponses.filter(
       (r) => r.status === "pending" || !r.status
     ).length;
-    const verified = filteredResponses.filter((r) => r.status === "verified").length;
-    const rejected = filteredResponses.filter((r) => r.status === "rejected").length;
+    const verified = deferredResponses.filter((r) => r.status === "verified").length;
+    const rejected = deferredResponses.filter((r) => r.status === "rejected").length;
 
-    const recentResponses = filteredResponses
+    const recentResponses = deferredResponses
       .filter((r) => getResponseTimestamp(r))
       .sort((a, b) => {
         const timestampA = getResponseTimestamp(a);
         const timestampB = getResponseTimestamp(b);
-        const dateA = timestampA ? new Date(timestampA).getTime() : 0;
-        const dateB = timestampB ? new Date(timestampB).getTime() : 0;
+        const dateA = timestampA ? Date.parse(timestampA) : 0;
+        const dateB = timestampB ? Date.parse(timestampB) : 0;
         if (isNaN(dateA) && isNaN(dateB)) return 0;
         if (isNaN(dateA)) return 1;
         if (isNaN(dateB)) return -1;
@@ -1183,13 +1410,12 @@ export default function FormAnalyticsDashboard() {
       })
       .slice(0, 5);
 
-    const responseTrend = filteredResponses.reduce(
+    const responseTrend = deferredResponses.reduce(
       (acc: Record<string, number>, response) => {
         const timestamp = getResponseTimestamp(response);
         if (timestamp) {
-          const dateObj = new Date(timestamp);
-          if (!isNaN(dateObj.getTime())) {
-            const date = dateObj.toISOString().split("T")[0];
+          const date = timestamp.slice(0, 10);
+          if (!isNaN(Date.parse(date))) {
             acc[date] = (acc[date] || 0) + 1;
           }
         }
@@ -1223,12 +1449,64 @@ export default function FormAnalyticsDashboard() {
       percentageData,
       totalLast7Days,
     };
-  }, [filteredResponses]);
+  }, [serverAnalytics, noFiltersActive, deferredResponses]);
 
-  const sectionPerformanceStats = useMemo(
-    () => computeSectionPerformanceStats(form, filteredResponses),
-    [form, filteredResponses]
-  );
+  const sectionPerformanceStats = useMemo(() => {
+    // 1. Fast path: consume server-provided pre-aggregates directly
+    if (serverAnalytics?.sectionStats?.length && noFiltersActive) {
+      return serverAnalytics.sectionStats as SectionPerformanceStat[];
+    }
+
+    if (noFiltersActive && answerCountsByQuestion.size > 0) {
+      // 2. Pre-computed answer counts
+      const stats = form?.sections?.map((section) => {
+        const counts = { yes: 0, no: 0, na: 0, total: 0 };
+        const weightageNumber = Number(section.weightage) || 0;
+        const weightage = Number.isFinite(weightageNumber) ? weightageNumber : 0;
+
+        section.questions?.forEach((question: any) => {
+          if (!question || question.parentId || question.showWhen?.questionId) return;
+
+          if (question.type === "yesNoNA" && question.id) {
+            const qMap = answerCountsByQuestion.get(question.id);
+            if (qMap) {
+              qMap.forEach((count, answerValue) => {
+                const lower = answerValue.toLowerCase();
+                if (lower === "yes" || lower === "y") counts.yes += count;
+                else if (lower === "no" || lower === "n") counts.no += count;
+                else if (lower === "n/a" || lower === "na" || lower === "not applicable") counts.na += count;
+                counts.total += count;
+              });
+            }
+          } else {
+            // For other question types, count all non-empty answers
+            const qMap = answerCountsByQuestion.get(question.id);
+            if (qMap) {
+              qMap.forEach((count, answerValue) => {
+                counts.total += count;
+              });
+            }
+          }
+        });
+
+        if (!counts.total) return null;
+        return {
+          id: section.id,
+          title: section.title || "Untitled Section",
+          yes: counts.yes,
+          no: counts.no,
+          na: counts.na,
+          total: counts.total,
+          weightage,
+        };
+      }) ?? [];
+
+      return stats.filter((stat): stat is SectionPerformanceStat => Boolean(stat));
+    }
+
+    // 3. Fallback path using deferred responses
+    return computeSectionPerformanceStats(form, deferredResponses);
+  }, [serverAnalytics, noFiltersActive, answerCountsByQuestion, form, deferredResponses]);
 
   const filteredSectionStats = useMemo(
     () =>
@@ -1260,31 +1538,6 @@ export default function FormAnalyticsDashboard() {
       ),
     [filteredSectionStats, selectedSectionIds]
   );
-
-  const getUniqueColumnValues = (questionId: string, responses: Response[]): string[] => {
-    const values = new Set<string>();
-    responses.forEach(response => {
-      const answer = response.answers?.[questionId];
-      if (answer !== null && answer !== undefined) {
-        if (Array.isArray(answer)) {
-          answer.forEach(item => {
-            const strValue = String(item).trim();
-            if (strValue) values.add(strValue);
-          });
-        } else {
-          const strValue = String(answer).trim();
-          if (strValue) values.add(strValue);
-        }
-      } else {
-        values.add("");
-      }
-    });
-    return Array.from(values).sort((a, b) => {
-      if (a === "") return 1;
-      if (b === "") return -1;
-      return a.localeCompare(b);
-    });
-  };
 
   const hasAnswerValue = (value: any) => {
     if (value === null || value === undefined) {
@@ -1445,7 +1698,7 @@ export default function FormAnalyticsDashboard() {
           </a>
         );
       }
-      
+
       const trimmed = value.trim();
       return trimmed ? (
         trimmed
@@ -1458,7 +1711,7 @@ export default function FormAnalyticsDashboard() {
       if (value.length === 0) {
         return <span className="text-gray-400">No response</span>;
       }
-      
+
       const previews = value
         .map((entry: any, index: number) => {
           const fileData = resolveFileData(entry);
@@ -1481,7 +1734,7 @@ export default function FormAnalyticsDashboard() {
           );
         })
         .filter(Boolean);
-        
+
       if (previews.length) {
         return <div className="flex flex-wrap gap-2">{previews}</div>;
       }
@@ -1503,7 +1756,7 @@ export default function FormAnalyticsDashboard() {
           return <FilePreview url={fileData.url} fileName={fileData.fileName} />;
         }
       }
-      
+
       if (!Object.keys(value).length) {
         return <span className="text-gray-400">No response</span>;
       }
@@ -1536,7 +1789,7 @@ export default function FormAnalyticsDashboard() {
           </div>
         );
       }
-      
+
       const entries = Object.entries(value);
       return (
         <div className="flex flex-row flex-wrap gap-1.5 items-center justify-center">
@@ -1604,7 +1857,7 @@ export default function FormAnalyticsDashboard() {
         },
       ],
     };
-  }, [filteredSectionStats]);
+  }, [visibleSectionStats, complianceLabels]);
 
   const sectionChartOptions = useMemo(
     () => ({
@@ -1684,7 +1937,7 @@ export default function FormAnalyticsDashboard() {
         },
       },
     }),
-    [visibleSectionStats]
+    [visibleSectionStats, darkMode]
   );
 
   const sectionSummaryRows = useMemo(
@@ -2009,23 +2262,37 @@ export default function FormAnalyticsDashboard() {
   const sectionChartHeight = Math.max(320, visibleSectionStats.length * 56);
   const weightedChartHeight = Math.max(320, sectionSummaryRows.length * 32);
 
+  // Memoized per-section stats cache to avoid re-walking responses × questions
+  const sectionStatsCache = useRef<Map<string, any>>(new Map());
+
+  const getMemoizedSectionStats = useCallback((section: Section, resList: Response[]) => {
+    const key = `${section.id}_${resList.length}_${resList[0]?.id || ""}`;
+    const cached = sectionStatsCache.current.get(key);
+    if (cached) return cached;
+    const computed = getSectionStats(section, resList);
+    sectionStatsCache.current.set(key, computed);
+    return computed;
+  }, []);
+
   const sectionsStats = useMemo(() => {
     if (!form?.sections) return [];
 
     return form.sections.map((section) => ({
       section,
-      stats: getSectionStats(section, responses),
+      stats: getMemoizedSectionStats(section, deferredResponses),
     }));
-  }, [form, responses]);
+  }, [form, deferredResponses, getMemoizedSectionStats]);
 
   const filteredSectionsStats = useMemo(() => {
+    // If no client filters are active, reuse sectionsStats directly - no duplicate work!
+    if (noFiltersActive) return sectionsStats;
     if (!form?.sections) return [];
 
     return form.sections.map((section) => ({
       section,
-      stats: getSectionStats(section, filteredResponses),
+      stats: getMemoizedSectionStats(section, deferredResponses),
     }));
-  }, [form, filteredResponses]);
+  }, [noFiltersActive, sectionsStats, form, deferredResponses, getMemoizedSectionStats]);
 
   const OverallQualityPieChart = () => {
     const isQuizForm = overallStats.totalQuizQuestions > 0;
@@ -2034,37 +2301,37 @@ export default function FormAnalyticsDashboard() {
 
     const data = isQuizForm
       ? {
-          labels: ["Correct", "Wrong"],
-          datasets: [
-            {
-              data: [overallStats.totalCorrect, overallStats.totalWrong],
-              backgroundColor: ["rgba(16, 185, 129, 0.9)", "rgba(244, 63, 94, 0.9)"],
-              borderColor: ["rgb(16, 185, 129)", "rgb(244, 63, 94)"],
-              borderWidth: 2,
-              hoverOffset: 12,
-            },
-          ],
-        }
+        labels: ["Correct", "Wrong"],
+        datasets: [
+          {
+            data: [overallStats.totalCorrect, overallStats.totalWrong],
+            backgroundColor: ["rgba(16, 185, 129, 0.9)", "rgba(244, 63, 94, 0.9)"],
+            borderColor: ["rgb(16, 185, 129)", "rgb(244, 63, 94)"],
+            borderWidth: 2,
+            hoverOffset: 12,
+          },
+        ],
+      }
       : {
-          labels: [complianceLabels.yes, complianceLabels.no, complianceLabels.na],
-          datasets: [
-            {
-              data: [totalPieChartData.yes, totalPieChartData.no, totalPieChartData.na],
-              backgroundColor: [
-                "rgba(16, 185, 129, 0.9)",
-                "rgba(244, 63, 94, 0.9)",
-                "rgba(148, 163, 184, 0.8)",
-              ],
-              borderColor: [
-                "rgb(16, 185, 129)",
-                "rgb(244, 63, 94)",
-                "rgb(148, 163, 184)",
-              ],
-              borderWidth: 2,
-              hoverOffset: 12,
-            },
-          ],
-        };
+        labels: [complianceLabels.yes, complianceLabels.no, complianceLabels.na],
+        datasets: [
+          {
+            data: [totalPieChartData.yes, totalPieChartData.no, totalPieChartData.na],
+            backgroundColor: [
+              "rgba(16, 185, 129, 0.9)",
+              "rgba(244, 63, 94, 0.9)",
+              "rgba(148, 163, 184, 0.8)",
+            ],
+            borderColor: [
+              "rgb(16, 185, 129)",
+              "rgb(244, 63, 94)",
+              "rgb(148, 163, 184)",
+            ],
+            borderWidth: 2,
+            hoverOffset: 12,
+          },
+        ],
+      };
 
     const options = {
       responsive: true,
@@ -2349,218 +2616,66 @@ export default function FormAnalyticsDashboard() {
   const overallStats = useMemo(() => {
     let totalCorrect = 0;
     let totalWrong = 0;
-    
-    filteredResponses.forEach(response => {
+
+    if (serverAnalytics?.quiz && noFiltersActive) {
+      return {
+        totalQuizQuestions: serverAnalytics.quiz.totalQuizQuestions ?? quizQuestions.length,
+        totalCorrect: serverAnalytics.quiz.totalCorrect ?? 0,
+        totalWrong: serverAnalytics.quiz.totalWrong ?? 0,
+        averageAccuracy: serverAnalytics.quiz.accuracy ?? "0.0",
+      };
+    }
+
+    deferredResponses.forEach((response) => {
       const { correct, wrong } = calculateScores(response);
       totalCorrect += correct;
       totalWrong += wrong;
     });
 
     const totalQuestions = totalCorrect + totalWrong;
-    const averageAccuracy = totalQuestions > 0 
-      ? ((totalCorrect / totalQuestions) * 100).toFixed(1) 
+    const averageAccuracy = totalQuestions > 0
+      ? ((totalCorrect / totalQuestions) * 100).toFixed(1)
       : "0.0";
 
     return {
       totalQuizQuestions: quizQuestions.length,
       totalCorrect,
       totalWrong,
-      averageAccuracy
+      averageAccuracy,
     };
-  }, [filteredResponses, quizQuestions, calculateScores]);
+  }, [serverAnalytics, noFiltersActive, deferredResponses, quizQuestions, calculateScores]);
 
-  const handleExportToExcel = () => {
+  const handleExportToExcel = async () => {
     try {
-      const headerRow: any[] = ["Timestamp", "Correct", "Wrong"];
-      const commonAnswerRow: any[] = ["Correct Answers", "-", "-"];
-      const columnInfo: Array<{ questionId: string; isFollowUp: boolean; correctAnswer?: any }> = [];
-      const totalQuizQuestions = quizQuestions.length;
-
-      form?.sections?.forEach((section: Section) => {
-        if (selectedResponsesSectionIds.includes(section.id)) {
-          section.questions?.forEach((q: any) => {
-            const isFollowUp = q.parentId || q.showWhen?.questionId;
-            headerRow.push(q.text || "Question");
-            columnInfo.push({
-              questionId: q.id,
-              isFollowUp: !!isFollowUp,
-              correctAnswer: q.correctAnswer
-            });
-            
-            // Prepare common answer row data
-            if (q.correctAnswer !== undefined) {
-              const corrStr = Array.isArray(q.correctAnswer) ? q.correctAnswer.join(", ") : String(q.correctAnswer);
-              commonAnswerRow.push(`Correct: ${corrStr}`);
-            } else {
-              commonAnswerRow.push("-");
-            }
-          });
-        }
-      });
-
-      const wsData: any[][] = [headerRow, commonAnswerRow];
-      
-      responses.forEach((response: Response) => {
-        const scores = calculateScores(response);
-        const correctPercent = totalQuizQuestions > 0 ? ((scores.correct / totalQuizQuestions) * 100).toFixed(1) : "0";
-        const wrongPercent = totalQuizQuestions > 0 ? ((scores.wrong / totalQuizQuestions) * 100).toFixed(1) : "0";
-
-        const rowData: any[] = [
-          getResponseTimestamp(response) ? new Date(getResponseTimestamp(response)!).toLocaleString() : "-",
-          `${scores.correct} (${correctPercent}%)`,
-          `${scores.wrong} (${wrongPercent}%)`
-        ];
-
-        columnInfo.forEach(({ questionId }) => {
-          const answer = response.answers?.[questionId];
-          rowData.push(answer ? String(answer) : "-");
-        });
-
-        wsData.push(rowData);
-      });
-
-      // Add Overall Quiz Statistics Summary Rows
-      const statsHeaderRow: any[] = ["Overall Quiz Statistics", "", "", ""];
-      const statsDataRow: any[] = [
-        `Quiz Questions: ${overallStats.totalQuizQuestions}`,
-        `Total Correct: ${overallStats.totalCorrect}`,
-        `Total Wrong: ${overallStats.totalWrong}`,
-        `Average Accuracy: ${overallStats.averageAccuracy}%`
-      ];
-
-      wsData.push([]); // Empty spacing row
-      const statsHeaderIdx = wsData.length;
-      wsData.push(statsHeaderRow);
-      const statsDataIdx = wsData.length;
-      wsData.push(statsDataRow);
-
-      const ws = XLSX.utils.aoa_to_sheet(wsData);
-
-      const headerFill = { fgColor: { rgb: "FF4F46E5" } };
-      const headerFont = { color: { rgb: "FFFFFFFF" }, bold: true };
-      
-      // Style Header Row
-      for (let i = 0; i < headerRow.length; i++) {
-        const cellRef = XLSX.utils.encode_cell({ r: 0, c: i });
-        ws[cellRef].s = { 
-          fill: headerFill, 
-          font: headerFont, 
-          alignment: { horizontal: "center", vertical: "center", wrapText: true },
-          border: {
-            top: { style: "thin" },
-            left: { style: "thin" },
-            bottom: { style: "thin" },
-            right: { style: "thin" }
+      const XLSX = await import("xlsx-js-style");
+      let dataToExport = filteredResponses;
+      // If server paginated and we only have a single page, fetch all if available
+      if (responsesTotalCount > dataToExport.length && dataToExport.length > 0 && id) {
+        try {
+          const allRes = await apiClient.getFormResponses(id, { analytics: true });
+          if (allRes?.responses?.length) {
+            dataToExport = allRes.responses;
           }
-        };
+        } catch (e) { }
       }
+      const { headers, rows } = buildTemplateMatrix(form, dataToExport);
+      const ws = XLSX.utils.aoa_to_sheet([headers as string[], ...rows]);
 
-      // Style Common Answer Row
-      for (let i = 0; i < headerRow.length; i++) {
-        const cellRef = XLSX.utils.encode_cell({ r: 1, c: i });
-        ws[cellRef].s = {
-          fill: { fgColor: { rgb: "FFF3F4F6" } }, // Light gray background
-          font: { italic: true, bold: i === 0 },
-          alignment: { horizontal: i === 0 ? "left" : "center", vertical: "center", wrapText: true },
-          border: {
-            top: { style: "thin" },
-            left: { style: "thin" },
-            bottom: { style: "thin" },
-            right: { style: "thin" }
-          }
-        };
-      }
-
-      // Style response rows
-      const lastResponseRowIdx = responses.length + 2;
-      for (let rowIdx = 2; rowIdx < lastResponseRowIdx; rowIdx++) {
-        const response = responses[rowIdx - 2];
-        
-        // Style Timestamp, Correct, Wrong columns
-        for (let colIdx = 0; colIdx < 3; colIdx++) {
-          const cellRef = XLSX.utils.encode_cell({ r: rowIdx, c: colIdx });
-          let fgColor = "FFF9FAFB";
-          if (colIdx === 1) fgColor = "FFDCFCE7"; // Light green for Correct
-          if (colIdx === 2) fgColor = "FFFEE2E2"; // Light red for Wrong
-          
-          ws[cellRef].s = {
-            fill: { fgColor: { rgb: fgColor } },
-            font: { bold: colIdx > 0 },
-            alignment: { horizontal: "center", vertical: "center" },
-            border: {
-              top: { style: "thin" },
-              left: { style: "thin" },
-              bottom: { style: "thin" },
-              right: { style: "thin" }
-            }
-          };
-        }
-
-        // Style Question columns
-        for (let colIdx = 0; colIdx < columnInfo.length; colIdx++) {
-          const cellRef = XLSX.utils.encode_cell({ r: rowIdx, c: colIdx + 3 });
-          const info = columnInfo[colIdx];
-          const answer = response.answers?.[info.questionId];
-          
-          let bgColor = info.isFollowUp ? "FFE9D5FF" : "FFFFFFFF";
-          
-          if (info.correctAnswer !== undefined && answer !== undefined && answer !== null && answer !== "") {
-            const answerStr = Array.isArray(answer) ? answer.join(", ").toLowerCase() : String(answer).toLowerCase();
-            const correctStr = Array.isArray(info.correctAnswer) ? info.correctAnswer.join(", ").toLowerCase() : String(info.correctAnswer).toLowerCase();
-            bgColor = answerStr === correctStr ? "FFDCFCE7" : "FFFEE2E2";
-          }
-          
-          ws[cellRef].s = {
-            fill: { fgColor: { rgb: bgColor } },
-            alignment: { vertical: "center", wrapText: true },
-            border: {
-              top: { style: "thin" },
-              left: { style: "thin" },
-              bottom: { style: "thin" },
-              right: { style: "thin" }
-            }
-          };
-        }
-      }
-
-      // Style Stats Header Row
-      for (let i = 0; i < 4; i++) {
-        const cellRef = XLSX.utils.encode_cell({ r: statsHeaderIdx, c: i });
-        ws[cellRef].s = {
+      for (let c = 0; c < headers.length; c++) {
+        const ref = XLSX.utils.encode_cell({ r: 0, c });
+        ws[ref].s = {
           fill: { fgColor: { rgb: "FF4F46E5" } },
           font: { color: { rgb: "FFFFFFFF" }, bold: true },
-          alignment: { horizontal: "center", vertical: "center" },
-          border: {
-            top: { style: "medium" },
-            left: { style: "thin" },
-            bottom: { style: "thin" },
-            right: { style: "thin" }
-          }
+          alignment: { horizontal: "center", vertical: "center", wrapText: true },
+          border: { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } },
         };
       }
-
-      // Style Stats Data Row
-      for (let i = 0; i < 4; i++) {
-        const cellRef = XLSX.utils.encode_cell({ r: statsDataIdx, c: i });
-        ws[cellRef].s = {
-          fill: { fgColor: { rgb: "FFE0E7FF" } }, // Indigo 100
-          font: { bold: true, color: { rgb: "FF3730A3" } }, // Indigo 800
-          alignment: { horizontal: "center", vertical: "center" },
-          border: {
-            top: { style: "thin" },
-            left: { style: "thin" },
-            bottom: { style: "medium" },
-            right: { style: "thin" }
-          }
-        };
-      }
-
-
-      ws['!cols'] = [{ wch: 22 }, { wch: 10 }, { wch: 10 }, ...columnInfo.map(() => ({ wch: 35 }))];
+      ws["!cols"] = headers.map(() => ({ wch: 28 }));
+      ws["!freeze"] = { xSplit: 0, ySplit: 1 };
 
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Responses");
-      XLSX.writeFile(wb, `${form?.title || "responses"}-${new Date().toISOString().split('T')[0]}.xlsx`);
+      XLSX.utils.book_append_sheet(wb, ws, "Raw Data");
+      XLSX.writeFile(wb, `${form?.title || "responses"}-${new Date().toISOString().split("T")[0]}.xlsx`);
     } catch (error) {
       console.error("Error exporting to Excel:", error);
       alert("Failed to export to Excel. Please try again.");
@@ -2596,17 +2711,17 @@ export default function FormAnalyticsDashboard() {
 
   const handleSaveEdit = async () => {
     if (!editingResponseId) return;
-    
+
     try {
       setIsSaving(true);
       await apiClient.updateResponse(editingResponseId, { answers: editFormData });
-      
-      setResponses(responses.map(r => 
-        r.id === editingResponseId 
+
+      setResponses(responses.map(r =>
+        r.id === editingResponseId
           ? { ...r, answers: editFormData }
           : r
       ));
-      
+
       setEditingResponseId(null);
       setEditFormData({});
       showToast("Response updated successfully!", "success");
@@ -2633,13 +2748,13 @@ export default function FormAnalyticsDashboard() {
 
   const handleDeleteResponse = async () => {
     if (!deletingResponseId) return;
-    
+
     try {
       setIsDeleting(true);
       await apiClient.deleteResponse(deletingResponseId);
-      
+
       setResponses(responses.filter(r => r.id !== deletingResponseId));
-      
+
       setShowDeleteConfirm(false);
       setDeletingResponseId(null);
       showToast("Response deleted successfully!", "success");
@@ -2653,14 +2768,14 @@ export default function FormAnalyticsDashboard() {
 
   const handleBulkDeleteResponses = async () => {
     if (selectedResponseIds.length === 0) return;
-    
+
     try {
       setIsDeleting(true);
-      
+
       for (const responseId of selectedResponseIds) {
         await apiClient.deleteResponse(responseId);
       }
-      
+
       setResponses(responses.filter(r => !selectedResponseIds.includes(r.id)));
       setSelectedResponseIds([]);
       setShowBulkDeleteConfirm(false);
@@ -2673,18 +2788,39 @@ export default function FormAnalyticsDashboard() {
     }
   };
 
+  // Loading state takes absolute priority so the spinner is always shown
+  // before any error message. Only fall through to the error view once
+  // loading has completed.
   if (loading) {
     return (
-      <div className="p-6">
-        <div className="text-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600 mx-auto"></div>
-          <p className="mt-4 text-primary-600">Loading analytics...</p>
+      <div className="px-4 py-3 space-y-4 animate-pulse">
+        <div className="h-12 rounded-xl bg-slate-200 dark:bg-slate-800" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="h-24 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+          ))}
         </div>
+        <div className="h-80 rounded-2xl bg-slate-200 dark:bg-slate-800" />
       </div>
     );
   }
 
-  if (error) {
+  // Initial load: no form yet and no error — keep showing the spinner
+  if (!form && !error) {
+    return (
+      <div className="px-4 py-3 space-y-4 animate-pulse">
+        <div className="h-12 rounded-xl bg-slate-200 dark:bg-slate-800" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="h-24 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+          ))}
+        </div>
+        <div className="h-80 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+      </div>
+    );
+  }
+
+  if (error && !form) {
     return (
       <div className="p-6">
         <div className="text-center py-12">
@@ -2704,236 +2840,181 @@ export default function FormAnalyticsDashboard() {
     <div className="px-4 py-3 space-y-4" id="analytics-scroll-container">
       {/* Header with Tabs - Modern Single Row */}
       {form && (
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-slate-200/80 dark:border-slate-800">
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
-            <BarChart3 className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-              {form?.title || "Form Analytics"}
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Interactive reports, response distributions & performance metrics
-            </p>
-          </div>
-        </div>
-        
-        {/* Modern Pill Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200/60 dark:border-slate-700/60">
-          <button
-            onClick={() => setAnalyticsView("dashboard")}
-            className={`px-3.5 py-1.5 font-bold rounded-xl transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs ${
-              analyticsView === "dashboard"
-                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5" />
-            <span>Dashboard</span>
-          </button>
-          <button
-            onClick={() => setAnalyticsView("question")}
-            className={`px-3.5 py-1.5 font-bold rounded-xl transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs ${
-              analyticsView === "question"
-                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <HelpCircle className="w-3.5 h-3.5" />
-            <span>Questions</span>
-            {quizQuestions.length > 0 && (
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                analyticsView === "question"
-                  ? "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400"
-                  : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-              }`}>
-                {quizQuestions.length}
-              </span>
-            )}
-          </button>
-          <button
-            onClick={() => setAnalyticsView("section")}
-            className={`px-3.5 py-1.5 font-bold rounded-xl transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs ${
-              analyticsView === "section"
-                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Sections</span>
-          </button>
-          <button
-            onClick={() => setAnalyticsView("table")}
-            className={`px-3.5 py-1.5 font-bold rounded-xl transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs ${
-              analyticsView === "table"
-                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <Table className="w-3.5 h-3.5" />
-            <span>Table</span>
-          </button>
-          <button
-            onClick={() => setAnalyticsView("responses")}
-            className={`px-3.5 py-1.5 font-bold rounded-xl transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs ${
-              analyticsView === "responses"
-                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>Responses</span>
-          </button>
-          <button
-            onClick={() => setAnalyticsView("comparison")}
-            className={`px-3.5 py-1.5 font-bold rounded-xl transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs ${
-              analyticsView === "comparison"
-                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>Comparison</span>
-          </button>
-        </div>
-        
-        {/* Right Side - Live Auto-Refresh & Actions */}
-        <div className="flex items-center gap-2 whitespace-nowrap self-end lg:self-auto flex-wrap">
-          {/* Live Auto-Refresh Pill & Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowRefreshMenu((prev) => !prev);
-              }}
-              className="flex items-center gap-2 px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm text-xs font-semibold transition-all"
-              title="Click to configure live auto-refresh frequency"
-            >
-              {autoRefreshInterval > 0 ? (
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                </span>
-              ) : (
-                <span className="inline-flex rounded-full h-2 w-2 bg-slate-400"></span>
-              )}
-              <span>
-                {autoRefreshInterval > 0 ? `Live (${countdown}s)` : "Paused"}
-              </span>
-              <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
-            </button>
-
-            {showRefreshMenu && (
-              <div
-                className="absolute right-0 mt-1.5 w-52 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl z-50 py-1.5 text-xs animate-in fade-in zoom-in-95 duration-100"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                  <span>Auto-Refresh Rate</span>
-                  <span className="text-[10px] text-slate-500">Live Polling</span>
-                </div>
-                {[
-                  { value: 10, label: "⚡ Every 10 seconds" },
-                  { value: 15, label: "⏱️ Every 15s (Default)" },
-                  { value: 30, label: "⏱️ Every 30 seconds" },
-                  { value: 60, label: "⏱️ Every 60 seconds" },
-                  { value: 0, label: "⏸️ Pause (Manual only)" },
-                ].map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => {
-                      setAutoRefreshInterval(opt.value);
-                      setCountdown(opt.value);
-                      setShowRefreshMenu(false);
-                    }}
-                    className={`w-full px-3 py-2 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors ${
-                      autoRefreshInterval === opt.value
-                        ? "text-blue-600 dark:text-blue-400 font-bold bg-blue-50/50 dark:bg-blue-950/30"
-                        : "text-slate-700 dark:text-slate-300"
-                    }`}
-                  >
-                    <span>{opt.label}</span>
-                    {autoRefreshInterval === opt.value && (
-                      <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Manual Refresh Button */}
-          <button
-            type="button"
-            onClick={() => fetchData(true)}
-            disabled={isRefreshing}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm text-xs font-semibold transition-all active:scale-95 disabled:opacity-60"
-            title={`Last updated: ${lastUpdated.toLocaleTimeString()}`}
-          >
-            <RotateCw
-              className={`w-3.5 h-3.5 ${
-                isRefreshing ? "animate-spin text-blue-600" : ""
-              }`}
-            />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
-
-          {/* Submissions Badge */}
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 dark:bg-blue-950/60 rounded-xl border border-blue-200 dark:border-blue-900/60">
-            <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <div className="text-xs font-bold text-slate-900 dark:text-white">
-              {analytics.total} Submissions
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-slate-200/80 dark:border-slate-800">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
+              <BarChart3 className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+                {t(form?.title || "Form Analytics")}
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {t("Interactive reports, response distributions & performance metrics")}
+              </p>
             </div>
           </div>
 
-          {/* Filter Modal Trigger */}
-          <button
-            onClick={() => setShowFilterModal(true)}
-            className={`p-1.5 rounded-xl border transition-all relative ${
-              appliedFilters.length > 0 
-                ? "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 border-indigo-200 dark:border-indigo-800" 
+          {/* Modern Pill Tabs */}
+          <div className="flex items-center gap-1.5 overflow-x-auto p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200/60 dark:border-slate-700/60">
+            <button
+              onClick={() => setAnalyticsView("section")}
+              className={`px-3.5 py-1.5 font-bold rounded-xl transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs ${analyticsView === "section"
+                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>{t("Sections")}</span>
+            </button>
+            <button
+              onClick={() => setAnalyticsView("responses")}
+              className={`px-3.5 py-1.5 font-bold rounded-xl transition-all duration-200 flex items-center gap-2 whitespace-nowrap text-xs ${analyticsView === "responses"
+                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>{t("Responses")}</span>
+            </button>
+          </div>
+
+          {/* Right Side - Live Auto-Refresh & Actions */}
+          <div className="flex items-center gap-2 whitespace-nowrap self-end lg:self-auto flex-wrap">
+            {/* Live Auto-Refresh Pill & Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowRefreshMenu((prev) => !prev);
+                }}
+                className="flex items-center gap-2 px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm text-xs font-semibold transition-all"
+                title="Click to configure live auto-refresh frequency"
+              >
+                {autoRefreshInterval > 0 ? (
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  </span>
+                ) : (
+                  <span className="inline-flex rounded-full h-2 w-2 bg-slate-400"></span>
+                )}
+                <span>
+                  {autoRefreshInterval > 0 ? `Live (${countdown}s)` : "Paused"}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
+              </button>
+
+              {showRefreshMenu && (
+                <div
+                  className="absolute right-0 mt-1.5 w-52 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl z-50 py-1.5 text-xs animate-in fade-in zoom-in-95 duration-100"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <span>Auto-Refresh Rate</span>
+                    <span className="text-[10px] text-slate-500">Live Polling</span>
+                  </div>
+                  {[
+                    { value: 10, label: "⚡ Every 10 seconds" },
+                    { value: 15, label: "⏱️ Every 15s (Default)" },
+                    { value: 30, label: "⏱️ Every 30 seconds" },
+                    { value: 60, label: "⏱️ Every 60 seconds" },
+                    { value: 0, label: "⏸️ Pause (Manual only)" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => {
+                        setAutoRefreshInterval(opt.value);
+                        setCountdown(opt.value);
+                        setShowRefreshMenu(false);
+                      }}
+                      className={`w-full px-3 py-2 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors ${autoRefreshInterval === opt.value
+                        ? "text-blue-600 dark:text-blue-400 font-bold bg-blue-50/50 dark:bg-blue-950/30"
+                        : "text-slate-700 dark:text-slate-300"
+                        }`}
+                    >
+                      <span>{opt.label}</span>
+                      {autoRefreshInterval === opt.value && (
+                        <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Manual Refresh Button */}
+            <button
+              type="button"
+              onClick={() => fetchData(true)}
+              disabled={isRefreshing}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm text-xs font-semibold transition-all active:scale-95 disabled:opacity-60"
+              title={`Last updated: ${lastUpdated.toLocaleTimeString()}`}
+            >
+              <RotateCw
+                className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-blue-600" : ""
+                  }`}
+              />
+              <span className="hidden sm:inline">{t("Refresh")}</span>
+            </button>
+
+            {/* Submissions Badge */}
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 dark:bg-blue-950/60 rounded-xl border border-blue-200 dark:border-blue-900/60">
+              <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <div className="text-xs font-bold text-slate-900 dark:text-white">
+                {responsesTotalCount || (serverAnalytics?.summary?.total ?? responses.length)} {t("Submissions")}
+              </div>
+            </div>
+
+            {/* Filter Modal Trigger */}
+            <button
+              onClick={() => setShowFilterModal(true)}
+              className={`p-1.5 rounded-xl border transition-all relative ${appliedFilters.length > 0
+                ? "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 border-indigo-200 dark:border-indigo-800"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-sm hover:bg-slate-50"
-            }`}
-            title="Advanced Filters"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
-            </svg>
-            {appliedFilters.length > 0 && (
-              <span className="absolute top-0 right-0 flex items-center justify-center w-4 h-4 text-[10px] font-bold text-white bg-rose-500 rounded-full -translate-y-1 translate-x-1 shadow-sm">
-                {appliedFilters.length}
-              </span>
-            )}
-          </button>
+                }`}
+              title={t("Advanced Filters")}
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+              </svg>
+              {appliedFilters.length > 0 && (
+                <span className="absolute top-0 right-0 flex items-center justify-center w-4 h-4 text-[10px] font-bold text-white bg-rose-500 rounded-full -translate-y-1 translate-x-1 shadow-sm">
+                  {appliedFilters.length}
+                </span>
+              )}
+            </button>
 
-          {/* PDF Download */}
-          <button
-            onClick={handleDownloadPDF}
-            className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl shadow-sm hover:bg-slate-50 transition-all"
-            title="Download as PDF Report"
-          >
-            <Download className="w-4 h-4" />
-          </button>
+            {/* Language Selector */}
+            <LanguageToggle compact={true} />
 
-          {/* Back Button */}
-          <button
-            onClick={() => navigate(-1)}
-            className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl shadow-sm hover:bg-slate-50 transition-all"
-            title="Go back"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
+            {/* PDF Download */}
+            <button
+              onClick={handleDownloadPDF}
+              className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl shadow-sm hover:bg-slate-50 transition-all"
+              title={t("Download as PDF Report")}
+            >
+              <Download className="w-4 h-4" />
+            </button>
+
+            {/* Back Button */}
+            <button
+              onClick={() => navigate(-1)}
+              className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl shadow-sm hover:bg-slate-50 transition-all"
+              title={t("Go back")}
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          </div>
         </div>
-      </div>
       )}
 
 
 
       {/* Dashboard View */}
-      {analyticsView === "dashboard" && (
+      {analyticsView === "dashboard" && deferredResponses != null && (
         <>
           {/* Executive KPI Bento Summary Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
@@ -3012,164 +3093,184 @@ export default function FormAnalyticsDashboard() {
 
           <div className="flex items-center justify-center py-4 sm:py-6" id="summary-cards">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 w-full">
-            {/* Response Trend Chart */}
-            <div className="p-6 bg-white dark:bg-slate-900 flex flex-col rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
-              <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-xl text-white shadow-md shadow-blue-500/20">
-                    <BarChart3 className="w-4 h-4" />
+              {/* Response Trend Chart */}
+              <div className="p-6 bg-white dark:bg-slate-900 flex flex-col rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+                <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-xl text-white shadow-md shadow-blue-500/20">
+                      <BarChart3 className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Response Trend
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {analytics.totalLast7Days} submissions in past 7 days
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                      Response Trend
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {analytics.totalLast7Days} submissions in past 7 days
-                    </p>
+
+                  {/* Metric toggle: Count vs Percentage */}
+                  <div className="inline-flex rounded-xl p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setTrendMetric("count")}
+                      className={`px-2.5 py-1 rounded-lg font-bold transition-all ${trendMetric === "count"
+                        ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                        }`}
+                    >
+                      Count (#)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTrendMetric("percentage")}
+                      className={`px-2.5 py-1 rounded-lg font-bold transition-all ${trendMetric === "percentage"
+                        ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                        }`}
+                    >
+                      Ratio (%)
+                    </button>
                   </div>
                 </div>
 
-                {/* Metric toggle: Count vs Percentage */}
-                <div className="inline-flex rounded-xl p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setTrendMetric("count")}
-                    className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
-                      trendMetric === "count"
-                        ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                    }`}
-                  >
-                    Count (#)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTrendMetric("percentage")}
-                    className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
-                      trendMetric === "percentage"
-                        ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                    }`}
-                  >
-                    Ratio (%)
-                  </button>
-                </div>
+                {Object.keys(analytics.responseTrend).length === 0 ? (
+                  <div className="flex-1 flex items-center justify-center min-h-[240px]">
+                    <div className="text-center">
+                      <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-2 text-slate-400">
+                        <BarChart3 className="w-6 h-6 opacity-60" />
+                      </div>
+                      <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                        No Responses Recorded Yet
+                      </p>
+                      <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 max-w-xs">
+                        Daily submission volumes will automatically plot here as responses are submitted.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex-1 flex flex-col">
+                    <div style={{ height: "240px" }} id="response-trend-chart">
+                      <Line
+                        data={{
+                          labels: analytics.last7Days.map((date) =>
+                            new Date(date).toLocaleDateString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                            })
+                          ),
+                          datasets: [
+                            {
+                              label: trendMetric === "count" ? "Submissions" : "Response Ratio %",
+                              data:
+                                trendMetric === "count"
+                                  ? analytics.countData
+                                  : analytics.percentageData,
+                              borderColor: "rgb(59, 130, 246)",
+                              backgroundColor: "rgba(59, 130, 246, 0.12)",
+                              fill: true,
+                              tension: 0.35,
+                              pointRadius: 4,
+                              pointHoverRadius: 6,
+                              pointBackgroundColor: "rgb(59, 130, 246)",
+                              pointBorderColor: "#fff",
+                              pointBorderWidth: 2,
+                              borderWidth: 2.5,
+                            },
+                          ],
+                        }}
+                        options={{
+                          responsive: true,
+                          maintainAspectRatio: false,
+                          plugins: {
+                            legend: {
+                              display: false,
+                            },
+                            tooltip: {
+                              backgroundColor: "rgba(15, 23, 42, 0.9)",
+                              titleColor: "#fff",
+                              bodyColor: "#fff",
+                              cornerRadius: 8,
+                              padding: 10,
+                              titleFont: { size: 11, weight: "bold" },
+                              bodyFont: { size: 11 },
+                              callbacks: {
+                                label: function (context) {
+                                  return trendMetric === "count"
+                                    ? ` ${context.parsed.y} submissions`
+                                    : ` ${context.parsed.y}% volume`;
+                                },
+                              },
+                            },
+                          },
+                          scales: {
+                            y: {
+                              beginAtZero: true,
+                              ...(trendMetric === "percentage" ? { max: 100 } : {}),
+                              grid: {
+                                color: "rgba(148, 163, 184, 0.1)",
+                                drawBorder: false,
+                              },
+                              ticks: {
+                                color: "rgb(148, 163, 184)",
+                                font: { size: 10 },
+                                stepSize: trendMetric === "count" ? 1 : undefined,
+                                callback: function (value) {
+                                  if (trendMetric === "percentage") return value + "%";
+                                  if (Number.isInteger(value)) return value;
+                                  return "";
+                                },
+                              },
+                            },
+                            x: {
+                              grid: {
+                                display: false,
+                                drawBorder: false,
+                              },
+                              ticks: {
+                                color: "rgb(148, 163, 184)",
+                                font: { size: 10 },
+                              },
+                            },
+                          },
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {Object.keys(analytics.responseTrend).length === 0 ? (
-                <div className="flex-1 flex items-center justify-center min-h-[240px]">
-                  <div className="text-center">
-                    <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-2 text-slate-400">
-                      <BarChart3 className="w-6 h-6 opacity-60" />
+              {/* Location Heatmap - Deferred & Lazy-loaded */}
+              {showCharts ? (
+                <React.Suspense
+                  fallback={
+                    <div className="p-6 text-center text-xs text-gray-400 min-h-[240px] flex items-center justify-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800">
+                      Loading map...
                     </div>
-                    <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      No Responses Recorded Yet
-                    </p>
-                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 max-w-xs">
-                      Daily submission volumes will automatically plot here as responses are submitted.
-                    </p>
-                  </div>
-                </div>
+                  }
+                >
+                  <LocationHeatmap
+                    locations={serverAnalytics?.locations}
+                    responses={deferredResponses}
+                    title="Response Locations Heatmap"
+                    id="location-heatmap"
+                  />
+                </React.Suspense>
               ) : (
-                <div className="flex-1 flex flex-col">
-                  <div style={{ height: "240px" }} id="response-trend-chart">
-                    <Line
-                      data={{
-                        labels: analytics.last7Days.map((date) =>
-                          new Date(date).toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                          })
-                        ),
-                        datasets: [
-                          {
-                            label: trendMetric === "count" ? "Submissions" : "Response Ratio %",
-                            data:
-                              trendMetric === "count"
-                                ? analytics.countData
-                                : analytics.percentageData,
-                            borderColor: "rgb(59, 130, 246)",
-                            backgroundColor: "rgba(59, 130, 246, 0.12)",
-                            fill: true,
-                            tension: 0.35,
-                            pointRadius: 4,
-                            pointHoverRadius: 6,
-                            pointBackgroundColor: "rgb(59, 130, 246)",
-                            pointBorderColor: "#fff",
-                            pointBorderWidth: 2,
-                            borderWidth: 2.5,
-                          },
-                        ],
-                      }}
-                      options={{
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                          legend: {
-                            display: false,
-                          },
-                          tooltip: {
-                            backgroundColor: "rgba(15, 23, 42, 0.9)",
-                            titleColor: "#fff",
-                            bodyColor: "#fff",
-                            cornerRadius: 8,
-                            padding: 10,
-                            titleFont: { size: 11, weight: "bold" },
-                            bodyFont: { size: 11 },
-                            callbacks: {
-                              label: function (context) {
-                                return trendMetric === "count"
-                                  ? ` ${context.parsed.y} submissions`
-                                  : ` ${context.parsed.y}% volume`;
-                              },
-                            },
-                          },
-                        },
-                        scales: {
-                          y: {
-                            beginAtZero: true,
-                            ...(trendMetric === "percentage" ? { max: 100 } : {}),
-                            grid: {
-                              color: "rgba(148, 163, 184, 0.1)",
-                              drawBorder: false,
-                            },
-                            ticks: {
-                              color: "rgb(148, 163, 184)",
-                              font: { size: 10 },
-                              stepSize: trendMetric === "count" ? 1 : undefined,
-                              callback: function (value) {
-                                if (trendMetric === "percentage") return value + "%";
-                                if (Number.isInteger(value)) return value;
-                                return "";
-                              },
-                            },
-                          },
-                          x: {
-                            grid: {
-                              display: false,
-                              drawBorder: false,
-                            },
-                            ticks: {
-                              color: "rgb(148, 163, 184)",
-                              font: { size: 10 },
-                            },
-                          },
-                        },
-                      }}
-                    />
-                  </div>
+                <div className="p-6 text-center text-xs text-gray-400 min-h-[240px] flex items-center justify-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 animate-pulse">
+                  Loading location heatmap...
                 </div>
               )}
-            </div>
 
-          {/* Location Heatmap - Self-contained component */}
-          <LocationHeatmap
-            responses={filteredResponses}
-            title="Response Locations Heatmap" id="location-heatmap"
-          />
-
-          {/* Pie Chart - COMPACT */}
-          <OverallQualityPieChart />
+              {/* Pie Chart - Deferred */}
+              {showCharts ? (
+                <OverallQualityPieChart />
+              ) : (
+                <div className="p-6 text-center text-xs text-gray-400 min-h-[240px] flex items-center justify-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 animate-pulse">
+                  Loading quality summary...
+                </div>
+              )}
             </div>
           </div>
         </>
@@ -3181,7 +3282,15 @@ export default function FormAnalyticsDashboard() {
           {analyticsView === "question" && (
             <div className="space-y-6">
               <div className="card p-6">
-                <ResponseQuestion question={form} responses={filteredResponses} />
+                <React.Suspense
+                  fallback={
+                    <div className="p-12 text-center text-sm text-gray-500">
+                      Loading question breakdown...
+                    </div>
+                  }
+                >
+                  <ResponseQuestion question={form} responses={deferredResponses} />
+                </React.Suspense>
               </div>
             </div>
           )}
@@ -3289,11 +3398,10 @@ export default function FormAnalyticsDashboard() {
                         {totalWeightage > 0 && (
                           <button
                             onClick={() => setShowWeightageColumns(!showWeightageColumns)}
-                            className={`px-2 py-1 text-xs font-medium rounded transition-colors ${
-                              showWeightageColumns
-                                ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 border border-indigo-300 dark:border-indigo-700'
-                                : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700'
-                            }`}
+                            className={`px-2 py-1 text-xs font-medium rounded transition-colors ${showWeightageColumns
+                              ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 border border-indigo-300 dark:border-indigo-700'
+                              : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700'
+                              }`}
                           >
                             {showWeightageColumns ? 'Hide' : 'Show'} Weight
                           </button>
@@ -3448,7 +3556,7 @@ export default function FormAnalyticsDashboard() {
                                   >
                                     {/* Section Column */}
                                     <td className="px-4 py-2.5 cursor-pointer">
-                                      <button 
+                                      <button
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           if (!redistributionMode) {
@@ -3752,145 +3860,145 @@ export default function FormAnalyticsDashboard() {
 
                       {/* Radar Chart - Always displayed on right side */}
                       <div className="w-96 flex-shrink-0">
-                          <div className="card p-6 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-lg h-full">
-                            <div className="flex items-center justify-between mb-6">
-                              <h4 className="text-lg font-semibold text-gray-900 dark:text-white">
-                                Section Performance Radar
-                              </h4>
-                              <div className="flex items-center gap-2">
-                                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                                <span className="text-xs text-gray-600 dark:text-gray-400">Yes</span>
-                                <div className="w-2 h-2 bg-red-500 rounded-full ml-2"></div>
-                                <span className="text-xs text-gray-600 dark:text-gray-400">No</span>
-                                <div className="w-2 h-2 bg-gray-400 rounded-full ml-2"></div>
-                                <span className="text-xs text-gray-600 dark:text-gray-400">N/A</span>
-                              </div>
-                            </div>
-
-                            {/* Radar Chart Container */}
-                            <div className="h-96">
-                              {/* Prepare data for radar chart */}
-                              {(() => {
-                                // Prepare radar chart data
-                                const radarChartData = {
-                                  labels: visibleSectionStats.map(stat =>
-                                    stat.title.length > 15 ? stat.title.substring(0, 15) + '...' : stat.title
-                                  ),
-
-                                  datasets: [
-                                    {
-                                      label: 'Yes %',
-                                      data: visibleSectionStats.map(stat =>
-                                        stat.total > 0 ? (stat.yes / stat.total) * 100 : 0
-                                      ),
-                                      backgroundColor: 'rgba(34, 197, 94, 0.2)',
-                                      borderColor: 'rgba(34, 197, 94, 1)',
-                                      borderWidth: 2,
-                                      pointBackgroundColor: 'rgba(34, 197, 94, 1)',
-                                      pointBorderColor: '#fff',
-                                      pointHoverBackgroundColor: '#fff',
-                                      pointHoverBorderColor: 'rgba(34, 197, 94, 1)',
-                                    },
-                                    {
-                                      label: 'No %',
-                                      data: visibleSectionStats.map(stat =>
-                                        stat.total > 0 ? (stat.no / stat.total) * 100 : 0
-                                      ),
-                                      backgroundColor: 'rgba(239, 68, 68, 0.2)',
-                                      borderColor: 'rgba(239, 68, 68, 1)',
-                                      borderWidth: 2,
-                                      pointBackgroundColor: 'rgba(239, 68, 68, 1)',
-                                      pointBorderColor: '#fff',
-                                      pointHoverBackgroundColor: '#fff',
-                                      pointHoverBorderColor: 'rgba(239, 68, 68, 1)',
-                                    },
-                                    {
-                                      label: 'N/A %',
-                                      data: visibleSectionStats.map(stat =>
-                                        stat.total > 0 ? (stat.na / stat.total) * 100 : 0
-                                      ),
-                                      backgroundColor: 'rgba(156, 163, 175, 0.2)',
-                                      borderColor: 'rgba(156, 163, 175, 1)',
-                                      borderWidth: 2,
-                                      pointBackgroundColor: 'rgba(156, 163, 175, 1)',
-                                      pointBorderColor: '#fff',
-                                      pointHoverBackgroundColor: '#fff',
-                                      pointHoverBorderColor: 'rgba(156, 163, 175, 1)',
-                                    },
-                                  ],
-                                };
-
-                                const radarOptions = {
-                                  responsive: true,
-                                  maintainAspectRatio: false,
-                                  scales: {
-                                    r: {
-                                      angleLines: {
-                                        display: true,
-                                        color: document.documentElement.classList.contains("dark")
-                                          ? 'rgba(147, 197, 253, 0.4)'
-                                          : 'rgba(59, 130, 246, 0.4)',
-                                        lineWidth: 1.5,
-                                      },
-                                      grid: {
-                                        color: document.documentElement.classList.contains("dark")
-                                          ? 'rgba(147, 197, 253, 0.3)'
-                                          : 'rgba(59, 130, 246, 0.3)',
-                                        lineWidth: 1.5,
-                                      },
-                                      pointLabels: {
-                                        font: {
-                                          size: 10,
-                                        },
-                                        color: document.documentElement.classList.contains("dark")
-                                          ? "#e5e7eb"
-                                          : "#374151",
-                                      },
-                                      ticks: {
-                                        backdropColor: 'transparent',
-                                        color: document.documentElement.classList.contains("dark")
-                                          ? "#9ca3af"
-                                          : "#6b7280",
-                                        font: {
-                                          size: 11,
-                                        },
-                                      },
-                                      suggestedMin: 0,
-                                      suggestedMax: 100,
-                                    },
-                                  },
-                                  plugins: {
-                                    datalabels: {
-                                      display: false
-                                    },
-                                    legend: {
-                                      position: 'bottom',
-                                      labels: {
-                                        color: document.documentElement.classList.contains("dark")
-                                          ? "#e5e7eb"
-                                          : "#374151",
-                                        font: {
-                                          size: 10,
-                                        },
-                                        padding: 15,
-                                      },
-                                    },
-                                    tooltip: {
-                                      callbacks: {
-                                        label: function (context) {
-                                          return `${context.dataset.label}: ${context.raw.toFixed(1)}%`;
-                                        }
-                                      }
-                                    }
-                                  },
-                                };
-
-                                return (
-                                  <Radar data={radarChartData} options={radarOptions} />
-                                );
-                              })()}
+                        <div className="card p-6 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-lg h-full">
+                          <div className="flex items-center justify-between mb-6">
+                            <h4 className="text-lg font-semibold text-gray-900 dark:text-white">
+                              Section Performance Radar
+                            </h4>
+                            <div className="flex items-center gap-2">
+                              <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                              <span className="text-xs text-gray-600 dark:text-gray-400">Yes</span>
+                              <div className="w-2 h-2 bg-red-500 rounded-full ml-2"></div>
+                              <span className="text-xs text-gray-600 dark:text-gray-400">No</span>
+                              <div className="w-2 h-2 bg-gray-400 rounded-full ml-2"></div>
+                              <span className="text-xs text-gray-600 dark:text-gray-400">N/A</span>
                             </div>
                           </div>
+
+                          {/* Radar Chart Container */}
+                          <div className="h-96">
+                            {/* Prepare data for radar chart */}
+                            {(() => {
+                              // Prepare radar chart data
+                              const radarChartData = {
+                                labels: visibleSectionStats.map(stat =>
+                                  stat.title.length > 15 ? stat.title.substring(0, 15) + '...' : stat.title
+                                ),
+
+                                datasets: [
+                                  {
+                                    label: 'Yes %',
+                                    data: visibleSectionStats.map(stat =>
+                                      stat.total > 0 ? (stat.yes / stat.total) * 100 : 0
+                                    ),
+                                    backgroundColor: 'rgba(34, 197, 94, 0.2)',
+                                    borderColor: 'rgba(34, 197, 94, 1)',
+                                    borderWidth: 2,
+                                    pointBackgroundColor: 'rgba(34, 197, 94, 1)',
+                                    pointBorderColor: '#fff',
+                                    pointHoverBackgroundColor: '#fff',
+                                    pointHoverBorderColor: 'rgba(34, 197, 94, 1)',
+                                  },
+                                  {
+                                    label: 'No %',
+                                    data: visibleSectionStats.map(stat =>
+                                      stat.total > 0 ? (stat.no / stat.total) * 100 : 0
+                                    ),
+                                    backgroundColor: 'rgba(239, 68, 68, 0.2)',
+                                    borderColor: 'rgba(239, 68, 68, 1)',
+                                    borderWidth: 2,
+                                    pointBackgroundColor: 'rgba(239, 68, 68, 1)',
+                                    pointBorderColor: '#fff',
+                                    pointHoverBackgroundColor: '#fff',
+                                    pointHoverBorderColor: 'rgba(239, 68, 68, 1)',
+                                  },
+                                  {
+                                    label: 'N/A %',
+                                    data: visibleSectionStats.map(stat =>
+                                      stat.total > 0 ? (stat.na / stat.total) * 100 : 0
+                                    ),
+                                    backgroundColor: 'rgba(156, 163, 175, 0.2)',
+                                    borderColor: 'rgba(156, 163, 175, 1)',
+                                    borderWidth: 2,
+                                    pointBackgroundColor: 'rgba(156, 163, 175, 1)',
+                                    pointBorderColor: '#fff',
+                                    pointHoverBackgroundColor: '#fff',
+                                    pointHoverBorderColor: 'rgba(156, 163, 175, 1)',
+                                  },
+                                ],
+                              };
+
+                              const radarOptions = {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                scales: {
+                                  r: {
+                                    angleLines: {
+                                      display: true,
+                                      color: document.documentElement.classList.contains("dark")
+                                        ? 'rgba(147, 197, 253, 0.4)'
+                                        : 'rgba(59, 130, 246, 0.4)',
+                                      lineWidth: 1.5,
+                                    },
+                                    grid: {
+                                      color: document.documentElement.classList.contains("dark")
+                                        ? 'rgba(147, 197, 253, 0.3)'
+                                        : 'rgba(59, 130, 246, 0.3)',
+                                      lineWidth: 1.5,
+                                    },
+                                    pointLabels: {
+                                      font: {
+                                        size: 10,
+                                      },
+                                      color: document.documentElement.classList.contains("dark")
+                                        ? "#e5e7eb"
+                                        : "#374151",
+                                    },
+                                    ticks: {
+                                      backdropColor: 'transparent',
+                                      color: document.documentElement.classList.contains("dark")
+                                        ? "#9ca3af"
+                                        : "#6b7280",
+                                      font: {
+                                        size: 11,
+                                      },
+                                    },
+                                    suggestedMin: 0,
+                                    suggestedMax: 100,
+                                  },
+                                },
+                                plugins: {
+                                  datalabels: {
+                                    display: false
+                                  },
+                                  legend: {
+                                    position: 'bottom',
+                                    labels: {
+                                      color: document.documentElement.classList.contains("dark")
+                                        ? "#e5e7eb"
+                                        : "#374151",
+                                      font: {
+                                        size: 10,
+                                      },
+                                      padding: 15,
+                                    },
+                                  },
+                                  tooltip: {
+                                    callbacks: {
+                                      label: function (context) {
+                                        return `${context.dataset.label}: ${context.raw.toFixed(1)}%`;
+                                      }
+                                    }
+                                  }
+                                },
+                              };
+
+                              return (
+                                <Radar data={radarChartData} options={radarOptions} />
+                              );
+                            })()}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -3902,13 +4010,21 @@ export default function FormAnalyticsDashboard() {
               )}
 
               <div className="card p-6">
-                <SectionAnalytics
-                  question={form}
-                  responses={filteredResponses}
-                  sectionsStats={filteredSectionsStats}
-                  openSectionId={autoOpenSectionId}
-                  complianceLabels={complianceLabels}
-                />
+                <React.Suspense
+                  fallback={
+                    <div className="p-12 text-center text-sm text-gray-500">
+                      Loading section analytics...
+                    </div>
+                  }
+                >
+                  <SectionAnalytics
+                    question={form}
+                    responses={deferredResponses}
+                    sectionsStats={filteredSectionsStats}
+                    openSectionId={autoOpenSectionId}
+                    complianceLabels={complianceLabels}
+                  />
+                </React.Suspense>
               </div>
             </div>
           )}
@@ -3922,21 +4038,19 @@ export default function FormAnalyticsDashboard() {
                 <div className="flex gap-2">
                   <button
                     onClick={() => setTableViewType("question")}
-                    className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                      tableViewType === "question"
-                        ? "bg-indigo-600 text-white shadow-md"
-                        : "bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-300 hover:bg-gray-300"
-                    }`}
+                    className={`px-4 py-2 rounded-lg font-medium transition-all ${tableViewType === "question"
+                      ? "bg-indigo-600 text-white shadow-md"
+                      : "bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-300 hover:bg-gray-300"
+                      }`}
                   >
                     Question Based
                   </button>
                   <button
                     onClick={() => setTableViewType("section")}
-                    className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                      tableViewType === "section"
-                        ? "bg-indigo-600 text-white shadow-md"
-                        : "bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-300 hover:bg-gray-300"
-                    }`}
+                    className={`px-4 py-2 rounded-lg font-medium transition-all ${tableViewType === "section"
+                      ? "bg-indigo-600 text-white shadow-md"
+                      : "bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-300 hover:bg-gray-300"
+                      }`}
                   >
                     Section Based
                   </button>
@@ -3968,7 +4082,7 @@ export default function FormAnalyticsDashboard() {
                       <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
                         {form.sections.map((section: Section, sectionIdx: number) => {
                           const allQuestionsInSection = section.questions || [];
-                          
+
                           return (
                             <React.Fragment key={`section-${section.id}`}>
                               <tr className="bg-indigo-100 dark:bg-indigo-900/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/40">
@@ -3977,33 +4091,44 @@ export default function FormAnalyticsDashboard() {
                                 </td>
                               </tr>
                               {allQuestionsInSection.map((question: any, qIdx: number) => {
-                                const questionResponses = filteredResponses.filter((r) => r.answers && r.answers[question.id]);
-                                const yesCount = questionResponses.filter((r) => {
-                                  const answer = String(r.answers[question.id]).toLowerCase().trim();
-                                  return answer.includes("yes") || answer === "y";
-                                }).length;
-                                const noCount = questionResponses.filter((r) => {
-                                  const answer = String(r.answers[question.id]).toLowerCase().trim();
-                                  return answer.includes("no") || answer === "n";
-                                }).length;
-                                const naCount = questionResponses.filter((r) => {
-                                  const answer = String(r.answers[question.id]).toLowerCase().trim();
-                                  return answer.includes("na") || answer.includes("n/a") || answer.includes("not applicable");
-                                }).length;
-                                const total = questionResponses.length;
+                                const qServerStat = noFiltersActive && serverAnalytics?.questionStats?.[question.id];
+                                let total = 0;
+                                let yesCount = 0;
+                                let noCount = 0;
+                                let naCount = 0;
+
+                                if (qServerStat) {
+                                  total = qServerStat.total;
+                                  yesCount = qServerStat.yes;
+                                  noCount = qServerStat.no;
+                                  naCount = qServerStat.na;
+                                } else {
+                                  const questionResponses = deferredResponses.filter((r) => r.answers && r.answers[question.id]);
+                                  yesCount = questionResponses.filter((r) => {
+                                    const answer = String(r.answers[question.id]).toLowerCase().trim();
+                                    return answer.includes("yes") || answer === "y";
+                                  }).length;
+                                  noCount = questionResponses.filter((r) => {
+                                    const answer = String(r.answers[question.id]).toLowerCase().trim();
+                                    return answer.includes("no") || answer === "n";
+                                  }).length;
+                                  naCount = questionResponses.filter((r) => {
+                                    const answer = String(r.answers[question.id]).toLowerCase().trim();
+                                    return answer.includes("na") || answer.includes("n/a") || answer.includes("not applicable");
+                                  }).length;
+                                  total = questionResponses.length;
+                                }
                                 const yesPercentage = total > 0 ? ((yesCount / total) * 100).toFixed(1) : "0.0";
-                                
+
                                 const isFollowUp = question.parentId || question.showWhen?.questionId;
 
                                 return (
-                                  <tr key={question.id} className={`hover:bg-indigo-50 dark:hover:bg-gray-700 transition-colors ${
-                                    isFollowUp 
-                                      ? "bg-purple-50 dark:bg-purple-900/20" 
-                                      : "bg-white dark:bg-gray-800"
-                                  }`}>
-                                    <td className={`px-6 py-4 text-sm text-gray-900 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700 font-medium max-w-sm ${
-                                      isFollowUp ? "pl-12" : ""
+                                  <tr key={question.id} className={`hover:bg-indigo-50 dark:hover:bg-gray-700 transition-colors ${isFollowUp
+                                    ? "bg-purple-50 dark:bg-purple-900/20"
+                                    : "bg-white dark:bg-gray-800"
                                     }`}>
+                                    <td className={`px-6 py-4 text-sm text-gray-900 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700 font-medium max-w-sm ${isFollowUp ? "pl-12" : ""
+                                      }`}>
                                       <div className="truncate" title={question.text || "Unnamed Question"}>
                                         {question.text || "Unnamed Question"}
                                       </div>
@@ -4132,11 +4257,10 @@ export default function FormAnalyticsDashboard() {
                           )}
                         </div>
                         <div className="flex-shrink-0">
-                          <span className={`px-3 py-1.5 rounded-full text-xs font-black inline-block ${
-                            stat.responseCount > 0 
-                              ? "bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300 border border-green-300 dark:border-green-700"
-                              : "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400"
-                          }`}>
+                          <span className={`px-3 py-1.5 rounded-full text-xs font-black inline-block ${stat.responseCount > 0
+                            ? "bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300 border border-green-300 dark:border-green-700"
+                            : "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400"
+                            }`}>
                             {stat.responseCount} {stat.responseCount === 1 ? 'sub' : 'subs'}
                           </span>
                         </div>
@@ -4153,7 +4277,9 @@ export default function FormAnalyticsDashboard() {
                       <Table className="w-5 h-5 text-indigo-600" />
                       All Responses - Table View
                     </h3>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">Viewing {filteredResponses.length} responses</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                      Viewing {responsesTotalCount || (serverAnalytics?.summary?.total ?? responses.length)} responses
+                    </p>
                   </div>
                   <div className="flex gap-2 items-center relative">
                     <button
@@ -4218,7 +4344,7 @@ export default function FormAnalyticsDashboard() {
                             </button>
                           </div>
                         </div>
-                        
+
                         <div className="p-4 max-h-96 overflow-y-auto space-y-2">
                           {form?.sections && form.sections.length > 0 ? (
                             form.sections.map((section: Section) => (
@@ -4250,7 +4376,7 @@ export default function FormAnalyticsDashboard() {
                             <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">No sections available</p>
                           )}
                         </div>
-                        
+
                         <div className="sticky bottom-0 px-4 py-3 bg-gray-50 dark:bg-gray-700/30 border-t border-gray-200 dark:border-gray-700">
                           <p className="text-xs text-gray-600 dark:text-gray-400 text-center">
                             {selectedResponsesSectionIds.length} of {form?.sections?.length || 0} sections selected
@@ -4260,373 +4386,37 @@ export default function FormAnalyticsDashboard() {
                     )}
                   </div>
                 </div>
-                
-                {selectedResponsesSectionIds.length > 0 ? (
-                  <>
-                    {/* Overall Quiz / Form Performance Summary Bar */}
-                    <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 mb-4 shadow-sm">
-                      <div className="flex flex-wrap items-center justify-between gap-6">
-                        <div className="flex items-center gap-3">
-                          <div className="p-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg">
-                            <BarChart3 className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-                          </div>
-                          <div>
-                            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                              {overallStats.totalQuizQuestions > 0 ? "Overall Quiz Statistics" : "Form Submissions Overview"}
-                            </p>
-                            <p className="text-lg font-bold text-gray-900 dark:text-white">Form Performance</p>
-                          </div>
-                        </div>
-                        
-                        {overallStats.totalQuizQuestions > 0 ? (
-                          <div className="flex flex-wrap items-center gap-8">
-                            <div className="flex flex-col">
-                              <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Quiz Questions</span>
-                              <span className="text-xl font-bold text-indigo-600 dark:text-indigo-400">{overallStats.totalQuizQuestions}</span>
-                            </div>
-                            
-                            <div className="h-10 w-px bg-gray-200 dark:bg-gray-700 hidden sm:block"></div>
-                            
-                            <div className="flex flex-col">
-                              <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Total Correct</span>
-                              <div className="flex items-baseline gap-1">
-                                <span className="text-xl font-bold text-green-600 dark:text-green-400">{overallStats.totalCorrect}</span>
-                                <CheckCircle className="w-3.5 h-3.5 text-green-500" />
-                              </div>
-                            </div>
-                            
-                            <div className="flex flex-col">
-                              <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Total Wrong</span>
-                              <div className="flex items-baseline gap-1">
-                                <span className="text-xl font-bold text-red-600 dark:text-red-400">{overallStats.totalWrong}</span>
-                                <XCircle className="w-3.5 h-3.5 text-red-500" />
-                              </div>
-                            </div>
-                            
-                            <div className="h-10 w-px bg-gray-200 dark:bg-gray-700 hidden sm:block"></div>
-                            
-                            <div className="flex flex-col bg-indigo-50 dark:bg-indigo-900/20 px-4 py-2 rounded-lg border border-indigo-100 dark:border-indigo-800">
-                              <span className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold uppercase">Average Accuracy</span>
-                              <span className="text-2xl font-black text-indigo-700 dark:text-indigo-300">{overallStats.averageAccuracy}%</span>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="flex flex-wrap items-center gap-8">
-                            <div className="flex flex-col">
-                              <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Total Submissions</span>
-                              <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400">{filteredResponses.length}</span>
-                            </div>
-                            
-                            <div className="h-10 w-px bg-gray-200 dark:bg-gray-700 hidden sm:block"></div>
-                            
-                            <div className="flex flex-col">
-                              <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Active Tenants</span>
-                              <span className="text-2xl font-black text-green-600 dark:text-green-400">
-                                {effectiveGlobalStats.filter(s => s.responseCount > 0).length}
-                              </span>
-                            </div>
-                            
-                            <div className="h-10 w-px bg-gray-200 dark:bg-gray-700 hidden sm:block"></div>
-                            
-                            <div className="flex flex-col bg-blue-50 dark:bg-blue-900/20 px-4 py-2 rounded-lg border border-blue-100 dark:border-blue-800">
-                              <span className="text-xs text-blue-600 dark:text-blue-400 font-semibold uppercase">Locations Recorded</span>
-                              <span className="text-2xl font-black text-blue-700 dark:text-blue-300">
-                                {filteredResponses.filter(r => r.submissionMetadata?.capturedLocation?.latitude != null || r.submissionMetadata?.location?.city).length}
-                              </span>
-                            </div>
-                          </div>
-                        )}
-                      </div>
+
+                <React.Suspense
+                  fallback={
+                    <div className="p-12 text-center text-sm text-gray-500">
+                      Loading responses table...
                     </div>
-
-                    <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
-                    <table className="text-sm border-collapse">
-                      <thead className="sticky top-0 z-10">
-                        <tr className="bg-indigo-50 dark:bg-indigo-900/20">
-                          <td className="px-3 py-3 border border-indigo-200 dark:border-indigo-700"></td>
-                          <td className="px-6 py-3 border border-indigo-200 dark:border-indigo-700"></td>
-                          {form?.isGlobal && <td className="px-6 py-3 border border-indigo-200 dark:border-indigo-700"></td>}
-                          <td className="px-6 py-3 border border-indigo-200 dark:border-indigo-700"></td>
-                          <td className="px-6 py-3 border border-indigo-200 dark:border-indigo-700"></td>
-                          <td colSpan={2} className="px-6 py-3 text-center font-bold text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700">Performance</td>
-                          {form?.sections?.map((section: Section) => {
-                            const sectionQuestionsCount = section.questions?.length || 0;
-                            return (
-                              selectedResponsesSectionIds.includes(section.id) && (
-                                <td key={`header-${section.id}`} colSpan={sectionQuestionsCount} className="px-6 py-3 text-center font-bold text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700">
-                                  {section.title}
-                                </td>
-                              )
-                            );
-                          })}
-                        </tr>
-                        
-                        <tr className="bg-gray-100 dark:bg-gray-800">
-                          <th className="sticky left-0 z-20 text-center px-3 py-3 font-semibold text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800">
-                            <input
-                              type="checkbox"
-                              checked={selectedResponseIds.length > 0 && selectedResponseIds.length === filteredResponses.length}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  setSelectedResponseIds(filteredResponses.map(r => r.id));
-                                } else {
-                                  setSelectedResponseIds([]);
-                                }
-                              }}
-                              className="w-4 h-4 text-indigo-600 border-gray-300 dark:border-gray-600 rounded cursor-pointer accent-indigo-600"
-                            />
-                          </th>
-                          <th className="sticky left-12 z-20 text-left px-6 py-3 font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider border border-gray-200 dark:border-gray-700 min-w-32 whitespace-nowrap bg-gray-100 dark:bg-gray-800">Actions</th>
-                          {form?.isGlobal && <th className="text-left px-6 py-3 font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider border border-gray-200 dark:border-gray-700 min-w-40 whitespace-nowrap">Tenant</th>}
-                          <th className="text-left px-6 py-3 font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider border border-gray-200 dark:border-gray-700 min-w-40 whitespace-nowrap">Timestamp</th>
-                          <th className="text-left px-6 py-3 font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider border border-gray-200 dark:border-gray-700 min-w-44 whitespace-nowrap">Location</th>
-                          <th className="text-center px-4 py-3 font-semibold text-green-600 dark:text-green-400 uppercase tracking-wider border border-gray-200 dark:border-gray-700 whitespace-nowrap bg-gray-50 dark:bg-gray-800/50">Correct</th>
-                          <th className="text-center px-4 py-3 font-semibold text-red-600 dark:text-red-400 uppercase tracking-wider border border-gray-200 dark:border-gray-700 whitespace-nowrap bg-gray-50 dark:bg-gray-800/50">Wrong</th>
-                          {form?.sections?.map((section: Section) => (
-                            selectedResponsesSectionIds.includes(section.id) && (
-                              section.questions?.map((q: any) => {
-                                const isFollowUp = q.parentId || q.showWhen?.questionId;
-                                const columnOptions = getUniqueColumnValues(q.id, responses);
-                                
-                                return (
-                                  <th key={q.id} className={`text-left px-4 py-3 font-semibold text-xs uppercase tracking-wider border border-gray-200 dark:border-gray-700 max-w-xs ${isFollowUp ? 'bg-purple-100 dark:bg-purple-900/30' : 'bg-gray-100 dark:bg-gray-800'}`}>
-                                    <div className="flex items-center justify-between gap-2">
-                                      <div className="line-clamp-2 overflow-hidden text-ellipsis flex-1">{q.text || "Question"}</div>
-                                      <TableColumnFilter
-                                        columnId={q.id}
-                                        title={q.text || "Question"}
-                                        options={columnOptions}
-                                        selectedValues={columnFilters[q.id] || null}
-                                        onFilterChange={(columnId, values) => {
-                                          setColumnFilters(prev => ({
-                                            ...prev,
-                                            [columnId]: values
-                                          }));
-                                        }}
-                                      />
-                                    </div>
-                                  </th>
-                                );
-                              })
-                            )
-                          ))}
-                        </tr>
-
-                        {/* Common Answer Row */}
-                        <tr className="bg-amber-50 dark:bg-amber-900/20 border-b-2 border-amber-200 dark:border-amber-800">
-                          <td className="px-3 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>
-                          <td className="px-6 py-3 border border-gray-200 dark:border-gray-700 sticky left-12 z-20 bg-amber-50 dark:bg-amber-900/20 font-bold text-amber-800 dark:text-amber-200 text-xs uppercase">Correct Answer</td>
-                          {form?.isGlobal && <td className="px-6 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>}
-                          <td className="px-6 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>
-                          <td className="px-6 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>
-                          <td className="px-4 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>
-                          <td className="px-4 py-3 border border-gray-200 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10"></td>
-                          {form?.sections?.map((section: Section) => (
-                            selectedResponsesSectionIds.includes(section.id) && (
-                              section.questions?.map((q: any) => {
-                                const isFollowUp = q.parentId || q.showWhen?.questionId;
-                                const hasCorrectAnswer = q.correctAnswer !== undefined;
-                                return (
-                                  <td key={`correct-${q.id}`} className={`px-4 py-3 text-xs font-bold border border-gray-200 dark:border-gray-700 ${isFollowUp ? 'bg-purple-50 dark:bg-purple-900/10' : ''} ${hasCorrectAnswer ? 'text-green-700 dark:text-green-400' : 'text-gray-400 italic'}`}>
-                                    {hasCorrectAnswer ? (
-                                      <div className="flex flex-col gap-1">
-                                        <span className="text-[10px] uppercase text-gray-500 opacity-70">Correct Answer:</span>
-                                        <span>{Array.isArray(q.correctAnswer) ? q.correctAnswer.join(", ") : String(q.correctAnswer)}</span>
-                                      </div>
-                                    ) : "-"}
-                                  </td>
-                                );
-                              })
-                            )
-                          ))}
-                        </tr>
-                      </thead>
-                      
-                      <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                        {filteredResponses.length > 0 ? (
-                          filteredResponses.map((response: Response, idx: number) => (
-                            <tr key={response.id} className={`${editingResponseId === response.id ? 'bg-blue-50 dark:bg-blue-900/20' : idx % 2 === 0 ? 'bg-white dark:bg-gray-900' : 'bg-gray-50 dark:bg-gray-800/50'}`}>
-                              <td className={`px-3 py-3 text-center border border-gray-200 dark:border-gray-700 whitespace-nowrap sticky left-0 z-20 ${editingResponseId === response.id ? 'bg-blue-50 dark:bg-blue-900/20' : idx % 2 === 0 ? 'bg-white dark:bg-gray-900' : 'bg-gray-50 dark:bg-gray-800/50'}`}>
-                                <input
-                                  type="checkbox"
-                                  checked={selectedResponseIds.includes(response.id)}
-                                  onChange={(e) => {
-                                    if (e.target.checked) {
-                                      setSelectedResponseIds([...selectedResponseIds, response.id]);
-                                    } else {
-                                      setSelectedResponseIds(selectedResponseIds.filter(id => id !== response.id));
-                                    }
-                                  }}
-                                  className="w-4 h-4 text-indigo-600 border-gray-300 dark:border-gray-600 rounded cursor-pointer accent-indigo-600"
-                                />
-                              </td>
-                              <td className={`px-6 py-3 text-sm text-gray-600 dark:text-gray-400 font-medium border border-gray-200 dark:border-gray-700 whitespace-nowrap sticky left-12 z-20 ${editingResponseId === response.id ? 'bg-blue-50 dark:bg-blue-900/20' : idx % 2 === 0 ? 'bg-white dark:bg-gray-900' : 'bg-gray-50 dark:bg-gray-800/50'}`}>
-                                <div className="flex items-center gap-2">
-                                  {editingResponseId === response.id ? (
-                                    <>
-                                      <button
-                                        onClick={handleSaveEdit}
-                                        disabled={isSaving}
-                                        title="Save Response"
-                                        className="p-1.5 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/30 rounded transition-colors disabled:opacity-50"
-                                      >
-                                        <CheckCircle className="w-4 h-4" />
-                                      </button>
-                                      <button
-                                        onClick={handleCancelEdit}
-                                        disabled={isSaving}
-                                        title="Cancel"
-                                        className="p-1.5 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors disabled:opacity-50"
-                                      >
-                                        <XCircle className="w-4 h-4" />
-                                      </button>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <button
-                                        onClick={() => handleEditStart(response)}
-                                        title="Edit Response"
-                                        className="p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/30 rounded transition-colors"
-                                      >
-                                        <Edit className="w-4 h-4" />
-                                      </button>
-                                      <button
-                                        onClick={() => {
-                                          setDeletingResponseId(response.id);
-                                          setShowDeleteConfirm(true);
-                                        }}
-                                        title="Delete Response"
-                                        className="p-1.5 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/30 rounded transition-colors"
-                                      >
-                                        <Trash2 className="w-4 h-4" />
-                                      </button>
-                                      <div className="relative z-30">
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleViewDetails(response);
-                                          }}
-                                          className="p-1.5 text-gray-600 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded transition-all duration-200"
-                                          title="View Details"
-                                        >
-                                          <Eye className="w-4 h-4" />
-                                        </button>
-                                      </div>
-                                    </>
-                                  )}
-                                </div>
-                              </td>
-                              {form?.isGlobal && (
-                                <td className="px-6 py-3 text-sm text-gray-600 dark:text-gray-400 font-medium border border-gray-200 dark:border-gray-700 min-w-40 whitespace-nowrap">
-                                  {response.tenantId ? (response.tenantId.companyName || response.tenantId.name || "Unknown Tenant") : "-"}
-                                </td>
-                              )}
-                              <td className="px-6 py-3 text-sm text-gray-600 dark:text-gray-400 font-medium border border-gray-200 dark:border-gray-700 min-w-40 whitespace-nowrap">
-                                {getResponseTimestamp(response) ? new Date(getResponseTimestamp(response)!).toLocaleString() : "-"}
-                              </td>
-                              <td className="px-6 py-3 text-sm font-semibold text-blue-700 dark:text-blue-300 border border-gray-200 dark:border-gray-700 min-w-44 whitespace-nowrap">
-                                {formatFullLocationDisplay(response.submissionMetadata?.capturedLocation, response.submissionMetadata?.location)}
-                              </td>
-                              <td className="px-6 py-3 text-sm text-center font-bold text-green-600 dark:text-green-400 border border-gray-200 dark:border-gray-700">
-                                {(() => {
-                                  const { correct } = calculateScores(response);
-                                  const total = quizQuestions.length;
-                                  const percentage = total > 0 ? ((correct / total) * 100).toFixed(1) : "0.0";
-                                  return (
-                                    <div className="flex flex-col items-center">
-                                      <span>{correct}</span>
-                                      <span className="text-[10px] font-medium text-green-500 opacity-80">{percentage}%</span>
-                                    </div>
-                                  );
-                                })()}
-                              </td>
-                              <td className="px-6 py-3 text-sm text-center font-bold text-red-600 dark:text-red-400 border border-gray-200 dark:border-gray-700">
-                                {(() => {
-                                  const { wrong } = calculateScores(response);
-                                  const total = quizQuestions.length;
-                                  const percentage = total > 0 ? ((wrong / total) * 100).toFixed(1) : "0.0";
-                                  return (
-                                    <div className="flex flex-col items-center">
-                                      <span>{wrong}</span>
-                                      <span className="text-[10px] font-medium text-red-500 opacity-80">{percentage}%</span>
-                                    </div>
-                                  );
-                                })()}
-                              </td>
-                              {form?.sections?.map((section: Section) => (
-                                selectedResponsesSectionIds.includes(section.id) && (
-                                  section.questions?.map((q: any) => {
-                                    const isFollowUp = q.parentId || q.showWhen?.questionId;
-                                    const isEditing = editingResponseId === response.id;
-                                    const hasCorrectAnswer = q.correctAnswer !== undefined;
-                                    const answer = response.answers?.[q.id];
-                                    
-                                    let isCorrect = false;
-                                    if (hasCorrectAnswer && answer !== undefined && answer !== null && answer !== "") {
-                                      const answerStr = Array.isArray(answer)
-                                        ? answer.join(", ").toLowerCase()
-                                        : String(answer).toLowerCase();
-                                      const correctStr = Array.isArray(q.correctAnswer)
-                                        ? q.correctAnswer.join(", ").toLowerCase()
-                                        : String(q.correctAnswer).toLowerCase();
-                                      isCorrect = answerStr === correctStr;
-                                    }
-
-                                    return (
-                                      <td 
-                                        key={`${response.id}-${q.id}`} 
-                                        className={`px-6 py-3 text-sm border border-gray-200 dark:border-gray-700 min-w-64 break-words ${
-                                          isFollowUp ? 'bg-purple-50 dark:bg-purple-900/10' : ''
-                                        } ${
-                                          hasCorrectAnswer && !isEditing
-                                            ? isCorrect 
-                                              ? 'bg-green-100 dark:bg-green-900/30' 
-                                              : 'bg-red-100 dark:bg-red-900/30'
-                                            : ''
-                                        }`}
-                                      >
-                                        {isEditing ? (
-                                          <input
-                                            type="text"
-                                            value={editFormData[q.id] || ""}
-                                            onChange={(e) => setEditFormData({ ...editFormData, [q.id]: e.target.value })}
-                                            className="w-full px-2 py-1 border border-blue-400 dark:border-blue-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                            placeholder="Enter answer"
-                                          />
-                                        ) : (
-                                          <div className="flex flex-col gap-1 max-w-[250px] overflow-auto max-h-[250px]">
-                                            {renderAnswerDisplay(answer, q)}
-                                            {q.trackResponseRank && response.responseRanks?.[q.id] && (
-                                              <span className={`text-[10px] font-bold min-w-[24px] h-6 px-1.5 rounded-full flex items-center justify-center border shadow-sm w-fit mt-1 ${getRankStyle(answer, darkMode)}`}>
-                                                #{response.responseRanks[q.id]}
-                                              </span>
-                                            )}
-                                          </div>
-                                        )}
-                                      </td>
-                                    );
-                                  })
-                                )
-                              ))}
-                            </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td colSpan={4 + (form?.sections?.reduce((acc: number, sec: Section) => (selectedResponsesSectionIds.includes(sec.id) ? acc + (sec.questions?.length || 0) : acc), 0) || 0)} className="px-4 py-6 text-center text-gray-500 dark:text-gray-400">
-                              No responses yet
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              ) : (
-                  <div className="p-6 text-center text-gray-500 dark:text-gray-400">
-                    Select at least one section to view responses
-                  </div>
-                )}
+                  }
+                >
+                  <TemplateResponsesTable
+                    form={form}
+                    responses={responses}
+                    selectedIds={selectedResponseIds}
+                    onSelectedIdsChange={setSelectedResponseIds}
+                    onView={handleViewDetails}
+                    onDelete={(r) => {
+                      setDeletingResponseId(r.id);
+                      setShowDeleteConfirm(true);
+                    }}
+                    pageSize={50}
+                    serverPagination={{
+                      currentPage: responsesPage,
+                      totalPages: responsesTotalPages,
+                      totalCount: responsesTotalCount || (serverAnalytics?.summary?.total ?? responses.length),
+                      onPageChange: (newPage) => {
+                        setResponsesPage(newPage);
+                        fetchResponsesPage(newPage);
+                      },
+                      loading: responsesPageLoading,
+                    }}
+                  />
+                </React.Suspense>
               </div>
             </div>
           )}
@@ -4686,8 +4476,8 @@ export default function FormAnalyticsDashboard() {
                 <div>
                   <p className="text-sm font-semibold text-gray-600 dark:text-gray-400">Submitted</p>
                   <p className="text-gray-900 dark:text-white">
-                    {getResponseTimestamp(selectedResponse) 
-                      ? new Date(getResponseTimestamp(selectedResponse)!).toLocaleString() 
+                    {getResponseTimestamp(selectedResponse)
+                      ? new Date(getResponseTimestamp(selectedResponse)!).toLocaleString()
                       : "N/A"}
                   </p>
                 </div>
@@ -4846,7 +4636,7 @@ export default function FormAnalyticsDashboard() {
                         <div className="absolute top-12 left-0 right-0 bg-white border-2 border-gray-400 rounded shadow-lg z-10 max-h-64 overflow-y-auto">
                           {(() => {
                             const otherFilters = activeFilters.filter(f => f.questionId !== selectedFilterQuestion.id);
-                            const relevantResponses = otherFilters.length === 0 ? responses : responses.filter(r => 
+                            const relevantResponses = otherFilters.length === 0 ? responses : responses.filter(r =>
                               otherFilters.every(f => {
                                 const answer = r.answers[f.questionId];
                                 if (!answer) return false;
@@ -4874,9 +4664,9 @@ export default function FormAnalyticsDashboard() {
                                   }
                                   return String(ans).toLowerCase() === answer.toLowerCase();
                                 }).length;
-                                
+
                                 const isSelected = selectedAnswers.includes(answer);
-                                
+
                                 return (
                                   <label key={answer} className="flex items-start gap-2 cursor-pointer hover:bg-blue-50 p-2.5 border-b border-gray-200 last:border-b-0 transition-colors">
                                     <input
@@ -4890,7 +4680,7 @@ export default function FormAnalyticsDashboard() {
                                           updatedAnswers = selectedAnswers.filter(a => a !== answer);
                                         }
                                         setSelectedAnswers(updatedAnswers);
-                                        
+
                                         setActiveFilters(prev => {
                                           if (updatedAnswers.length === 0) {
                                             return prev.filter(f => f.questionId !== selectedFilterQuestion.id);
@@ -4927,7 +4717,7 @@ export default function FormAnalyticsDashboard() {
               {/* Right - Common Filters & Summary */}
               <div className="flex-1 overflow-y-auto p-4 flex flex-col bg-gray-50">
                 <p className="text-sm font-bold text-gray-900 mb-3">Common Filters</p>
-                
+
                 {/* Date Range Dropdown */}
                 <div className="mb-4 relative">
                   <button
@@ -4935,9 +4725,9 @@ export default function FormAnalyticsDashboard() {
                     className="w-full p-2.5 border-2 border-gray-400 bg-white text-gray-900 text-xs font-medium rounded flex items-center justify-between hover:bg-gray-50"
                   >
                     <span className="truncate">
-                      {dateFilter.type === 'all' ? 'All Time' : 
-                       dateFilter.type === 'single' ? (dateFilter.startDate || 'Select Date') : 
-                       (dateFilter.startDate && dateFilter.endDate ? `${dateFilter.startDate} - ${dateFilter.endDate}` : 'Select Range')}
+                      {dateFilter.type === 'all' ? 'All Time' :
+                        dateFilter.type === 'single' ? (dateFilter.startDate || 'Select Date') :
+                          (dateFilter.startDate && dateFilter.endDate ? `${dateFilter.startDate} - ${dateFilter.endDate}` : 'Select Range')}
                     </span>
                     <svg className={`w-4 h-4 transition-transform ${showDateDropdown ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
@@ -5096,7 +4886,7 @@ export default function FormAnalyticsDashboard() {
                             </div>
                           </div>
                         ))}
-                        
+
                         {dateFilter.type !== 'all' && (
                           <div className="p-2 bg-white border border-gray-300 rounded text-xs">
                             <p className="font-bold text-gray-900 text-[11px]">Date</p>
@@ -5112,7 +4902,7 @@ export default function FormAnalyticsDashboard() {
                             <p className="text-gray-600 mt-0.5 text-[11px]">{locationFilter.join(', ')}</p>
                           </div>
                         )}
-                        
+
                         {activeFilters.length === 0 && dateFilter.type === 'all' && locationFilter.length === 0 && (
                           <p className="text-gray-500 italic text-[11px] text-center py-2">No filters applied</p>
                         )}
@@ -5169,11 +4959,10 @@ export default function FormAnalyticsDashboard() {
               <div className="flex gap-1 bg-white dark:bg-gray-700 rounded-lg p-1 w-fit border border-gray-200 dark:border-gray-600">
                 <button
                   onClick={() => setComparisonViewMode("dashboard")}
-                  className={`flex items-center gap-2 px-3.5 py-1.5 text-sm font-medium rounded-md transition-all duration-200 ${
-                    comparisonViewMode === "dashboard"
-                      ? "text-white shadow-sm"
-                      : "text-gray-900 dark:text-gray-100 hover:text-black dark:hover:text-white"
-                  }`}
+                  className={`flex items-center gap-2 px-3.5 py-1.5 text-sm font-medium rounded-md transition-all duration-200 ${comparisonViewMode === "dashboard"
+                    ? "text-white shadow-sm"
+                    : "text-gray-900 dark:text-gray-100 hover:text-black dark:hover:text-white"
+                    }`}
                   style={{ backgroundColor: comparisonViewMode === "dashboard" ? "#1e3a8a" : "transparent" }}
                 >
                   <BarChart3 className="w-4 h-4" />
@@ -5181,11 +4970,10 @@ export default function FormAnalyticsDashboard() {
                 </button>
                 <button
                   onClick={() => setComparisonViewMode("responses")}
-                  className={`flex items-center gap-2 px-3.5 py-1.5 text-sm font-medium rounded-md transition-all duration-200 ${
-                    comparisonViewMode === "responses"
-                      ? "text-white shadow-sm"
-                      : "text-gray-900 dark:text-gray-100 hover:text-black dark:hover:text-white"
-                  }`}
+                  className={`flex items-center gap-2 px-3.5 py-1.5 text-sm font-medium rounded-md transition-all duration-200 ${comparisonViewMode === "responses"
+                    ? "text-white shadow-sm"
+                    : "text-gray-900 dark:text-gray-100 hover:text-black dark:hover:text-white"
+                    }`}
                   style={{ backgroundColor: comparisonViewMode === "responses" ? "#1e3a8a" : "transparent" }}
                 >
                   <FileText className="w-4 h-4" />
@@ -5229,13 +5017,13 @@ export default function FormAnalyticsDashboard() {
                     const filteredSectionStats = sectionStats.filter(
                       (stat) => stat.yes > 0 || stat.no > 0 || stat.na > 0 || stat.weightage > 0
                     );
-                    
+
                     const totalQuestions = filteredSectionStats.reduce((sum, stat) => sum + stat.total, 0);
                     const totalYes = filteredSectionStats.reduce((sum, stat) => sum + stat.yes, 0);
                     const totalNo = filteredSectionStats.reduce((sum, stat) => sum + stat.no, 0);
                     const totalNA = filteredSectionStats.reduce((sum, stat) => sum + stat.na, 0);
                     const totalAnswered = totalYes + totalNo + totalNA;
-                    
+
                     const overallScore = totalQuestions > 0 ? ((totalYes / totalQuestions) * 100).toFixed(1) : "0.0";
                     const responseRate = totalQuestions > 0 ? ((totalAnswered / totalQuestions) * 100).toFixed(1) : "0.0";
                     const yesPercent = totalAnswered > 0 ? ((totalYes / totalAnswered) * 100).toFixed(1) : "0.0";
@@ -5248,7 +5036,7 @@ export default function FormAnalyticsDashboard() {
                           <div className="flex flex-col items-center text-center">
                             <p className="text-xs font-semibold text-blue-700 dark:text-blue-400 uppercase mb-1">Submission #{idx + 1}</p>
                             <p className="text-xs text-gray-600 dark:text-gray-400">
-                              {getResponseTimestamp(response) 
+                              {getResponseTimestamp(response)
                                 ? new Date(getResponseTimestamp(response)!).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
                                 : "N/A"
                               }
@@ -5301,7 +5089,7 @@ export default function FormAnalyticsDashboard() {
                                   const yesPercent = total > 0 ? ((row.yes / total) * 100).toFixed(1) : 0;
                                   const noPercent = total > 0 ? ((row.no / total) * 100).toFixed(1) : 0;
                                   const naPercent = total > 0 ? ((row.na / total) * 100).toFixed(1) : 0;
-                                  
+
                                   const chartData = {
                                     labels: [`Yes (${yesPercent}%)`, `No (${noPercent}%)`, `N/A (${naPercent}%)`],
                                     datasets: [
@@ -5314,11 +5102,11 @@ export default function FormAnalyticsDashboard() {
                                       }
                                     ]
                                   };
-                                  
+
                                   return (
                                     <div key={row.id} className="p-3 bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-700/40 dark:to-gray-800/40 rounded-lg border border-gray-200 dark:border-gray-600">
                                       <p className="font-semibold text-gray-900 dark:text-white text-[11px] mb-3">{row.title}</p>
-                                      
+
                                       <div className="flex gap-3">
                                         <div className="flex-1 flex items-center justify-center">
                                           <div className="w-24 h-24">
@@ -5360,7 +5148,7 @@ export default function FormAnalyticsDashboard() {
                                             />
                                           </div>
                                         </div>
-                                        
+
                                         <div className="flex-1 flex flex-col justify-center gap-2 text-xs">
                                           <div className="flex items-center gap-2">
                                             <div className="w-3 h-3 rounded-full" style={{ backgroundColor: '#1e3a8a' }}></div>
@@ -5424,7 +5212,7 @@ export default function FormAnalyticsDashboard() {
                               <div className="flex flex-col gap-0.5">
                                 <span className="text-xs text-gray-600 dark:text-gray-400 leading-tight font-medium">Sub #{idx + 1}</span>
                                 <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 leading-tight">
-                                  {getResponseTimestamp(response) 
+                                  {getResponseTimestamp(response)
                                     ? new Date(getResponseTimestamp(response)!).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
                                     : "N/A"
                                   }
@@ -5442,7 +5230,7 @@ export default function FormAnalyticsDashboard() {
                               const dateB = new Date(getResponseTimestamp(b)!).getTime();
                               return dateB - dateA;
                             }).slice(0, 5);
-                            
+
                             return (
                               <tr key={question.id} className={qIdx % 2 === 0 ? 'bg-white dark:bg-gray-900' : 'bg-gray-50 dark:bg-gray-800/50'}>
                                 <td className="sticky left-0 z-10 px-4 py-3 font-medium text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 min-w-60">
@@ -5456,7 +5244,7 @@ export default function FormAnalyticsDashboard() {
                                 {last5Responses.map((response) => {
                                   const answer = response.answers?.[question.id];
                                   const hasAnswer = answer !== null && answer !== undefined && answer !== '';
-                                  
+
                                   return (
                                     <td key={`${response.id}-${question.id}`} className="text-center px-3 py-2 border border-gray-200 dark:border-gray-700 min-w-[120px]">
                                       {hasAnswer ? (
@@ -5582,11 +5370,10 @@ export default function FormAnalyticsDashboard() {
 
       {/* Toast Notification */}
       {toast && (
-        <div className={`fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg text-white font-medium z-50 ${
-          toast.type === 'success' 
-            ? 'bg-green-500 dark:bg-green-600' 
-            : 'bg-red-500 dark:bg-red-600'
-        }`}>
+        <div className={`fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg text-white font-medium z-50 ${toast.type === 'success'
+          ? 'bg-green-500 dark:bg-green-600'
+          : 'bg-red-500 dark:bg-red-600'
+          }`}>
           <div className="flex items-center gap-2">
             {toast.type === 'success' ? (
               <CheckCircle className="w-5 h-5" />

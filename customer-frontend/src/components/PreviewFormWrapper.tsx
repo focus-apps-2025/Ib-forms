@@ -1,12 +1,16 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { apiClient } from "../api/client";
 import type { Response } from "../types";
+import { useNotification } from "../context/NotificationContext";
 import PreviewForm from "./PreviewForm";
 
 export default function PreviewFormWrapper() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const { showSuccess, showError } = useNotification();
   const [form, setForm] = useState<any>(null);
+  const [branchingRules, setBranchingRules] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -15,10 +19,39 @@ export default function PreviewFormWrapper() {
 
     try {
       setLoading(true);
+      console.log("[PreviewFormWrapper] Fetching form with ID:", id);
       const response = await apiClient.getForm(id);
       setForm(response.form);
+
+      // Load branching rules
+      try {
+        const branchingResponse = await apiClient.request<{
+          sectionBranching: any[];
+        }>(`/forms/${id}/section-branching`);
+        if (branchingResponse && branchingResponse.sectionBranching) {
+          setBranchingRules(branchingResponse.sectionBranching);
+          console.log("=== PreviewFormWrapper: Branching rules loaded ===");
+          console.log("Count:", branchingResponse.sectionBranching.length);
+          console.log("Rules:", branchingResponse.sectionBranching);
+        } else {
+          console.log(
+            "=== PreviewFormWrapper: No branching rules in response ==="
+          );
+          setBranchingRules([]);
+        }
+      } catch (branchErr) {
+        console.warn("Preview - Failed to fetch branching rules:", branchErr);
+        setBranchingRules([]);
+      }
+
+      console.log(
+        "[PreviewFormWrapper] Form loaded successfully:",
+        response.form.id
+      );
       setError(null);
     } catch (err) {
+      console.error("[PreviewFormWrapper] Error fetching form with ID:", id);
+      console.error("[PreviewFormWrapper] Error details:", err);
       setError("Failed to load form");
       console.error("Error fetching form:", err);
     } finally {
@@ -32,15 +65,66 @@ export default function PreviewFormWrapper() {
 
   // Handle form submission
   const handleSubmit = async (response: Response) => {
+    let capturedLoc = null;
     try {
-      // Submit response using the API
-      await apiClient.createResponse({
+      if (!navigator.geolocation) {
+        showError("Geolocation is not supported by your browser. Live location is required to submit this form.");
+        return;
+      }
+      capturedLoc = await new Promise<any>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(
+          (position) => {
+            resolve({
+              latitude: position.coords.latitude,
+              longitude: position.coords.longitude,
+              accuracy: position.coords.accuracy,
+              source: 'browser'
+            });
+          },
+          (err) => {
+            let msg = "Live location is required to submit this form. Please enable location permissions in your browser and try again.";
+            if (err.code === err.PERMISSION_DENIED) {
+              msg = "Location access was denied. You MUST allow location permissions in your browser to submit this form.";
+            } else if (err.code === err.POSITION_UNAVAILABLE) {
+              msg = "Location information is unavailable. Please ensure device GPS is turned on and try again.";
+            } else if (err.code === err.TIMEOUT) {
+              msg = "Location request timed out. Please check your GPS and try submitting again.";
+            }
+            reject(new Error(msg));
+          },
+          {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 0
+          }
+        );
+      });
+    } catch (locErr: any) {
+      showError(locErr.message || "Live location capture failed. Submission blocked.");
+      return;
+    }
+
+    try {
+      const submitData: any = {
         questionId: id!,
         answers: response.answers,
         timestamp: response.timestamp,
-      });
+        location: capturedLoc,
+        submissionMetadata: {
+          source: 'internal'
+        }
+      };
+
+      // Submit response using the API
+      await apiClient.createResponse(submitData);
+
+      // Show success message and redirect to responses page
+      // This ensures the user sees their submission in the list immediately
+      showSuccess("Response submitted successfully!");
+      navigate(`/forms/${id}/analytics`);
     } catch (err) {
       console.error("Error submitting response:", err);
+      showError("Failed to submit response. Please try again.");
     }
   };
 
@@ -91,58 +175,47 @@ export default function PreviewFormWrapper() {
   console.log("=== PreviewFormWrapper: Processing form ===");
   console.log("Form sections:", form.sections);
 
+  // Extract branching rules from questions if not already loaded from API
+  const extractedBranchingRules: any[] = [];
+
   const flattenedSections = (form.sections || []).map((section: any) => {
     const allQuestions: any[] = [];
 
-    (section.questions || []).forEach((question: any) => {
-      console.log("Processing question:", question.text, "ID:", question.id);
+    const flattenQuestions = (questions: any[], parentId?: string) => {
+      questions.forEach((question: any) => {
+        // Add the main question (without followUpQuestions to avoid duplication)
+        const { followUpQuestions, ...mainQuestion } = question;
 
-      // Add the main question (without followUpQuestions to avoid duplication)
-      const { followUpQuestions, ...mainQuestion } = question;
-      allQuestions.push(mainQuestion);
-
-      // Add follow-up questions if they exist
-      if (followUpQuestions && followUpQuestions.length > 0) {
-        console.log(
-          `Found ${followUpQuestions.length} follow-up questions for "${question.text}"`
-        );
-
-        followUpQuestions.forEach((followUp: any) => {
-          console.log(
-            "Follow-up:",
-            followUp.text,
-            "showWhen:",
-            followUp.showWhen
-          );
-
-          // Add follow-up with proper showWhen structure
-          const followUpQuestion = {
-            ...followUp,
-            showWhen: followUp.showWhen || {
-              questionId: question.id,
-              value: followUp.showWhen?.value || "",
-            },
+        if (parentId && !mainQuestion.showWhen) {
+          mainQuestion.showWhen = {
+            questionId: parentId,
+            value: mainQuestion.showWhen?.value || ""
           };
+        }
 
-          console.log("Adding follow-up question:", followUpQuestion);
-          allQuestions.push(followUpQuestion);
-        });
-      }
+        allQuestions.push(mainQuestion);
 
-      // Also check if the question itself has showWhen (already flattened)
-      if (question.showWhen) {
-        console.log("Question already has showWhen:", question.showWhen);
-      }
-    });
+        // Extract branching rules from the question if they exist
+        if (question.branchingRules && question.branchingRules.length > 0) {
+          question.branchingRules.forEach((rule: any) => {
+            extractedBranchingRules.push({
+              questionId: question.id,
+              sectionId: section.id,
+              optionLabel: rule.optionLabel,
+              targetSectionId: rule.targetSectionId,
+              isOtherOption: rule.isOtherOption || false,
+            });
+          });
+        }
 
-    console.log(
-      `Section "${section.title}" total questions:`,
-      allQuestions.length
-    );
-    console.log(
-      "Questions with showWhen:",
-      allQuestions.filter((q) => q.showWhen).length
-    );
+        // Recursively add follow-up questions
+        if (followUpQuestions && followUpQuestions.length > 0) {
+          flattenQuestions(followUpQuestions, question.id);
+        }
+      });
+    };
+
+    flattenQuestions(section.questions || []);
 
     return {
       ...section,
@@ -150,13 +223,28 @@ export default function PreviewFormWrapper() {
     };
   });
 
+  // Use extracted branching rules if API rules are empty
+  const finalBranchingRules = branchingRules.length > 0 ? branchingRules : extractedBranchingRules;
+
   const formData = {
     id: form.id,
     title: form.title,
     description: form.description,
     sections: flattenedSections,
     followUpQuestions: form.followUpQuestions || [],
+    vehicleType: form.vehicleType || form.vehicle_type,   // 👈 pass through vehicle type
   };
 
-  return <PreviewForm questions={[formData]} onSubmit={handleSubmit} />;
+  console.log("=== Final Branching Rules ===");
+  console.log("Branching Rules Count:", finalBranchingRules.length);
+  console.log("Branching Rules:", finalBranchingRules);
+
+  return (
+    <PreviewForm
+      questions={[formData]}
+      onSubmit={handleSubmit}
+      branchingRules={finalBranchingRules}
+      viewType={form.viewType}
+    />
+  );
 }

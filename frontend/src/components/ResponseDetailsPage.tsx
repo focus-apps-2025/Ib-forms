@@ -228,16 +228,16 @@ export default function ResponseDetailsPage() {
   const [showSectionsPDFModal, setShowSectionsPDFModal] = useState(false);
   const [downloadingSectionsPDF, setDownloadingSectionsPDF] = useState(false);
   const [autoOpenSectionId, setAutoOpenSectionId] = useState<string | null>(null);
- 
+
 
 
   const [pdfProgress, setPdfProgress] = useState<{
-  stage: 'uploading' | 'generating' | 'downloading' | 'complete' | 'error';
-  percentage: number;
-  message?: string;
-} | null>(null);
+    stage: 'uploading' | 'generating' | 'downloading' | 'complete' | 'error';
+    percentage: number;
+    message?: string;
+  } | null>(null);
 
-const [pdfDownloadProgress, setPdfDownloadProgress] = useState<number | null>(null);
+  const [pdfDownloadProgress, setPdfDownloadProgress] = useState<number | null>(null);
 
   useEffect(() => {
     fetchResponseDetails();
@@ -285,7 +285,7 @@ const [pdfDownloadProgress, setPdfDownloadProgress] = useState<number | null>(nu
   const complianceLabels = useMemo(() => {
     const defaultLabels = { yes: "Yes", no: "No", na: "N/A" };
     let labels = { ...defaultLabels };
-    
+
     if (form?.sections) {
       // First pass: look for any question that has non-default labels
       for (const section of form.sections) {
@@ -293,11 +293,11 @@ const [pdfDownloadProgress, setPdfDownloadProgress] = useState<number | null>(nu
           for (const q of section.questions) {
             // Check for yesNoNA type and at least 2 options
             if (q.type === "yesNoNA" && q.options && q.options.length >= 2) {
-              const hasCustomLabels = 
-                q.options[0] !== "Yes" || 
-                q.options[1] !== "No" || 
+              const hasCustomLabels =
+                q.options[0] !== "Yes" ||
+                q.options[1] !== "No" ||
                 (q.options[2] && q.options[2] !== "N/A");
-              
+
               if (hasCustomLabels) {
                 return {
                   yes: q.options[0] || "Yes",
@@ -305,7 +305,7 @@ const [pdfDownloadProgress, setPdfDownloadProgress] = useState<number | null>(nu
                   na: q.options[2] || "N/A"
                 };
               }
-              
+
               // If we haven't found custom labels yet, store the first yesNoNA labels we find as fallback
               if (labels.yes === "Yes") {
                 labels.yes = q.options[0] || "Yes";
@@ -341,7 +341,7 @@ const [pdfDownloadProgress, setPdfDownloadProgress] = useState<number | null>(nu
       if (!formIdentifier) {
         throw new Error("Missing form identifier for response");
       }
-      
+
       const formData = await apiClient.getForm(formIdentifier);
       const selectedForm = formData.form;
 
@@ -461,11 +461,11 @@ const [pdfDownloadProgress, setPdfDownloadProgress] = useState<number | null>(nu
     try {
       // If type is not provided, default to 'default' (full report)
       const exportType = type || 'default';
-      
+
       const fileName = `${form.title}_${exportType !== 'default' ? exportType + '_' : ''}${formatTimestamp(
         response.createdAt
       )}.xlsx`;
-      
+
       await generateResponseExcelReport([response], form, fileName, exportType);
       showSuccess("Excel file downloaded successfully.");
     } catch (err) {
@@ -499,21 +499,21 @@ const [pdfDownloadProgress, setPdfDownloadProgress] = useState<number | null>(nu
     if (!response || !form) return;
 
     setShowPDFTypeSelector(false);
-    
+
     if (type === 'section') {
       setShowSectionsPDFModal(true);
       return;
     }
-    
+
     await handleDownloadPDFNow(type);
   };
- 
+
   const handleDownloadSectionsPDF = async () => {
     if (!response || !form) return;
 
     setDownloadingSectionsPDF(true);
     await new Promise(resolve => setTimeout(resolve, 500));
-    
+
     try {
       await handleDownloadPDFNow('section');
       setShowSectionsPDFModal(false);
@@ -523,125 +523,125 @@ const [pdfDownloadProgress, setPdfDownloadProgress] = useState<number | null>(nu
   };
 
   const handleDownloadPDFNow = async (type?: 'yes-only' | 'no-only' | 'na-only' | 'both' | 'section' | 'default' | 'responses-view') => {
-  if (!response || !form) return;
+    if (!response || !form) return;
 
-  setPdfDownloadProgress(0);
-  setGeneratingPDF(true);
-  
-  try {
-    const availableSections = form.sections || [];
+    setPdfDownloadProgress(0);
+    setGeneratingPDF(true);
 
-    // Prepare section question stats
-    const questionStats: Record<string, any[]> = {};
-    availableSections.forEach((section: any) => {
-      questionStats[section.id] = getSectionYesNoQuestionStats(section.id);
-    });
+    try {
+      const availableSections = form.sections || [];
 
-    // Create PDF options
-    const pdfOptions = {
-      filename: `${form.title}_Report_${formatTimestamp(response.createdAt, 'file')}_${type || 'default'}.pdf`,
-      formTitle: form.title,
-      submittedDate: formatTimestamp(response.createdAt),
-      sectionStats: sectionStats,
-      sectionQuestionStats: questionStats,
-      form: form,
-      response: response,
-      availableSections: availableSections,
-      type: type // Add the type parameter
-    };
+      // Prepare section question stats
+      const questionStats: Record<string, any[]> = {};
+      availableSections.forEach((section: any) => {
+        questionStats[section.id] = getSectionYesNoQuestionStats(section.id);
+      });
 
-    // Create progress callback
-    const onProgress = (progress: {
-      stage: 'uploading' | 'generating' | 'downloading' | 'complete';
-      percentage: number;
-      message?: string;
-    }) => {
-      console.log('📊 PDF Progress:', progress);
-      setPdfDownloadProgress(Math.round(progress.percentage));
-    };
+      // Create PDF options
+      const pdfOptions = {
+        filename: `${form.title}_Report_${formatTimestamp(response.createdAt, 'file')}_${type || 'default'}.pdf`,
+        formTitle: form.title,
+        submittedDate: formatTimestamp(response.createdAt),
+        sectionStats: sectionStats,
+        sectionQuestionStats: questionStats,
+        form: form,
+        response: response,
+        availableSections: availableSections,
+        type: type // Add the type parameter
+      };
 
-    // Call generateAndDownloadPDF with progress callback ONCE
-    await generateAndDownloadPDF(pdfOptions, type, onProgress);
+      // Create progress callback
+      const onProgress = (progress: {
+        stage: 'uploading' | 'generating' | 'downloading' | 'complete';
+        percentage: number;
+        message?: string;
+      }) => {
+        console.log('📊 PDF Progress:', progress);
+        setPdfDownloadProgress(Math.round(progress.percentage));
+      };
 
-    showSuccess("PDF downloaded successfully.");
-  } catch (err: any) {
-    console.error("Failed to generate PDF:", err);
-    showError(err.message || "Failed to generate PDF. Please try again.");
-  } finally {
-    setGeneratingPDF(false);
-    setPdfDownloadProgress(null);
-  }
-};
+      // Call generateAndDownloadPDF with progress callback ONCE
+      await generateAndDownloadPDF(pdfOptions, type, onProgress);
 
-const handleBulkDownloadZip = async () => {
-  if (!response || !form) return;
-
-  try {
-    setExportingZip(true);
-    isCancelledRef.current = false;
-    
-    const formIdentifier = response.questionId || response.formId;
-    if (!formIdentifier) {
-      throw new Error("Form identifier not found for this response.");
+      showSuccess("PDF downloaded successfully.");
+    } catch (err: any) {
+      console.error("Failed to generate PDF:", err);
+      showError(err.message || "Failed to generate PDF. Please try again.");
+    } finally {
+      setGeneratingPDF(false);
+      setPdfDownloadProgress(null);
     }
+  };
 
-    // Fetch all responses for this form
-    const responsesData = await apiClient.getResponses();
-    const filteredResponses = responsesData.responses.filter(
-      (r: Response) => {
-        const rFormId = r.questionId || r.formId || (r as any).formIdentifier;
-        return rFormId === formIdentifier || String(rFormId) === String(formIdentifier);
+  const handleBulkDownloadZip = async () => {
+    if (!response || !form) return;
+
+    try {
+      setExportingZip(true);
+      isCancelledRef.current = false;
+
+      const formIdentifier = response.questionId || response.formId;
+      if (!formIdentifier) {
+        throw new Error("Form identifier not found for this response.");
       }
-    );
 
-    if (filteredResponses.length === 0) {
-      throw new Error("No responses found for this form.");
+      // Fetch all responses for this form
+      const responsesData = await apiClient.getResponses();
+      const filteredResponses = responsesData.responses.filter(
+        (r: Response) => {
+          const rFormId = r.questionId || r.formId || (r as any).formIdentifier;
+          return rFormId === formIdentifier || String(rFormId) === String(formIdentifier);
+        }
+      );
+
+      if (filteredResponses.length === 0) {
+        throw new Error("No responses found for this form.");
+      }
+
+      // Get the full form data to ensure we have everything needed
+      const formData = await apiClient.getForm(formIdentifier);
+      const fullForm = formData.form;
+
+      await exportAllResponsesToZip(
+        filteredResponses,
+        fullForm,
+        (progress) => {
+          setPdfProgress({
+            stage: 'generating',
+            percentage: (progress.current / progress.total) * 100,
+            message: progress.message
+          });
+        },
+        () => isCancelledRef.current
+      );
+
+      if (isCancelledRef.current) {
+        showSuccess("Bulk download cancelled.");
+        setPdfProgress(null);
+        return;
+      }
+
+      showSuccess(`Bulk download of ${filteredResponses.length} responses completed.`);
+      setPdfProgress({
+        stage: 'complete',
+        percentage: 100,
+        message: 'Download complete'
+      });
+
+      setTimeout(() => setPdfProgress(null), 3000);
+
+    } catch (err: any) {
+      console.error("Bulk download failed:", err);
+      showError(err.message || "Bulk download failed.");
+      setPdfProgress({
+        stage: 'error',
+        percentage: 0,
+        message: err.message
+      });
+    } finally {
+      setExportingZip(false);
     }
-
-    // Get the full form data to ensure we have everything needed
-    const formData = await apiClient.getForm(formIdentifier);
-    const fullForm = formData.form;
-
-    await exportAllResponsesToZip(
-      filteredResponses,
-      fullForm,
-      (progress) => {
-        setPdfProgress({
-          stage: 'generating',
-          percentage: (progress.current / progress.total) * 100,
-          message: progress.message
-        });
-      },
-      () => isCancelledRef.current
-    );
-
-    if (isCancelledRef.current) {
-      showSuccess("Bulk download cancelled.");
-      setPdfProgress(null);
-      return;
-    }
-
-    showSuccess(`Bulk download of ${filteredResponses.length} responses completed.`);
-    setPdfProgress({
-      stage: 'complete',
-      percentage: 100,
-      message: 'Download complete'
-    });
-    
-    setTimeout(() => setPdfProgress(null), 3000);
-    
-  } catch (err: any) {
-    console.error("Bulk download failed:", err);
-    showError(err.message || "Bulk download failed.");
-    setPdfProgress({
-      stage: 'error',
-      percentage: 0,
-      message: err.message
-    });
-  } finally {
-    setExportingZip(false);
-  }
-};
+  };
 
   const getStatusInfo = (status: string) => {
     switch (status.toLowerCase()) {
@@ -747,7 +747,7 @@ const handleBulkDownloadZip = async () => {
 
   const renderHighlightedAnswer = (value: any, question?: any, compact: boolean = false) => {
     const isArray = Array.isArray(value);
-    
+
     // Helper to get string representation for comparison
     const getStringValue = (val: any): string => {
       if (Array.isArray(val)) return val.map(v => getStringValue(v)).join(", ");
@@ -761,16 +761,16 @@ const handleBulkDownloadZip = async () => {
 
     const strValue = getStringValue(value);
     const normalized = strValue.trim().toLowerCase();
-    
+
     let bgColor = "bg-white dark:bg-gray-700";
     let textColor = "text-gray-900 dark:text-gray-100";
     let borderColor = "border-gray-200 dark:border-gray-600";
     let Icon = null;
-    
+
     let isYes = normalized === "yes";
     let isNo = normalized === "no";
     let isNA = normalized === "n/a" || normalized === "na" || normalized === "not applicable";
-    
+
     // For yesNoNA type, we should use the option position if available
     if (question && question.type === "yesNoNA" && question.options && question.options.length >= 2) {
       isYes = normalized === String(question.options[0]).toLowerCase();
@@ -779,16 +779,16 @@ const handleBulkDownloadZip = async () => {
         isNA = normalized === String(question.options[2]).toLowerCase();
       }
     }
-    
+
     // Quiz logic
     const isQuiz = question && (question.correctAnswer || (question.correctAnswers && question.correctAnswers.length > 0));
     let isCorrect = false;
-    
+
     if (isQuiz) {
       if (question.correctAnswers && question.correctAnswers.length > 0) {
         if (isArray) {
-          isCorrect = value.length === question.correctAnswers.length && 
-                      value.every((a: any) => question.correctAnswers!.some((ca: any) => String(ca).toLowerCase() === getStringValue(a).toLowerCase()));
+          isCorrect = value.length === question.correctAnswers.length &&
+            value.every((a: any) => question.correctAnswers!.some((ca: any) => String(ca).toLowerCase() === getStringValue(a).toLowerCase()));
         } else {
           isCorrect = question.correctAnswers.some((ca: any) => String(ca).toLowerCase() === normalized);
         }
@@ -827,10 +827,10 @@ const handleBulkDownloadZip = async () => {
     }
 
     const answerBox = (
-      <div 
+      <div
         className={`${compact ? 'w-full px-4 py-2' : 'flex-1 p-3'} ${bgColor} ${textColor} ${borderColor} rounded-lg border text-sm break-words font-medium flex items-center shadow-sm`}
         style={{
-          boxShadow: isQuiz 
+          boxShadow: isQuiz
             ? (isCorrect ? '0 4px 12px rgba(34, 197, 94, 0.4)' : '0 4px 12px rgba(239, 68, 68, 0.4)')
             : (isYes ? '0 4px 12px rgba(34, 197, 94, 0.4)' : (isNo ? '0 4px 12px rgba(239, 68, 68, 0.4)' : '0 1px 2px 0 rgba(0, 0, 0, 0.05)'))
         }}
@@ -865,7 +865,7 @@ const handleBulkDownloadZip = async () => {
                     if (val.answer && isImageUrl(String(val.answer))) {
                       return <ImageLink text={String(val.answer)} />;
                     }
-                    
+
                     const entries = Object.entries(val);
                     if (entries.length > 0) {
                       return (
@@ -956,14 +956,14 @@ const handleBulkDownloadZip = async () => {
 
           const rawValue = answers?.[question.id];
           const normalizedValues = extractYesNoValues(rawValue);
-          
+
           // Check if it has any value (not null/undefined/empty string/empty array)
-          const hasValue = rawValue !== null && rawValue !== undefined && rawValue !== "" && 
-                          (!Array.isArray(rawValue) || rawValue.length > 0) &&
-                          (typeof rawValue !== 'object' || Object.keys(rawValue).length > 0);
+          const hasValue = rawValue !== null && rawValue !== undefined && rawValue !== "" &&
+            (!Array.isArray(rawValue) || rawValue.length > 0) &&
+            (typeof rawValue !== 'object' || Object.keys(rawValue).length > 0);
 
           counts.total += 1;
-          
+
           if (!hasValue) {
             if (question.required) {
               counts.answeredCount += 1;
@@ -979,7 +979,7 @@ const handleBulkDownloadZip = async () => {
           }
 
           counts.answeredCount += 1;
-          
+
           if (isAccuracy) {
             const isNA = normalizedValues.some(v => ["n/a", "na", "not applicable"].includes(v));
             if (isNA) {
@@ -992,8 +992,8 @@ const handleBulkDownloadZip = async () => {
 
               if (question.correctAnswers && question.correctAnswers.length > 0) {
                 if (isArray) {
-                  isCorrect = rawValue.length === question.correctAnswers.length && 
-                              rawValue.every((a: any) => question.correctAnswers!.some((ca: any) => String(ca).toLowerCase() === String(a).toLowerCase()));
+                  isCorrect = rawValue.length === question.correctAnswers.length &&
+                    rawValue.every((a: any) => question.correctAnswers!.some((ca: any) => String(ca).toLowerCase() === String(a).toLowerCase()));
                 } else {
                   isCorrect = question.correctAnswers.some((ca: any) => String(ca).toLowerCase() === normalized);
                 }
@@ -1091,9 +1091,9 @@ const handleBulkDownloadZip = async () => {
         const isCompliance = question.type === "yesNoNA";
         const isAccuracy = !isCompliance;
 
-        const hasValue = rawValue !== null && rawValue !== undefined && rawValue !== "" && 
-                        (!Array.isArray(rawValue) || rawValue.length > 0) &&
-                        (typeof rawValue !== 'object' || Object.keys(rawValue).length > 0);
+        const hasValue = rawValue !== null && rawValue !== undefined && rawValue !== "" &&
+          (!Array.isArray(rawValue) || rawValue.length > 0) &&
+          (typeof rawValue !== 'object' || Object.keys(rawValue).length > 0);
 
         if (!hasValue) {
           if (question.required) {
@@ -1121,8 +1121,8 @@ const handleBulkDownloadZip = async () => {
 
               if (question.correctAnswers && question.correctAnswers.length > 0) {
                 if (isArray) {
-                  isCorrect = rawValue.length === question.correctAnswers.length && 
-                              rawValue.every((a: any) => question.correctAnswers!.some((ca: any) => String(ca).toLowerCase() === String(a).toLowerCase()));
+                  isCorrect = rawValue.length === question.correctAnswers.length &&
+                    rawValue.every((a: any) => question.correctAnswers!.some((ca: any) => String(ca).toLowerCase() === String(a).toLowerCase()));
                 } else {
                   isCorrect = question.correctAnswers.some((ca: any) => String(ca).toLowerCase() === normalized);
                 }
@@ -1478,7 +1478,7 @@ const handleBulkDownloadZip = async () => {
         const naPercent = stat.total ? (stat.na / stat.total) * 100 : 0;
         const correctPercent = stat.total ? (stat.correct / stat.total) * 100 : 0;
         const wrongPercent = stat.total ? (stat.wrong / stat.total) * 100 : 0;
-        
+
         const yesWeighted = (yesPercent * weightage) / 100;
         const noWeighted = (noPercent * weightage) / 100;
         const naWeighted = (naPercent * weightage) / 100;
@@ -1808,11 +1808,10 @@ const handleBulkDownloadZip = async () => {
             <div className="flex gap-1 bg-white dark:bg-gray-700 rounded-lg p-1 w-fit border border-gray-200 dark:border-gray-600">
               <button
                 onClick={() => setViewMode("dashboard")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-all duration-200 ${
-                  viewMode === "dashboard"
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-all duration-200 ${viewMode === "dashboard"
                     ? "text-white"
                     : "text-gray-900 dark:text-gray-100 hover:text-black dark:hover:text-white"
-                }`}
+                  }`}
                 style={{ backgroundColor: viewMode === "dashboard" ? "#1e3a8a" : "transparent" }}
               >
                 <BarChart3 className="w-4 h-4 shrink-0" />
@@ -1820,11 +1819,10 @@ const handleBulkDownloadZip = async () => {
               </button>
               <button
                 onClick={() => setViewMode("responses")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-all duration-200 ${
-                  viewMode === "responses"
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-all duration-200 ${viewMode === "responses"
                     ? "text-white"
                     : "text-gray-900 dark:text-gray-100 hover:text-black dark:hover:text-white"
-                }`}
+                  }`}
                 style={{ backgroundColor: viewMode === "responses" ? "#1e3a8a" : "transparent" }}
               >
                 <FileText className="w-4 h-4 shrink-0" />
@@ -1884,7 +1882,7 @@ const handleBulkDownloadZip = async () => {
             </button>
 
             {viewMode === "responses" && (
-                <button
+              <button
                 onClick={() => handleExportExcel()}
                 disabled={exportingExcel}
                 className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-white rounded-lg transition-all duration-200 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -1899,141 +1897,141 @@ const handleBulkDownloadZip = async () => {
                 <span>
                   {exportingExcel ? "Exporting..." : "Excel"}
                 </span>
-                </button>
+              </button>
             )}
 
             {viewMode === "dashboard" && (
               <div className="relative pdf-type-selector">
                 <button
-    onClick={(e) => {
-      e.stopPropagation();
-      setShowPDFTypeSelector(!showPDFTypeSelector);
-    }}
-    disabled={generatingPDF}
-    className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-white rounded-lg transition-all duration-200 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
-    style={{ backgroundColor: "#0891b2" }}
-    title="Download PDF"
-  >
-    {generatingPDF ? (
-      <div className="flex items-center gap-2">
-        <div className="relative w-5 h-5">
-          {/* Spinner */}
-          <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-          
-          {/* Progress text overlay */}
-          {pdfDownloadProgress !== null && pdfDownloadProgress > 0 && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              
-            </div>
-          )}
-        </div>
-        <span className="whitespace-nowrap text-xs sm:text-sm">
-          {pdfDownloadProgress !== null ? `Downloading..${pdfDownloadProgress}%` : 'Generating...'}
-        </span>
-      </div>
-    ) : (
-      <>
-        <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-        <span>PDF</span>
-        {showPDFTypeSelector && (
-          <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 ml-1 transition-transform" />
-        )}
-      </>
-    )}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowPDFTypeSelector(!showPDFTypeSelector);
+                  }}
+                  disabled={generatingPDF}
+                  className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-white rounded-lg transition-all duration-200 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+                  style={{ backgroundColor: "#0891b2" }}
+                  title="Download PDF"
+                >
+                  {generatingPDF ? (
+                    <div className="flex items-center gap-2">
+                      <div className="relative w-5 h-5">
+                        {/* Spinner */}
+                        <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+
+                        {/* Progress text overlay */}
+                        {pdfDownloadProgress !== null && pdfDownloadProgress > 0 && (
+                          <div className="absolute inset-0 flex items-center justify-center">
+
+                          </div>
+                        )}
+                      </div>
+                      <span className="whitespace-nowrap text-xs sm:text-sm">
+                        {pdfDownloadProgress !== null ? `Downloading..${pdfDownloadProgress}%` : 'Generating...'}
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                      <span>PDF</span>
+                      {showPDFTypeSelector && (
+                        <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 ml-1 transition-transform" />
+                      )}
+                    </>
+                  )}
                 </button>
 
-  {showPDFTypeSelector && !generatingPDF && (
-    <div className="absolute top-full mt-2 right-0 w-56 bg-white dark:bg-gray-800 rounded-xl shadow-xl border border-gray-200 dark:border-gray-700 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
-      <div className="py-1">
-        <div className="px-3 py-2 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
-          Response Types
-        </div>
-                <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowPDFTypeSelector(false);
-            handleDownloadPDF('yes-only');
-          }}
-          className="flex items-center w-full px-3 py-2 text-left text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors duration-150"
-                >
-          <CheckCircle className="w-4 h-4 text-green-600 dark:text-green-400 mr-2 flex-shrink-0" />
-          <span>Yes Responses (Type 1)</span>
-                </button>
-                <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowPDFTypeSelector(false);
-            handleDownloadPDF('no-only');
-          }}
-          className="flex items-center w-full px-3 py-2 text-left text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors duration-150"
-                >
-          <XCircle className="w-4 h-4 text-red-600 dark:text-red-400 mr-2 flex-shrink-0" />
-          <span>No Responses (Type 2)</span>
-                </button>
-                <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowPDFTypeSelector(false);
-            handleDownloadPDF('na-only');
-          }}
-          className="flex items-center w-full px-3 py-2 text-left text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-yellow-50 dark:hover:bg-yellow-900/20 transition-colors duration-150"
-        >
-          <AlertTriangle className="w-4 h-4 text-yellow-600 dark:text-yellow-400 mr-2 flex-shrink-0" />
-          <span>N/A Responses (Type 3)</span>
-                </button>
-        <div className="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-            <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowPDFTypeSelector(false);
-            handleDownloadPDF('both');
-          }}
-          className="flex items-center w-full px-3 py-2 text-left text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors duration-150"
-            >
-          <FileCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 mr-2 flex-shrink-0" />
-          <span>All Response Types (Type 4)</span>
-            </button>
-        <div className="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-            <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowPDFTypeSelector(false);
-            handleDownloadPDF('section');
-          }}
-          className="flex items-center w-full px-3 py-2 text-left text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors duration-150"
-            >
-          <BarChart3 className="w-4 h-4 text-purple-600 dark:text-purple-400 mr-2 flex-shrink-0" />
-          <span>View Sections</span>
-            </button>
-        <div className="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-            <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowPDFTypeSelector(false);
-            handleDownloadPDF('responses-view');
-          }}
-          className="flex items-center w-full px-3 py-2 text-left text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-cyan-50 dark:hover:bg-cyan-900/20 transition-colors duration-150"
-            >
-          <FileText className="w-4 h-4 text-cyan-600 dark:text-cyan-400 mr-2 flex-shrink-0" />
-          <span>Responses Detail</span>
-            </button>
-        <div className="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowPDFTypeSelector(false);
-            handleBulkDownloadZip();
-          }}
-          disabled={exportingZip || generatingPDF}
-          className="flex items-center w-full px-3 py-2 text-left text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors duration-150"
-        >
-          <Download className="w-4 h-4 text-indigo-600 dark:text-indigo-400 mr-2 flex-shrink-0" />
-          <span>Bulk Download (ZIP)</span>
-        </button>
-      </div>
-    </div>
-  )}
-</div>  
+                {showPDFTypeSelector && !generatingPDF && (
+                  <div className="absolute top-full mt-2 right-0 w-56 bg-white dark:bg-gray-800 rounded-xl shadow-xl border border-gray-200 dark:border-gray-700 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="py-1">
+                      <div className="px-3 py-2 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+                        Response Types
+                      </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowPDFTypeSelector(false);
+                          handleDownloadPDF('yes-only');
+                        }}
+                        className="flex items-center w-full px-3 py-2 text-left text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors duration-150"
+                      >
+                        <CheckCircle className="w-4 h-4 text-green-600 dark:text-green-400 mr-2 flex-shrink-0" />
+                        <span>Yes Responses (Type 1)</span>
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowPDFTypeSelector(false);
+                          handleDownloadPDF('no-only');
+                        }}
+                        className="flex items-center w-full px-3 py-2 text-left text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors duration-150"
+                      >
+                        <XCircle className="w-4 h-4 text-red-600 dark:text-red-400 mr-2 flex-shrink-0" />
+                        <span>No Responses (Type 2)</span>
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowPDFTypeSelector(false);
+                          handleDownloadPDF('na-only');
+                        }}
+                        className="flex items-center w-full px-3 py-2 text-left text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-yellow-50 dark:hover:bg-yellow-900/20 transition-colors duration-150"
+                      >
+                        <AlertTriangle className="w-4 h-4 text-yellow-600 dark:text-yellow-400 mr-2 flex-shrink-0" />
+                        <span>N/A Responses (Type 3)</span>
+                      </button>
+                      <div className="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowPDFTypeSelector(false);
+                          handleDownloadPDF('both');
+                        }}
+                        className="flex items-center w-full px-3 py-2 text-left text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors duration-150"
+                      >
+                        <FileCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 mr-2 flex-shrink-0" />
+                        <span>All Response Types (Type 4)</span>
+                      </button>
+                      <div className="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowPDFTypeSelector(false);
+                          handleDownloadPDF('section');
+                        }}
+                        className="flex items-center w-full px-3 py-2 text-left text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors duration-150"
+                      >
+                        <BarChart3 className="w-4 h-4 text-purple-600 dark:text-purple-400 mr-2 flex-shrink-0" />
+                        <span>View Sections</span>
+                      </button>
+                      <div className="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowPDFTypeSelector(false);
+                          handleDownloadPDF('responses-view');
+                        }}
+                        className="flex items-center w-full px-3 py-2 text-left text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-cyan-50 dark:hover:bg-cyan-900/20 transition-colors duration-150"
+                      >
+                        <FileText className="w-4 h-4 text-cyan-600 dark:text-cyan-400 mr-2 flex-shrink-0" />
+                        <span>Responses Detail</span>
+                      </button>
+                      <div className="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowPDFTypeSelector(false);
+                          handleBulkDownloadZip();
+                        }}
+                        disabled={exportingZip || generatingPDF}
+                        className="flex items-center w-full px-3 py-2 text-left text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors duration-150"
+                      >
+                        <Download className="w-4 h-4 text-indigo-600 dark:text-indigo-400 mr-2 flex-shrink-0" />
+                        <span>Bulk Download (ZIP)</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
 
             <div className="h-6 w-px bg-gray-300 dark:bg-gray-700 mx-1 hidden sm:block"></div>
@@ -2066,7 +2064,7 @@ const handleBulkDownloadZip = async () => {
                           {(() => {
                             const scoringTotal = summaryTotals.yes + summaryTotals.no + summaryTotals.correct + summaryTotals.wrong;
                             const totalSuccess = summaryTotals.yes + summaryTotals.correct;
-                            
+
                             return scoringTotal > 0 ? ((totalSuccess / scoringTotal) * 100).toFixed(1) : "0.0";
                           })()}%
                         </p>
@@ -2212,122 +2210,121 @@ const handleBulkDownloadZip = async () => {
 
                 {/* Basic Information - 75% */}
                 <div className="w-full lg:w-3/4 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-3.5 sm:p-5">
-                {form?.sections && form.sections.length > 0 ? (
-                  (() => {
-                    const section = form.sections[0];
-                    return (
-                      <div key={section.id || 0}>
-                        <div className="mb-4 pb-4 border-b border-gray-200 dark:border-gray-700">
-                          <h4 className="text-sm font-semibold text-indigo-900 dark:text-indigo-100 mb-1">
-                            {section.title || "Section 1"}
-                          </h4>
+                  {form?.sections && form.sections.length > 0 ? (
+                    (() => {
+                      const section = form.sections[0];
+                      return (
+                        <div key={section.id || 0}>
+                          <div className="mb-4 pb-4 border-b border-gray-200 dark:border-gray-700">
+                            <h4 className="text-sm font-semibold text-indigo-900 dark:text-indigo-100 mb-1">
+                              {section.title || "Section 1"}
+                            </h4>
+                          </div>
+
+                          {section.questions && section.questions.length > 0 ? (
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                              {section.questions.map((question: any) => {
+                                const answer = response.answers?.[question.id];
+                                const isMainQuestion = question && !question.parentId && !question.showWhen?.questionId;
+                                return (
+                                  <div
+                                    key={question.id}
+                                    className={`p-3 rounded-lg border transition-shadow ${isMainQuestion
+                                        ? "bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/30 dark:to-blue-800/30 border-blue-200 dark:border-blue-700"
+                                        : "bg-gray-50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700"
+                                      }`}
+                                  >
+                                    <div className="flex flex-col gap-1 mb-1">
+                                      {question.subParam1 && (
+                                        <span className="inline-block bg-blue-100/60 dark:bg-blue-900/30 text-blue-900 dark:text-blue-200 px-2 py-0.5 rounded font-semibold text-xs w-fit">
+                                          {question.subParam1}
+                                        </span>
+                                      )}
+                                      <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide">
+                                        {question.text || question.label || question.id}
+                                      </p>
+                                    </div>
+                                    <div className="mt-1 flex flex-col gap-1">
+                                      {answer !== undefined && answer !== null && answer !== ''
+                                        ? (
+                                          <>
+                                            {renderHighlightedAnswer(answer, question)}
+                                            {question.trackResponseRank && response.responseRanks?.[question.id] && (
+                                              <span className={`text-[10px] font-bold min-w-[24px] h-6 px-1.5 rounded-full flex items-center justify-center border shadow-sm w-fit mt-1 ${getRankStyle(answer, document.documentElement.classList.contains("dark"))}`}>
+                                                #{response.responseRanks[question.id]}
+                                              </span>
+                                            )}
+                                          </>
+                                        )
+                                        : <span className="text-gray-400 italic text-xs">No answer</span>
+                                      }
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <div className="text-center py-4 text-xs text-gray-500 dark:text-gray-400">
+                              No questions in this section
+                            </div>
+                          )}
                         </div>
-                        
-                        {section.questions && section.questions.length > 0 ? (
-                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {section.questions.map((question: any) => {
-                              const answer = response.answers?.[question.id];
-                              const isMainQuestion = question && !question.parentId && !question.showWhen?.questionId;
-                              return (
-                                <div 
-                                  key={question.id} 
-                                  className={`p-3 rounded-lg border transition-shadow ${
-                                    isMainQuestion 
-                                      ? "bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/30 dark:to-blue-800/30 border-blue-200 dark:border-blue-700" 
-                                      : "bg-gray-50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700"
-                                  }`}
-                                >
-                                  <div className="flex flex-col gap-1 mb-1">
-                                    {question.subParam1 && (
-                                      <span className="inline-block bg-blue-100/60 dark:bg-blue-900/30 text-blue-900 dark:text-blue-200 px-2 py-0.5 rounded font-semibold text-xs w-fit">
-                                        {question.subParam1}
-                                      </span>
-                                    )}
-                                    <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide">
-                                      {question.text || question.label || question.id}
-                                    </p>
-                                  </div>
-                                  <div className="mt-1 flex flex-col gap-1">
-                                    {answer !== undefined && answer !== null && answer !== '' 
-                                      ? (
-                                        <>
-                                          {renderHighlightedAnswer(answer, question)}
-                                          {question.trackResponseRank && response.responseRanks?.[question.id] && (
-                                            <span className={`text-[10px] font-bold min-w-[24px] h-6 px-1.5 rounded-full flex items-center justify-center border shadow-sm w-fit mt-1 ${getRankStyle(answer, document.documentElement.classList.contains("dark"))}`}>
-                                              #{response.responseRanks[question.id]}
-                                            </span>
-                                          )}
-                                        </>
-                                      )
-                                      : <span className="text-gray-400 italic text-xs">No answer</span>
-                                    }
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <div className="text-center py-4 text-xs text-gray-500 dark:text-gray-400">
-                            No questions in this section
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {response.dealerName && (
-                      <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
-                        <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide mb-1">
-                          Dealer Name
-                        </p>
-                        <p className="text-sm font-medium text-gray-900 dark:text-white break-words">
-                          {response.dealerName}
-                        </p>
-                      </div>
-                    )}
-                    {response.answers?.dealerCode && (
-                      <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
-                        <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide mb-1">
-                          Dealer Code
-                        </p>
-                        <p className="text-sm font-medium text-gray-900 dark:text-white break-words">
-                          {renderHighlightedAnswer(response.answers.dealerCode)}
-                        </p>
-                      </div>
-                    )}
-                    {response.answers?.location && (
-                      <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
-                        <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide mb-1">
-                          Location
-                        </p>
-                        <p className="text-sm font-medium text-gray-900 dark:text-white break-words">
-                          {renderHighlightedAnswer(response.answers.location)}
-                        </p>
-                      </div>
-                    )}
-                    {response.answers?.auditorDate && (
-                      <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
-                        <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide mb-1">
-                          Auditor Date
-                        </p>
-                        <p className="text-sm font-medium text-gray-900 dark:text-white break-words">
-                          {renderHighlightedAnswer(response.answers.auditorDate)}
-                        </p>
-                      </div>
-                    )}
-                    {response.answers?.auditorName && (
-                      <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
-                        <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide mb-1">
-                          Auditor Name
-                        </p>
-                        <p className="text-sm font-medium text-gray-900 dark:text-white break-words">
-                          {renderHighlightedAnswer(response.answers.auditorName)}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                )}
+                      );
+                    })()
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      {response.dealerName && (
+                        <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
+                          <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide mb-1">
+                            Dealer Name
+                          </p>
+                          <p className="text-sm font-medium text-gray-900 dark:text-white break-words">
+                            {response.dealerName}
+                          </p>
+                        </div>
+                      )}
+                      {response.answers?.dealerCode && (
+                        <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
+                          <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide mb-1">
+                            Dealer Code
+                          </p>
+                          <p className="text-sm font-medium text-gray-900 dark:text-white break-words">
+                            {renderHighlightedAnswer(response.answers.dealerCode)}
+                          </p>
+                        </div>
+                      )}
+                      {response.answers?.location && (
+                        <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
+                          <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide mb-1">
+                            Location
+                          </p>
+                          <p className="text-sm font-medium text-gray-900 dark:text-white break-words">
+                            {renderHighlightedAnswer(response.answers.location)}
+                          </p>
+                        </div>
+                      )}
+                      {response.answers?.auditorDate && (
+                        <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
+                          <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide mb-1">
+                            Auditor Date
+                          </p>
+                          <p className="text-sm font-medium text-gray-900 dark:text-white break-words">
+                            {renderHighlightedAnswer(response.answers.auditorDate)}
+                          </p>
+                        </div>
+                      )}
+                      {response.answers?.auditorName && (
+                        <div className="p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
+                          <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide mb-1">
+                            Auditor Name
+                          </p>
+                          <p className="text-sm font-medium text-gray-900 dark:text-white break-words">
+                            {renderHighlightedAnswer(response.answers.auditorName)}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -2335,529 +2332,528 @@ const handleBulkDownloadZip = async () => {
               <div className="flex flex-col lg:flex-row gap-4 items-stretch">
                 <div className="flex-shrink-0 lg:w-[70%]">
 
-              {/* Section-wise Breakdown Table */}
-              <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-                <div className="bg-primary-600 p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="text-2xl font-bold text-white flex items-center">
-                        <BarChart3 className="w-7 h-7 mr-3" />
-                        Section-wise Breakdown
-                      </h3>
-                      <p className="text-blue-100 mt-1">
-                        Detailed performance analysis by section with {showWeightageColumns ? "weightage calculations" : "out weightage"}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {showWeightageCheckbox && (
-                        <div className="flex items-center gap-3 bg-white/20 backdrop-blur-sm rounded-lg p-3 border border-white/30">
-                          <label className="flex items-center cursor-pointer">
-                            <div className="relative">
-                              <input
-                                type="checkbox"
-                                className="sr-only"
-                                checked={addWeightMode}
-                                onChange={(e) => {
-                                  setAddWeightMode(e.target.checked);
-                                  if (e.target.checked) {
-                                    setShowWeightageColumns(true);
-                                    setEditingAllWeightages(true);
-                                    const initialValues: Record<string, string> = {};
-                                    sectionSummaryRows.forEach(row => {
-                                      initialValues[row.id] = row.weightage.toString();
-                                    });
-                                    setWeightageValues(initialValues);
-                                  } else {
-                                    setEditingAllWeightages(false);
-                                    setWeightageValues({});
-                                    setShowWeightageColumns(false);
-                                  }
-                                }}
-                              />
-                              <div className={`block w-12 h-6 rounded-full transition-colors duration-200 ${addWeightMode ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-700'}`}></div>
-                              <div className={`absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform duration-200 ${addWeightMode ? 'transform translate-x-6' : ''}`}></div>
-                            </div>
-                            <span className="ml-3 font-semibold text-white flex items-center gap-2">
-                              <Target className="w-5 h-5" />
-                              Add Weight
-                            </span>
-                          </label>
-                          {addWeightMode && (
-                            <div className="flex items-center gap-2">
-                              <div className="text-xs text-white/80 bg-black/20 px-2 py-1 rounded">
-                                Total must be 100%
-                              </div>
-                              <button
-                                onClick={() => {
-                                  setAddWeightMode(false);
-                                  setEditingAllWeightages(false);
-                                  setWeightageValues({});
-                                  setShowWeightageColumns(false);
-                                }}
-                                className="px-2 py-1 text-xs bg-red-600 hover:bg-red-700 text-white rounded transition-colors"
-                              >
-                                Cancel
-                              </button>
+                  {/* Section-wise Breakdown Table */}
+                  <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+                    <div className="bg-primary-600 p-6">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h3 className="text-2xl font-bold text-white flex items-center">
+                            <BarChart3 className="w-7 h-7 mr-3" />
+                            Section-wise Breakdown
+                          </h3>
+                          <p className="text-blue-100 mt-1">
+                            Detailed performance analysis by section with {showWeightageColumns ? "weightage calculations" : "out weightage"}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {showWeightageCheckbox && (
+                            <div className="flex items-center gap-3 bg-white/20 backdrop-blur-sm rounded-lg p-3 border border-white/30">
+                              <label className="flex items-center cursor-pointer">
+                                <div className="relative">
+                                  <input
+                                    type="checkbox"
+                                    className="sr-only"
+                                    checked={addWeightMode}
+                                    onChange={(e) => {
+                                      setAddWeightMode(e.target.checked);
+                                      if (e.target.checked) {
+                                        setShowWeightageColumns(true);
+                                        setEditingAllWeightages(true);
+                                        const initialValues: Record<string, string> = {};
+                                        sectionSummaryRows.forEach(row => {
+                                          initialValues[row.id] = row.weightage.toString();
+                                        });
+                                        setWeightageValues(initialValues);
+                                      } else {
+                                        setEditingAllWeightages(false);
+                                        setWeightageValues({});
+                                        setShowWeightageColumns(false);
+                                      }
+                                    }}
+                                  />
+                                  <div className={`block w-12 h-6 rounded-full transition-colors duration-200 ${addWeightMode ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-700'}`}></div>
+                                  <div className={`absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform duration-200 ${addWeightMode ? 'transform translate-x-6' : ''}`}></div>
+                                </div>
+                                <span className="ml-3 font-semibold text-white flex items-center gap-2">
+                                  <Target className="w-5 h-5" />
+                                  Add Weight
+                                </span>
+                              </label>
+                              {addWeightMode && (
+                                <div className="flex items-center gap-2">
+                                  <div className="text-xs text-white/80 bg-black/20 px-2 py-1 rounded">
+                                    Total must be 100%
+                                  </div>
+                                  <button
+                                    onClick={() => {
+                                      setAddWeightMode(false);
+                                      setEditingAllWeightages(false);
+                                      setWeightageValues({});
+                                      setShowWeightageColumns(false);
+                                    }}
+                                    className="px-2 py-1 text-xs bg-red-600 hover:bg-red-700 text-white rounded transition-colors"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           )}
-                        </div>
-                      )}
-                      
-                      {calculateTotalWeightage > 0 && (
-                        <button
-                          onClick={() => setShowWeightageColumns(!showWeightageColumns)}
-                          className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${
-                            showWeightageColumns
-                              ? 'bg-indigo-400 hover:bg-indigo-500 text-white'
-                              : 'bg-gray-400 hover:bg-gray-500 text-white'
-                          }`}
-                          title={showWeightageColumns ? 'Hide weightage columns' : 'Show weightage columns'}
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-4.803m5.596-3.856a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0M15 12a3 3 0 11-6 0 3 3 0 016 0zm6 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                          </svg>
-                          <span className="text-sm font-medium">
-                            {showWeightageColumns ? 'Hide' : 'Show'} Weightage
-                          </span>
-                        </button>
-                      )}
 
-                      {showWeightageColumns && !redistributionMode && !editingAllWeightages && (
-                        <button
-                          onClick={() => {
-                            setRedistributionMode(true);
-                            const initialValues: Record<string, string> = {};
-                            sectionSummaryRows.forEach(row => {
-                              initialValues[row.id] = row.weightage.toString();
-                            });
-                            setTempWeightageValues(initialValues);
-                            setWeightageBalance(0);
-                          }}
-                          className="flex items-center gap-2 px-3 py-2 rounded-lg bg-primary-700 hover:bg-primary-800 text-white transition-colors"
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                          </svg>
-                          Edit Weightage
-                        </button>
-                      )}
+                          {calculateTotalWeightage > 0 && (
+                            <button
+                              onClick={() => setShowWeightageColumns(!showWeightageColumns)}
+                              className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${showWeightageColumns
+                                  ? 'bg-indigo-400 hover:bg-indigo-500 text-white'
+                                  : 'bg-gray-400 hover:bg-gray-500 text-white'
+                                }`}
+                              title={showWeightageColumns ? 'Hide weightage columns' : 'Show weightage columns'}
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-4.803m5.596-3.856a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0M15 12a3 3 0 11-6 0 3 3 0 016 0zm6 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                              </svg>
+                              <span className="text-sm font-medium">
+                                {showWeightageColumns ? 'Hide' : 'Show'} Weightage
+                              </span>
+                            </button>
+                          )}
+
+                          {showWeightageColumns && !redistributionMode && !editingAllWeightages && (
+                            <button
+                              onClick={() => {
+                                setRedistributionMode(true);
+                                const initialValues: Record<string, string> = {};
+                                sectionSummaryRows.forEach(row => {
+                                  initialValues[row.id] = row.weightage.toString();
+                                });
+                                setTempWeightageValues(initialValues);
+                                setWeightageBalance(0);
+                              }}
+                              className="flex items-center gap-2 px-3 py-2 rounded-lg bg-primary-700 hover:bg-primary-800 text-white transition-colors"
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                              </svg>
+                              Edit Weightage
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
+                        <thead className="bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-700 dark:to-gray-800 sticky top-0">
+                          <tr>
+                            <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-48">
+                              Section
+                            </th>
+                            <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-20">
+                              Total
+                            </th>
+                            {summaryTotals.hasAnyQuiz && (
+                              <>
+                                <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-24 text-green-600 dark:text-green-400">
+                                  Correct
+                                </th>
+                                <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-24 text-red-600 dark:text-red-400">
+                                  Wrong
+                                </th>
+                              </>
+                            )}
+                            {summaryTotals.hasAnyYesNo && (
+                              <>
+                                <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-24">
+                                  {complianceLabels.yes}
+                                </th>
+                                <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-24">
+                                  {complianceLabels.no}
+                                </th>
+                                <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-24">
+                                  {complianceLabels.na}
+                                </th>
+                              </>
+                            )}
+                            {showWeightageColumns && (
+                              <>
+                                <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-20">
+                                  Weightage
+                                </th>
+                                <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-24">
+                                  {complianceLabels.yes} (%)
+                                </th>
+                                <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-24">
+                                  {complianceLabels.no} (%)
+                                </th>
+                                <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-24">
+                                  {complianceLabels.na} (%)
+                                </th>
+                              </>
+                            )}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-200 dark:divide-gray-700 bg-white dark:bg-gray-900">
+                          {sectionSummaryRows.map((row) => (
+                            <tr
+                              key={row.id}
+                              onClick={() => {
+                                if (!redistributionMode) {
+                                  setAutoOpenSectionId(null);
+                                  setTimeout(() => setAutoOpenSectionId(row.id), 10);
+                                }
+                              }}
+                              className="group hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50 dark:hover:from-gray-700 dark:hover:to-gray-600 transition-all duration-300 bg-white dark:bg-gray-900 cursor-pointer"
+                            >
+                              <td className="px-6 py-5 font-bold text-gray-900 dark:text-gray-100 flex items-center">
+                                <div className="w-3 h-3 bg-blue-500 rounded-full mr-3"></div>
+                                <span className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 transition-colors">
+                                  {row.title}
+                                </span>
+                              </td>
+                              <td className="px-6 py-5 text-gray-700 dark:text-gray-300 font-medium">
+                                {row.total}
+                              </td>
+                              {summaryTotals.hasAnyQuiz && (
+                                <>
+                                  <td className="px-6 py-5 text-green-600 dark:text-green-400 font-bold">
+                                    {row.hasQuiz ? `${row.correct} (${row.correctPercent.toFixed(1)}%)` : "-"}
+                                  </td>
+                                  <td className="px-6 py-5 text-red-600 dark:text-red-400 font-bold">
+                                    {row.hasQuiz ? `${row.wrong} (${row.wrongPercent.toFixed(1)}%)` : "-"}
+                                  </td>
+                                </>
+                              )}
+                              {summaryTotals.hasAnyYesNo && (
+                                <>
+                                  <td className="px-6 py-5 text-gray-700 dark:text-gray-300 font-medium">
+                                    {row.hasYesNo ? `${row.yes} (${row.yesPercent.toFixed(1)}%)` : "-"}
+                                  </td>
+                                  <td className="px-6 py-5 text-gray-700 dark:text-gray-300 font-medium">
+                                    {row.hasYesNo ? `${row.no} (${row.noPercent.toFixed(1)}%)` : "-"}
+                                  </td>
+                                  <td className="px-6 py-5 text-gray-700 dark:text-gray-300 font-medium">
+                                    {row.hasYesNo ? `${row.na} (${row.naPercent.toFixed(1)}%)` : "-"}
+                                  </td>
+                                </>
+                              )}
+                              {showWeightageColumns && (
+                                <>
+                                  <td className="px-6 py-5 text-gray-700 dark:text-gray-300 font-medium">
+                                    {redistributionMode ? (
+                                      <div className="flex flex-col items-center">
+                                        <input
+                                          type="number"
+                                          min="0"
+                                          max="100"
+                                          step="0.1"
+                                          value={tempWeightageValues[row.id] !== undefined ? tempWeightageValues[row.id] : row.weightage.toString()}
+                                          onChange={(e) => {
+                                            const newValue = e.target.value;
+                                            const updatedValues = {
+                                              ...tempWeightageValues,
+                                              [row.id]: newValue
+                                            };
+                                            setTempWeightageValues(updatedValues);
+
+                                            const total = Object.values(updatedValues).reduce((sum, val) => {
+                                              return sum + (parseFloat(val) || 0);
+                                            }, 0);
+
+                                            setWeightageBalance(100 - total);
+                                          }}
+                                          className="w-20 px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded focus:outline-none focus:border-blue-500 dark:bg-gray-700 dark:text-gray-100 text-center"
+                                        />
+                                        <div className="text-xs mt-1">
+                                          {(() => {
+                                            const currentVal = parseFloat(tempWeightageValues[row.id] !== undefined ? tempWeightageValues[row.id] : row.weightage.toString()) || 0;
+                                            const originalVal = row.weightage;
+                                            const diff = currentVal - originalVal;
+
+                                            if (diff > 0.1) {
+                                              return <span className="text-green-600 font-medium">+{diff.toFixed(1)}</span>;
+                                            } else if (diff < -0.1) {
+                                              return <span className="text-red-600 font-medium">{diff.toFixed(1)}</span>;
+                                            }
+                                            return null;
+                                          })()}
+                                        </div>
+                                      </div>
+                                    ) : editingAllWeightages ? (
+                                      <div className="flex flex-col items-center">
+                                        <input
+                                          type="number"
+                                          min="0"
+                                          max="100"
+                                          step="0.1"
+                                          value={weightageValues[row.id] !== undefined ? weightageValues[row.id] : row.weightage.toString()}
+                                          onChange={(e) => {
+                                            const newValue = e.target.value;
+                                            const updatedValues = {
+                                              ...weightageValues,
+                                              [row.id]: newValue
+                                            };
+                                            setWeightageValues(updatedValues);
+                                          }}
+                                          className="w-20 px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded focus:outline-none focus:border-blue-500 dark:bg-gray-700 dark:text-gray-100 text-center"
+                                        />
+                                        <div className="text-xs mt-1">
+                                          {(() => {
+                                            const currentVal = parseFloat(weightageValues[row.id] !== undefined ? weightageValues[row.id] : row.weightage.toString()) || 0;
+                                            const originalVal = row.weightage;
+                                            const diff = currentVal - originalVal;
+
+                                            if (diff > 0.1) {
+                                              return <span className="text-green-600 font-medium">+{diff.toFixed(1)}</span>;
+                                            } else if (diff < -0.1) {
+                                              return <span className="text-red-600 font-medium">{diff.toFixed(1)}</span>;
+                                            }
+                                            return null;
+                                          })()}
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <div className="flex items-center justify-center">
+                                        <span className="font-bold text-indigo-600 dark:text-indigo-400 text-lg">
+                                          {Number.isFinite(row.weightage) ? row.weightage.toFixed(1) : "0.0"}%
+                                        </span>
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="px-6 py-5 text-gray-700 dark:text-gray-300 font-medium">
+                                    {row.yesWeighted.toFixed(1)}
+                                  </td>
+                                  <td className="px-6 py-5 text-gray-700 dark:text-gray-300 font-medium">
+                                    {row.noWeighted.toFixed(1)}
+                                  </td>
+                                  <td className="px-6 py-5 text-gray-700 dark:text-gray-300 font-medium">
+                                    {row.naWeighted.toFixed(1)}
+                                  </td>
+                                </>
+                              )}
+                            </tr>
+                          ))}
+
+                          {/* Total Row */}
+                          <tr className="bg-gray-50 dark:bg-gray-800/50 font-bold border-t-2 border-gray-300 dark:border-gray-600">
+                            <td className="px-6 py-5 text-gray-900 dark:text-gray-100 flex items-center">
+                              <div className="w-3 h-3 bg-indigo-600 rounded-full mr-3"></div>
+                              <span>TOTAL</span>
+                            </td>
+                            <td className="px-6 py-5 text-gray-900 dark:text-gray-100 font-bold">
+                              {summaryTotals.total}
+                            </td>
+                            {summaryTotals.hasAnyQuiz && (
+                              <>
+                                <td className="px-6 py-5 text-green-600 dark:text-green-400 font-bold">
+                                  {summaryTotals.correct} ({summaryTotals.total > 0 ? ((summaryTotals.correct / summaryTotals.total) * 100).toFixed(1) : 0}%)
+                                </td>
+                                <td className="px-6 py-5 text-red-600 dark:text-red-400 font-bold">
+                                  {summaryTotals.wrong} ({summaryTotals.total > 0 ? ((summaryTotals.wrong / summaryTotals.total) * 100).toFixed(1) : 0}%)
+                                </td>
+                              </>
+                            )}
+                            {summaryTotals.hasAnyYesNo && (
+                              <>
+                                <td className="px-6 py-5 text-gray-900 dark:text-gray-100 font-bold">
+                                  {summaryTotals.yes} ({summaryTotals.total > 0 ? ((summaryTotals.yes / summaryTotals.total) * 100).toFixed(1) : 0}%)
+                                </td>
+                                <td className="px-6 py-5 text-gray-900 dark:text-gray-100 font-bold">
+                                  {summaryTotals.no} ({summaryTotals.total > 0 ? ((summaryTotals.no / summaryTotals.total) * 100).toFixed(1) : 0}%)
+                                </td>
+                                <td className="px-6 py-5 text-gray-900 dark:text-gray-100 font-bold">
+                                  {summaryTotals.na} ({summaryTotals.total > 0 ? ((summaryTotals.na / summaryTotals.total) * 100).toFixed(1) : 0}%)
+                                </td>
+                              </>
+                            )}
+                            {showWeightageColumns && (
+                              <>
+                                <td className="px-6 py-5 text-center font-bold">
+                                  <span className={`inline-flex items-center justify-center px-3 py-1 rounded-full font-bold ${redistributionMode ?
+                                    (Math.abs(weightageBalance) < 0.1 ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400') :
+                                    (Math.abs(summaryTotals.weightage - 100) < 0.1 ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400')
+                                    }`}>
+                                    {redistributionMode ? `${weightageBalance.toFixed(1)}%` : `${summaryTotals.weightage.toFixed(1)}%`}
+                                  </span>
+                                </td>
+                                <td className="px-6 py-5 text-gray-900 dark:text-gray-100 font-bold">
+                                  {summaryTotals.yesWeighted.toFixed(1)}
+                                </td>
+                                <td className="px-6 py-5 text-gray-900 dark:text-gray-100 font-bold">
+                                  {summaryTotals.noWeighted.toFixed(1)}
+                                </td>
+                                <td className="px-6 py-5 text-gray-900 dark:text-gray-100 font-bold">
+                                  {summaryTotals.naWeighted.toFixed(1)}
+                                </td>
+                              </>
+                            )}
+                          </tr>
+
+                          {/* Consolidated Status Message and Action Buttons Row */}
+                          {(redistributionMode || editingAllWeightages) && (
+                            <tr className="bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700">
+                              <td colSpan={4 + (summaryTotals.hasAnyYesNo ? 3 : 0) + (showWeightageColumns ? 4 : 0)} className="px-6 py-4">
+                                <div className="flex flex-col md:flex-row items-center justify-center gap-6">
+                                  {/* Status Message */}
+                                  <div className="flex items-center gap-2">
+                                    {redistributionMode ? (
+                                      <span className={`text-sm font-medium ${Math.abs(weightageBalance) < 0.1 ? "text-green-600 dark:text-green-400" : "text-yellow-600 dark:text-yellow-400"}`}>
+                                        {Math.abs(weightageBalance) < 0.1 ?
+                                          '✓ Ready to save' :
+                                          `Adjust by ${Math.abs(weightageBalance).toFixed(1)}% to reach 100%`}
+                                      </span>
+                                    ) : (
+                                      <span className={`text-sm font-medium ${Math.abs(sectionSummaryRows.reduce((sum, row) => sum + (parseFloat(weightageValues[row.id] || row.weightage.toString()) || 0), 0) - 100) < 0.1 ? "text-green-600 dark:text-green-400" : "text-yellow-600 dark:text-yellow-400"}`}>
+                                        {Math.abs(sectionSummaryRows.reduce((sum, row) => sum + (parseFloat(weightageValues[row.id] || row.weightage.toString()) || 0), 0) - 100) < 0.1 ?
+                                          '✓ Total is 100%' :
+                                          `Current Total: ${sectionSummaryRows.reduce((sum, row) => sum + (parseFloat(weightageValues[row.id] || row.weightage.toString()) || 0), 0).toFixed(1)}% (Must be 100%)`}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {/* Action Buttons */}
+                                  <div className="flex items-center gap-3">
+                                    {redistributionMode ? (
+                                      <>
+                                        <button
+                                          onClick={() => {
+                                            const resetValues: Record<string, string> = {};
+                                            sectionSummaryRows.forEach(row => {
+                                              resetValues[row.id] = row.weightage.toString();
+                                            });
+                                            setTempWeightageValues(resetValues);
+                                            setWeightageBalance(0);
+                                          }}
+                                          className="px-3 py-1.5 text-xs bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors flex items-center gap-1"
+                                          title="Reset to original values"
+                                        >
+                                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                          </svg>
+                                          Reset
+                                        </button>
+
+                                        <button
+                                          onClick={() => {
+                                            setRedistributionMode(false);
+                                            setTempWeightageValues({});
+                                            setWeightageBalance(0);
+                                          }}
+                                          className="px-3 py-1.5 text-xs bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                                        >
+                                          Cancel
+                                        </button>
+
+                                        <button
+                                          onClick={async () => {
+                                            if (Math.abs(weightageBalance) >= 0.1) return;
+                                            setSavingWeightage(true);
+                                            try {
+                                              const formId = form?._id || form?.id;
+                                              if (!formId) throw new Error("Form ID not found");
+
+                                              const updatedSections = form?.sections?.map((section: any) => {
+                                                const row = sectionSummaryRows.find(r => r.id === section.id);
+                                                if (row && tempWeightageValues[row.id] !== undefined) {
+                                                  return {
+                                                    ...section,
+                                                    weightage: parseFloat(tempWeightageValues[row.id]) || 0
+                                                  };
+                                                }
+                                                return section;
+                                              }) || [];
+
+                                              const formDataToUpdate = { ...form, sections: updatedSections };
+                                              delete (formDataToUpdate as any)._id;
+                                              delete (formDataToUpdate as any).__v;
+                                              delete (formDataToUpdate as any).createdAt;
+                                              delete (formDataToUpdate as any).updatedAt;
+
+                                              await apiClient.updateForm(formId, formDataToUpdate);
+                                              setForm({ ...form, sections: updatedSections } as Form);
+                                              setRedistributionMode(false);
+                                              setTempWeightageValues({});
+                                              setWeightageBalance(0);
+                                              showSuccess("Weightages redistributed successfully!");
+                                            } catch (error) {
+                                              console.error("Failed to save weightages:", error);
+                                              showError("Failed to redistribute weightages");
+                                            } finally {
+                                              setSavingWeightage(false);
+                                            }
+                                          }}
+                                          disabled={Math.abs(weightageBalance) >= 0.1 || savingWeightage}
+                                          className="px-3 py-1.5 text-xs bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center gap-1"
+                                        >
+                                          {savingWeightage ? "Saving..." : "Save Redistribution"}
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <button
+                                          onClick={() => {
+                                            setEditingAllWeightages(false);
+                                            setWeightageValues({});
+                                            if (calculateTotalWeightage === 0) setAddWeightMode(false);
+                                          }}
+                                          className="px-3 py-1.5 text-xs bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                                        >
+                                          Cancel
+                                        </button>
+
+                                        <button
+                                          onClick={async () => {
+                                            const batchTotal = sectionSummaryRows.reduce((sum, row) => sum + (parseFloat(weightageValues[row.id] || row.weightage.toString()) || 0), 0);
+                                            if (Math.abs(batchTotal - 100) > 0.1) return;
+
+                                            setSavingWeightage(true);
+                                            try {
+                                              const formId = form?._id || form?.id;
+                                              if (!formId) throw new Error("Form ID not found");
+
+                                              const updatedSections = form?.sections?.map((section: any) => {
+                                                const row = sectionSummaryRows.find(r => r.id === section.id);
+                                                if (row && weightageValues[row.id] !== undefined) {
+                                                  return {
+                                                    ...section,
+                                                    weightage: parseFloat(weightageValues[row.id]) || 0
+                                                  };
+                                                }
+                                                return section;
+                                              }) || [];
+
+                                              const formDataToUpdate = { ...form, sections: updatedSections };
+                                              delete (formDataToUpdate as any)._id;
+                                              delete (formDataToUpdate as any).__v;
+                                              await apiClient.updateForm(formId, formDataToUpdate);
+
+                                              setForm({ ...form, sections: updatedSections } as Form);
+                                              setEditingAllWeightages(false);
+                                              setAddWeightMode(false);
+                                              setWeightageValues({});
+                                              showSuccess("All weightages saved successfully!");
+                                            } catch (error) {
+                                              showError("Failed to save weightages");
+                                            } finally {
+                                              setSavingWeightage(false);
+                                            }
+                                          }}
+                                          disabled={savingWeightage || Math.abs(sectionSummaryRows.reduce((sum, row) => sum + (parseFloat(weightageValues[row.id] || row.weightage.toString()) || 0), 0) - 100) > 0.1}
+                                          className="px-3 py-1.5 text-xs bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center gap-1"
+                                        >
+                                          {savingWeightage ? "Saving..." : "Save All"}
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
                 </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
-                    <thead className="bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-700 dark:to-gray-800 sticky top-0">
-                      <tr>
-                        <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-48">
-                          Section
-                        </th>
-                        <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-20">
-                          Total
-                        </th>
-                        {summaryTotals.hasAnyQuiz && (
-                          <>
-                            <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-24 text-green-600 dark:text-green-400">
-                              Correct
-                            </th>
-                            <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-24 text-red-600 dark:text-red-400">
-                              Wrong
-                            </th>
-                          </>
-                        )}
-                        {summaryTotals.hasAnyYesNo && (
-                          <>
-                            <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-24">
-                              {complianceLabels.yes}
-                            </th>
-                            <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-24">
-                              {complianceLabels.no}
-                            </th>
-                            <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-24">
-                              {complianceLabels.na}
-                            </th>
-                          </>
-                        )}
-                        {showWeightageColumns && (
-                          <>
-                            <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-20">
-                              Weightage
-                            </th>
-                            <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-24">
-                              {complianceLabels.yes} (%)
-                            </th>
-                            <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-24">
-                              {complianceLabels.no} (%)
-                            </th>
-                            <th className="px-6 py-5 text-left font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider min-w-24">
-                              {complianceLabels.na} (%)
-                            </th>
-                          </>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200 dark:divide-gray-700 bg-white dark:bg-gray-900">
-                      {sectionSummaryRows.map((row) => (
-                        <tr 
-                          key={row.id} 
-                          onClick={() => {
-                            if (!redistributionMode) {
-                              setAutoOpenSectionId(null);
-                              setTimeout(() => setAutoOpenSectionId(row.id), 10);
-                            }
-                          }}
-                          className="group hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50 dark:hover:from-gray-700 dark:hover:to-gray-600 transition-all duration-300 bg-white dark:bg-gray-900 cursor-pointer"
-                        >
-                          <td className="px-6 py-5 font-bold text-gray-900 dark:text-gray-100 flex items-center">
-                            <div className="w-3 h-3 bg-blue-500 rounded-full mr-3"></div>
-                            <span className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 transition-colors">
-                              {row.title}
-                            </span>
-                          </td>
-                          <td className="px-6 py-5 text-gray-700 dark:text-gray-300 font-medium">
-                            {row.total}
-                          </td>
-                          {summaryTotals.hasAnyQuiz && (
-                            <>
-                              <td className="px-6 py-5 text-green-600 dark:text-green-400 font-bold">
-                                {row.hasQuiz ? `${row.correct} (${row.correctPercent.toFixed(1)}%)` : "-"}
-                              </td>
-                              <td className="px-6 py-5 text-red-600 dark:text-red-400 font-bold">
-                                {row.hasQuiz ? `${row.wrong} (${row.wrongPercent.toFixed(1)}%)` : "-"}
-                              </td>
-                            </>
-                          )}
-                          {summaryTotals.hasAnyYesNo && (
-                            <>
-                              <td className="px-6 py-5 text-gray-700 dark:text-gray-300 font-medium">
-                                {row.hasYesNo ? `${row.yes} (${row.yesPercent.toFixed(1)}%)` : "-"}
-                              </td>
-                              <td className="px-6 py-5 text-gray-700 dark:text-gray-300 font-medium">
-                                {row.hasYesNo ? `${row.no} (${row.noPercent.toFixed(1)}%)` : "-"}
-                              </td>
-                              <td className="px-6 py-5 text-gray-700 dark:text-gray-300 font-medium">
-                                {row.hasYesNo ? `${row.na} (${row.naPercent.toFixed(1)}%)` : "-"}
-                              </td>
-                            </>
-                          )}
-                          {showWeightageColumns && (
-                            <>
-                              <td className="px-6 py-5 text-gray-700 dark:text-gray-300 font-medium">
-                                {redistributionMode ? (
-                                  <div className="flex flex-col items-center">
-                                    <input
-                                      type="number"
-                                      min="0"
-                                      max="100"
-                                      step="0.1"
-                                      value={tempWeightageValues[row.id] !== undefined ? tempWeightageValues[row.id] : row.weightage.toString()}
-                                      onChange={(e) => {
-                                        const newValue = e.target.value;
-                                        const updatedValues = {
-                                          ...tempWeightageValues,
-                                          [row.id]: newValue
-                                        };
-                                        setTempWeightageValues(updatedValues);
-                                        
-                                        const total = Object.values(updatedValues).reduce((sum, val) => {
-                                          return sum + (parseFloat(val) || 0);
-                                        }, 0);
-                                        
-                                        setWeightageBalance(100 - total);
-                                      }}
-                                      className="w-20 px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded focus:outline-none focus:border-blue-500 dark:bg-gray-700 dark:text-gray-100 text-center"
-                                    />
-                                    <div className="text-xs mt-1">
-                                      {(() => {
-                                        const currentVal = parseFloat(tempWeightageValues[row.id] !== undefined ? tempWeightageValues[row.id] : row.weightage.toString()) || 0;
-                                        const originalVal = row.weightage;
-                                        const diff = currentVal - originalVal;
-
-                                        if (diff > 0.1) {
-                                          return <span className="text-green-600 font-medium">+{diff.toFixed(1)}</span>;
-                                        } else if (diff < -0.1) {
-                                          return <span className="text-red-600 font-medium">{diff.toFixed(1)}</span>;
-                                        }
-                                        return null;
-                                      })()}
-                                    </div>
-                                  </div>
-                                ) : editingAllWeightages ? (
-                                  <div className="flex flex-col items-center">
-                                    <input
-                                      type="number"
-                                      min="0"
-                                      max="100"
-                                      step="0.1"
-                                      value={weightageValues[row.id] !== undefined ? weightageValues[row.id] : row.weightage.toString()}
-                                      onChange={(e) => {
-                                        const newValue = e.target.value;
-                                        const updatedValues = {
-                                          ...weightageValues,
-                                          [row.id]: newValue
-                                        };
-                                        setWeightageValues(updatedValues);
-                                      }}
-                                      className="w-20 px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded focus:outline-none focus:border-blue-500 dark:bg-gray-700 dark:text-gray-100 text-center"
-                                    />
-                                    <div className="text-xs mt-1">
-                                      {(() => {
-                                        const currentVal = parseFloat(weightageValues[row.id] !== undefined ? weightageValues[row.id] : row.weightage.toString()) || 0;
-                                        const originalVal = row.weightage;
-                                        const diff = currentVal - originalVal;
-
-                                        if (diff > 0.1) {
-                                          return <span className="text-green-600 font-medium">+{diff.toFixed(1)}</span>;
-                                        } else if (diff < -0.1) {
-                                          return <span className="text-red-600 font-medium">{diff.toFixed(1)}</span>;
-                                        }
-                                        return null;
-                                      })()}
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <div className="flex items-center justify-center">
-                                    <span className="font-bold text-indigo-600 dark:text-indigo-400 text-lg">
-                                      {Number.isFinite(row.weightage) ? row.weightage.toFixed(1) : "0.0"}%
-                                    </span>
-                                  </div>
-                                )}
-                              </td>
-                              <td className="px-6 py-5 text-gray-700 dark:text-gray-300 font-medium">
-                                {row.yesWeighted.toFixed(1)}
-                              </td>
-                              <td className="px-6 py-5 text-gray-700 dark:text-gray-300 font-medium">
-                                {row.noWeighted.toFixed(1)}
-                              </td>
-                              <td className="px-6 py-5 text-gray-700 dark:text-gray-300 font-medium">
-                                {row.naWeighted.toFixed(1)}
-                              </td>
-                            </>
-                          )}
-                        </tr>
-                      ))}
-
-                      {/* Total Row */}
-                      <tr className="bg-gray-50 dark:bg-gray-800/50 font-bold border-t-2 border-gray-300 dark:border-gray-600">
-                        <td className="px-6 py-5 text-gray-900 dark:text-gray-100 flex items-center">
-                          <div className="w-3 h-3 bg-indigo-600 rounded-full mr-3"></div>
-                          <span>TOTAL</span>
-                        </td>
-                        <td className="px-6 py-5 text-gray-900 dark:text-gray-100 font-bold">
-                          {summaryTotals.total}
-                        </td>
-                        {summaryTotals.hasAnyQuiz && (
-                          <>
-                            <td className="px-6 py-5 text-green-600 dark:text-green-400 font-bold">
-                              {summaryTotals.correct} ({summaryTotals.total > 0 ? ((summaryTotals.correct / summaryTotals.total) * 100).toFixed(1) : 0}%)
-                            </td>
-                            <td className="px-6 py-5 text-red-600 dark:text-red-400 font-bold">
-                              {summaryTotals.wrong} ({summaryTotals.total > 0 ? ((summaryTotals.wrong / summaryTotals.total) * 100).toFixed(1) : 0}%)
-                            </td>
-                          </>
-                        )}
-                        {summaryTotals.hasAnyYesNo && (
-                          <>
-                            <td className="px-6 py-5 text-gray-900 dark:text-gray-100 font-bold">
-                              {summaryTotals.yes} ({summaryTotals.total > 0 ? ((summaryTotals.yes / summaryTotals.total) * 100).toFixed(1) : 0}%)
-                            </td>
-                            <td className="px-6 py-5 text-gray-900 dark:text-gray-100 font-bold">
-                              {summaryTotals.no} ({summaryTotals.total > 0 ? ((summaryTotals.no / summaryTotals.total) * 100).toFixed(1) : 0}%)
-                            </td>
-                            <td className="px-6 py-5 text-gray-900 dark:text-gray-100 font-bold">
-                              {summaryTotals.na} ({summaryTotals.total > 0 ? ((summaryTotals.na / summaryTotals.total) * 100).toFixed(1) : 0}%)
-                            </td>
-                          </>
-                        )}
-                        {showWeightageColumns && (
-                          <>
-                            <td className="px-6 py-5 text-center font-bold">
-                              <span className={`inline-flex items-center justify-center px-3 py-1 rounded-full font-bold ${redistributionMode ?
-                                (Math.abs(weightageBalance) < 0.1 ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400') :
-                                (Math.abs(summaryTotals.weightage - 100) < 0.1 ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400')
-                                }`}>
-                                {redistributionMode ? `${weightageBalance.toFixed(1)}%` : `${summaryTotals.weightage.toFixed(1)}%`}
-                              </span>
-                            </td>
-                            <td className="px-6 py-5 text-gray-900 dark:text-gray-100 font-bold">
-                              {summaryTotals.yesWeighted.toFixed(1)}
-                            </td>
-                            <td className="px-6 py-5 text-gray-900 dark:text-gray-100 font-bold">
-                              {summaryTotals.noWeighted.toFixed(1)}
-                            </td>
-                            <td className="px-6 py-5 text-gray-900 dark:text-gray-100 font-bold">
-                              {summaryTotals.naWeighted.toFixed(1)}
-                            </td>
-                          </>
-                        )}
-                      </tr>
-
-                      {/* Consolidated Status Message and Action Buttons Row */}
-                      {(redistributionMode || editingAllWeightages) && (
-                        <tr className="bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700">
-                          <td colSpan={4 + (summaryTotals.hasAnyYesNo ? 3 : 0) + (showWeightageColumns ? 4 : 0)} className="px-6 py-4">
-                            <div className="flex flex-col md:flex-row items-center justify-center gap-6">
-                              {/* Status Message */}
-                              <div className="flex items-center gap-2">
-                                {redistributionMode ? (
-                                  <span className={`text-sm font-medium ${Math.abs(weightageBalance) < 0.1 ? "text-green-600 dark:text-green-400" : "text-yellow-600 dark:text-yellow-400"}`}>
-                                    {Math.abs(weightageBalance) < 0.1 ?
-                                      '✓ Ready to save' :
-                                      `Adjust by ${Math.abs(weightageBalance).toFixed(1)}% to reach 100%`}
-                                  </span>
-                                ) : (
-                                  <span className={`text-sm font-medium ${Math.abs(sectionSummaryRows.reduce((sum, row) => sum + (parseFloat(weightageValues[row.id] || row.weightage.toString()) || 0), 0) - 100) < 0.1 ? "text-green-600 dark:text-green-400" : "text-yellow-600 dark:text-yellow-400"}`}>
-                                    {Math.abs(sectionSummaryRows.reduce((sum, row) => sum + (parseFloat(weightageValues[row.id] || row.weightage.toString()) || 0), 0) - 100) < 0.1 ?
-                                      '✓ Total is 100%' :
-                                      `Current Total: ${sectionSummaryRows.reduce((sum, row) => sum + (parseFloat(weightageValues[row.id] || row.weightage.toString()) || 0), 0).toFixed(1)}% (Must be 100%)`}
-                                  </span>
-                                )}
-                              </div>
-
-                              {/* Action Buttons */}
-                              <div className="flex items-center gap-3">
-                                {redistributionMode ? (
-                                  <>
-                                    <button
-                                      onClick={() => {
-                                        const resetValues: Record<string, string> = {};
-                                        sectionSummaryRows.forEach(row => {
-                                          resetValues[row.id] = row.weightage.toString();
-                                        });
-                                        setTempWeightageValues(resetValues);
-                                        setWeightageBalance(0);
-                                      }}
-                                      className="px-3 py-1.5 text-xs bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors flex items-center gap-1"
-                                      title="Reset to original values"
-                                    >
-                                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                                      </svg>
-                                      Reset
-                                    </button>
-
-                                    <button
-                                      onClick={() => {
-                                        setRedistributionMode(false);
-                                        setTempWeightageValues({});
-                                        setWeightageBalance(0);
-                                      }}
-                                      className="px-3 py-1.5 text-xs bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-                                    >
-                                      Cancel
-                                    </button>
-
-                                    <button
-                                      onClick={async () => {
-                                        if (Math.abs(weightageBalance) >= 0.1) return;
-                                        setSavingWeightage(true);
-                                        try {
-                                          const formId = form?._id || form?.id;
-                                          if (!formId) throw new Error("Form ID not found");
-
-                                          const updatedSections = form?.sections?.map((section: any) => {
-                                            const row = sectionSummaryRows.find(r => r.id === section.id);
-                                            if (row && tempWeightageValues[row.id] !== undefined) {
-                                              return {
-                                                ...section,
-                                                weightage: parseFloat(tempWeightageValues[row.id]) || 0
-                                              };
-                                            }
-                                            return section;
-                                          }) || [];
-
-                                          const formDataToUpdate = { ...form, sections: updatedSections };
-                                          delete (formDataToUpdate as any)._id;
-                                          delete (formDataToUpdate as any).__v;
-                                          delete (formDataToUpdate as any).createdAt;
-                                          delete (formDataToUpdate as any).updatedAt;
-
-                                          await apiClient.updateForm(formId, formDataToUpdate);
-                                          setForm({ ...form, sections: updatedSections } as Form);
-                                          setRedistributionMode(false);
-                                          setTempWeightageValues({});
-                                          setWeightageBalance(0);
-                                          showSuccess("Weightages redistributed successfully!");
-                                        } catch (error) {
-                                          console.error("Failed to save weightages:", error);
-                                          showError("Failed to redistribute weightages");
-                                        } finally {
-                                          setSavingWeightage(false);
-                                        }
-                                      }}
-                                      disabled={Math.abs(weightageBalance) >= 0.1 || savingWeightage}
-                                      className="px-3 py-1.5 text-xs bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center gap-1"
-                                    >
-                                      {savingWeightage ? "Saving..." : "Save Redistribution"}
-                                    </button>
-                                  </>
-                                ) : (
-                                  <>
-                                    <button
-                                      onClick={() => {
-                                        setEditingAllWeightages(false);
-                                        setWeightageValues({});
-                                        if (calculateTotalWeightage === 0) setAddWeightMode(false);
-                                      }}
-                                      className="px-3 py-1.5 text-xs bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-                                    >
-                                      Cancel
-                                    </button>
-
-                                    <button
-                                      onClick={async () => {
-                                        const batchTotal = sectionSummaryRows.reduce((sum, row) => sum + (parseFloat(weightageValues[row.id] || row.weightage.toString()) || 0), 0);
-                                        if (Math.abs(batchTotal - 100) > 0.1) return;
-
-                                        setSavingWeightage(true);
-                                        try {
-                                          const formId = form?._id || form?.id;
-                                          if (!formId) throw new Error("Form ID not found");
-
-                                          const updatedSections = form?.sections?.map((section: any) => {
-                                            const row = sectionSummaryRows.find(r => r.id === section.id);
-                                            if (row && weightageValues[row.id] !== undefined) {
-                                              return {
-                                                ...section,
-                                                weightage: parseFloat(weightageValues[row.id]) || 0
-                                              };
-                                            }
-                                            return section;
-                                          }) || [];
-
-                                          const formDataToUpdate = { ...form, sections: updatedSections };
-                                          delete (formDataToUpdate as any)._id;
-                                          delete (formDataToUpdate as any).__v;
-                                          await apiClient.updateForm(formId, formDataToUpdate);
-
-                                          setForm({ ...form, sections: updatedSections } as Form);
-                                          setEditingAllWeightages(false);
-                                          setAddWeightMode(false);
-                                          setWeightageValues({});
-                                          showSuccess("All weightages saved successfully!");
-                                        } catch (error) {
-                                          showError("Failed to save weightages");
-                                        } finally {
-                                          setSavingWeightage(false);
-                                        }
-                                      }}
-                                      disabled={savingWeightage || Math.abs(sectionSummaryRows.reduce((sum, row) => sum + (parseFloat(weightageValues[row.id] || row.weightage.toString()) || 0), 0) - 100) > 0.1}
-                                      className="px-3 py-1.5 text-xs bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center gap-1"
-                                    >
-                                      {savingWeightage ? "Saving..." : "Save All"}
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
                 <div className="lg:w-[30%] flex flex-col gap-4">
                   {showWeightageColumns && (
                     <div className="bg-gradient-to-br from-white via-green-50/30 to-emerald-50/30 dark:from-gray-800 dark:via-green-900/10 dark:to-emerald-900/10 p-2 rounded-2xl border border-green-200/50 dark:border-green-700/50 transform hover:scale-[1.02] transition-all duration-500 backdrop-blur-sm w-full flex flex-col">
@@ -2917,11 +2913,11 @@ const handleBulkDownloadZip = async () => {
                       </div>
                     </div>
                     <div id="section-performance-chart" className="w-full h-48 flex items-center justify-center">
-                      <Radar data={sectionChartData} options={{...sectionChartOptions, maintainAspectRatio: false}} />
+                      <Radar data={sectionChartData} options={{ ...sectionChartOptions, maintainAspectRatio: false }} />
                     </div>
                   </div>
                 </div>
-          </div>
+              </div>
 
 
 
@@ -2929,7 +2925,7 @@ const handleBulkDownloadZip = async () => {
 
 
 
-            
+
 
 
               {/* Section - Yes/No/N/A Analysis for ALL Sections */}
@@ -3294,318 +3290,316 @@ const handleBulkDownloadZip = async () => {
 
                     {/* Main Parameters Table */}
                     {(() => {
-                    const allSectionQuestions = getSectionQuestionsWithFollowUps(section.id);
-                    
-                    // Filter: Only show main questions that have at least one answered follow-up question
-                    // We check if any of the follow-ups for THIS main question have an actual answer
-                    const sectionQuestions = allSectionQuestions.filter((q: any) => {
-                      return q.followUpQuestions?.some((fq: any) => {
-                        const checkIsImage = (val: any): boolean => {
-                          if (!val) return false;
-                          if (Array.isArray(val)) return val.some(v => checkIsImage(v));
-                          if (typeof val === 'object') {
-                            if (val.url && isImageUrl(String(val.url))) return true;
-                            if (val.answer && isImageUrl(String(val.answer))) return true;
-                            return Object.values(val).some(v => checkIsImage(v));
-                          }
-                          return isImageUrl(String(val));
-                        };
+                      const allSectionQuestions = getSectionQuestionsWithFollowUps(section.id);
 
-                        const hasActualAnswer = fq.answer !== undefined && fq.answer !== null && fq.answer !== "" && 
-                          fq.answer !== "N/A" && fq.answer !== "n/a" && 
-                          String(fq.answer).toLowerCase() !== complianceLabels.na.toLowerCase();
+                      // Filter: Only show main questions that have at least one answered follow-up question
+                      // We check if any of the follow-ups for THIS main question have an actual answer
+                      const sectionQuestions = allSectionQuestions.filter((q: any) => {
+                        return q.followUpQuestions?.some((fq: any) => {
+                          const checkIsImage = (val: any): boolean => {
+                            if (!val) return false;
+                            if (Array.isArray(val)) return val.some(v => checkIsImage(v));
+                            if (typeof val === 'object') {
+                              if (val.url && isImageUrl(String(val.url))) return true;
+                              if (val.answer && isImageUrl(String(val.answer))) return true;
+                              return Object.values(val).some(v => checkIsImage(v));
+                            }
+                            return isImageUrl(String(val));
+                          };
 
-                        return hasActualAnswer || checkIsImage(fq.answer);
+                          const hasActualAnswer = fq.answer !== undefined && fq.answer !== null && fq.answer !== "" &&
+                            fq.answer !== "N/A" && fq.answer !== "n/a" &&
+                            String(fq.answer).toLowerCase() !== complianceLabels.na.toLowerCase();
+
+                          return hasActualAnswer || checkIsImage(fq.answer);
+                        });
                       });
-                    });
 
-                    if (sectionQuestions.length === 0) {
-                      return null;
-                    }
-
-                    const allFollowUpIds = new Set<string>();
-                    const followUpIdAnswerStatus = new Map<string, boolean>();
-
-                    sectionQuestions.forEach((q: any) => {
-                      q.followUpQuestions.forEach((fq: any) => {
-                        allFollowUpIds.add(fq.id);
-                        
-                        // Check if it's an image (recursive check)
-                        const checkIsImage = (val: any): boolean => {
-                          if (!val) return false;
-                          if (Array.isArray(val)) return val.some(v => checkIsImage(v));
-                          if (typeof val === 'object') {
-                            if (val.url && isImageUrl(String(val.url))) return true;
-                            if (val.answer && isImageUrl(String(val.answer))) return true;
-                            return Object.values(val).some(v => checkIsImage(v));
-                          }
-                          return isImageUrl(String(val));
-                        };
-
-                        const hasActualAnswer = fq.answer !== undefined && fq.answer !== null && fq.answer !== "" && 
-                          fq.answer !== "N/A" && fq.answer !== "n/a" && 
-                          String(fq.answer).toLowerCase() !== complianceLabels.na.toLowerCase();
-
-                        if (hasActualAnswer || checkIsImage(fq.answer)) {
-                          followUpIdAnswerStatus.set(fq.id, true);
-                        }
-                      });
-                    });
-
-                    const followUpIdsWithAnswers = Array.from(allFollowUpIds).filter(
-                      (id) => followUpIdAnswerStatus.get(id) === true
-                    );
-
-                    const followUpsBySubParam: Map<
-                      string,
-                      Array<{ id: string; subParam1?: string; answer?: any }>
-                    > = new Map();
-
-                    followUpIdsWithAnswers.forEach((followUpId) => {
-                      const followUpObj = sectionQuestions
-                        .flatMap((q: any) => q.followUpQuestions)
-                        .find((fq: any) => fq.id === followUpId);
-
-                      const subParamKey = followUpObj?.subParam1 || followUpId;
-                      if (!followUpsBySubParam.has(subParamKey)) {
-                        followUpsBySubParam.set(subParamKey, []);
+                      if (sectionQuestions.length === 0) {
+                        return null;
                       }
-                      followUpsBySubParam.get(subParamKey)!.push({
-                        id: followUpId,
-                        subParam1: followUpObj?.subParam1,
-                        answer: followUpObj?.answer,
-                      });
-                    });
 
-                    const uniqueSubParams = Array.from(followUpsBySubParam.keys());
+                      const allFollowUpIds = new Set<string>();
+                      const followUpIdAnswerStatus = new Map<string, boolean>();
 
-                    const hasImages = Array.from(followUpsBySubParam.values()).some(
-                      (items) => items.some((item) => {
-                        const checkValue = (val: any): boolean => {
-                          if (!val) return false;
-                          if (Array.isArray(val)) return val.some(v => checkValue(v));
-                          if (typeof val === 'object') {
-                            if (val.url && isImageUrl(String(val.url))) return true;
-                            if (val.answer && isImageUrl(String(val.answer))) return true;
-                            return Object.values(val).some(v => checkValue(v));
+                      sectionQuestions.forEach((q: any) => {
+                        q.followUpQuestions.forEach((fq: any) => {
+                          allFollowUpIds.add(fq.id);
+
+                          // Check if it's an image (recursive check)
+                          const checkIsImage = (val: any): boolean => {
+                            if (!val) return false;
+                            if (Array.isArray(val)) return val.some(v => checkIsImage(v));
+                            if (typeof val === 'object') {
+                              if (val.url && isImageUrl(String(val.url))) return true;
+                              if (val.answer && isImageUrl(String(val.answer))) return true;
+                              return Object.values(val).some(v => checkIsImage(v));
+                            }
+                            return isImageUrl(String(val));
+                          };
+
+                          const hasActualAnswer = fq.answer !== undefined && fq.answer !== null && fq.answer !== "" &&
+                            fq.answer !== "N/A" && fq.answer !== "n/a" &&
+                            String(fq.answer).toLowerCase() !== complianceLabels.na.toLowerCase();
+
+                          if (hasActualAnswer || checkIsImage(fq.answer)) {
+                            followUpIdAnswerStatus.set(fq.id, true);
                           }
-                          return isImageUrl(String(val));
-                        };
-                        return checkValue(item.answer);
-                      })
-                    );
+                        });
+                      });
 
-                    return (
-                      <div className="bg-gradient-to-br from-blue-50 to-blue-50 dark:from-blue-900/20 dark:to-blue-900/20 p-8 rounded-3xl border border-blue-200 dark:border-blue-800 mt-4">
-                        <div className="mb-6 flex items-center justify-between">
-                          <h3 className="text-2xl font-bold text-blue-900 dark:text-blue-100 flex items-center gap-3">
-                            <div className="w-1 h-8 bg-blue-600 rounded-full"></div>
-                            {section.title || "Section"} - Main Parameters
-                          </h3>
-                          {hasImages && (
-                            <button
-                              onClick={() =>
-                                setShowMainParamsImages((prev) => ({
-                                  ...prev,
-                                  [section.id]: !prev[section.id],
-                                }))
-                              }
-                              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                                showMainParamsImages[section.id]
-                                  ? "bg-blue-600 text-white hover:bg-blue-700"
-                                  : "bg-gray-300 text-gray-700 hover:bg-gray-400 dark:bg-gray-600 dark:text-gray-200"
-                              }`}
-                            >
-                              {showMainParamsImages[section.id] ? "Hide Images" : "View Images"}
-                            </button>
-                          )}
-                        </div>
+                      const followUpIdsWithAnswers = Array.from(allFollowUpIds).filter(
+                        (id) => followUpIdAnswerStatus.get(id) === true
+                      );
 
-                        {allFollowUpIds.size === 0 && sectionQuestions.length > 0 && (
-                          <div className="mt-3 p-3 bg-yellow-100 dark:bg-yellow-900/30 border border-yellow-300 rounded text-sm text-yellow-800 dark:text-yellow-200">
-                            <strong>⚠️ No follow-up questions found</strong> for{" "}
-                            {sectionQuestions.length} main question(s)
-                          </div>
-                        )}
+                      const followUpsBySubParam: Map<
+                        string,
+                        Array<{ id: string; subParam1?: string; answer?: any }>
+                      > = new Map();
 
-                        <div className="overflow-x-auto">
-                          <table className="w-full border-collapse">
-                            <thead>
-                              <tr className="bg-blue-200 dark:bg-blue-800/50">
-                                <th className="px-6 py-3 text-left text-blue-900 dark:text-blue-100 font-semibold border border-blue-300 dark:border-blue-700 min-w-64">
-                                  Main Parameters
-                                </th>
-                                {uniqueSubParams.map((subParam) => (
-                                  <th
-                                    key={subParam}
-                                    className="px-4 py-3 text-left text-blue-900 dark:text-blue-100 font-semibold border border-blue-300 dark:border-blue-700 min-w-48 bg-blue-50 dark:bg-blue-900/30"
-                                  >
-                                    <span className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
-                                      {subParam}
-                                    </span>
-                                  </th>
-                                ))}
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {sectionQuestions.map((mainQuestion, index) => (
-                                <tr
-                                  key={mainQuestion.id}
-                                  className={`border-b border-blue-200 dark:border-blue-800 ${
-                                    index % 2 === 0
-                                      ? "bg-white dark:bg-gray-800/50"
-                                      : "bg-blue-100/30 dark:bg-blue-900/10"
+                      followUpIdsWithAnswers.forEach((followUpId) => {
+                        const followUpObj = sectionQuestions
+                          .flatMap((q: any) => q.followUpQuestions)
+                          .find((fq: any) => fq.id === followUpId);
+
+                        const subParamKey = followUpObj?.subParam1 || followUpId;
+                        if (!followUpsBySubParam.has(subParamKey)) {
+                          followUpsBySubParam.set(subParamKey, []);
+                        }
+                        followUpsBySubParam.get(subParamKey)!.push({
+                          id: followUpId,
+                          subParam1: followUpObj?.subParam1,
+                          answer: followUpObj?.answer,
+                        });
+                      });
+
+                      const uniqueSubParams = Array.from(followUpsBySubParam.keys());
+
+                      const hasImages = Array.from(followUpsBySubParam.values()).some(
+                        (items) => items.some((item) => {
+                          const checkValue = (val: any): boolean => {
+                            if (!val) return false;
+                            if (Array.isArray(val)) return val.some(v => checkValue(v));
+                            if (typeof val === 'object') {
+                              if (val.url && isImageUrl(String(val.url))) return true;
+                              if (val.answer && isImageUrl(String(val.answer))) return true;
+                              return Object.values(val).some(v => checkValue(v));
+                            }
+                            return isImageUrl(String(val));
+                          };
+                          return checkValue(item.answer);
+                        })
+                      );
+
+                      return (
+                        <div className="bg-gradient-to-br from-blue-50 to-blue-50 dark:from-blue-900/20 dark:to-blue-900/20 p-8 rounded-3xl border border-blue-200 dark:border-blue-800 mt-4">
+                          <div className="mb-6 flex items-center justify-between">
+                            <h3 className="text-2xl font-bold text-blue-900 dark:text-blue-100 flex items-center gap-3">
+                              <div className="w-1 h-8 bg-blue-600 rounded-full"></div>
+                              {section.title || "Section"} - Main Parameters
+                            </h3>
+                            {hasImages && (
+                              <button
+                                onClick={() =>
+                                  setShowMainParamsImages((prev) => ({
+                                    ...prev,
+                                    [section.id]: !prev[section.id],
+                                  }))
+                                }
+                                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${showMainParamsImages[section.id]
+                                    ? "bg-blue-600 text-white hover:bg-blue-700"
+                                    : "bg-gray-300 text-gray-700 hover:bg-gray-400 dark:bg-gray-600 dark:text-gray-200"
                                   }`}
-                                >
-                                  <td className="px-6 py-4 font-medium text-gray-800 dark:text-gray-200 border border-blue-200 dark:border-blue-800 bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/30 dark:to-blue-800/30">
-                                    <div className="flex flex-col gap-3">
-                                      {mainQuestion.subParam1 && (
-                                        <span
-                                          className="inline-block px-3 py-1 bg-blue-100/60 dark:bg-blue-900/30 text-blue-900 dark:text-blue-200 text-xs font-bold rounded-md w-fit"
-                                          title={mainQuestion.subParam1}
+                              >
+                                {showMainParamsImages[section.id] ? "Hide Images" : "View Images"}
+                              </button>
+                            )}
+                          </div>
+
+                          {allFollowUpIds.size === 0 && sectionQuestions.length > 0 && (
+                            <div className="mt-3 p-3 bg-yellow-100 dark:bg-yellow-900/30 border border-yellow-300 rounded text-sm text-yellow-800 dark:text-yellow-200">
+                              <strong>⚠️ No follow-up questions found</strong> for{" "}
+                              {sectionQuestions.length} main question(s)
+                            </div>
+                          )}
+
+                          <div className="overflow-x-auto">
+                            <table className="w-full border-collapse">
+                              <thead>
+                                <tr className="bg-blue-200 dark:bg-blue-800/50">
+                                  <th className="px-6 py-3 text-left text-blue-900 dark:text-blue-100 font-semibold border border-blue-300 dark:border-blue-700 min-w-64">
+                                    Main Parameters
+                                  </th>
+                                  {uniqueSubParams.map((subParam) => (
+                                    <th
+                                      key={subParam}
+                                      className="px-4 py-3 text-left text-blue-900 dark:text-blue-100 font-semibold border border-blue-300 dark:border-blue-700 min-w-48 bg-blue-50 dark:bg-blue-900/30"
+                                    >
+                                      <span className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+                                        {subParam}
+                                      </span>
+                                    </th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {sectionQuestions.map((mainQuestion, index) => (
+                                  <tr
+                                    key={mainQuestion.id}
+                                    className={`border-b border-blue-200 dark:border-blue-800 ${index % 2 === 0
+                                        ? "bg-white dark:bg-gray-800/50"
+                                        : "bg-blue-100/30 dark:bg-blue-900/10"
+                                      }`}
+                                  >
+                                    <td className="px-6 py-4 font-medium text-gray-800 dark:text-gray-200 border border-blue-200 dark:border-blue-800 bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/30 dark:to-blue-800/30">
+                                      <div className="flex flex-col gap-3">
+                                        {mainQuestion.subParam1 && (
+                                          <span
+                                            className="inline-block px-3 py-1 bg-blue-100/60 dark:bg-blue-900/30 text-blue-900 dark:text-blue-200 text-xs font-bold rounded-md w-fit"
+                                            title={mainQuestion.subParam1}
+                                          >
+                                            {mainQuestion.subParam1}
+                                          </span>
+                                        )}
+                                        <div
+                                          className="text-xs text-gray-600 dark:text-gray-400"
+                                          title={mainQuestion.title}
                                         >
-                                          {mainQuestion.subParam1}
-                                        </span>
-                                      )}
-                                      <div
-                                        className="text-xs text-gray-600 dark:text-gray-400"
-                                        title={mainQuestion.title}
-                                      >
-                                        {mainQuestion.title}
+                                          {mainQuestion.title}
+                                        </div>
                                       </div>
-                                    </div>
-                                  </td>
-                                  {uniqueSubParams.map((subParam) => {
-                                    const followUpsForParam =
-                                      followUpsBySubParam.get(subParam) || [];
-                                    const answerQuestionPairs = followUpsForParam
-                                      .map((followUp) => {
-                                        const followUpFromMain =
-                                          mainQuestion.followUpQuestions.find(
-                                            (fq: any) => fq.id === followUp.id
+                                    </td>
+                                    {uniqueSubParams.map((subParam) => {
+                                      const followUpsForParam =
+                                        followUpsBySubParam.get(subParam) || [];
+                                      const answerQuestionPairs = followUpsForParam
+                                        .map((followUp) => {
+                                          const followUpFromMain =
+                                            mainQuestion.followUpQuestions.find(
+                                              (fq: any) => fq.id === followUp.id
+                                            );
+                                          const answer = followUpFromMain?.answer;
+
+                                          const isNotEmpty = answer !== undefined && answer !== null && answer !== "" &&
+                                            (!Array.isArray(answer) || answer.length > 0) &&
+                                            (typeof answer !== "object" || Object.keys(answer).length > 0);
+
+                                          const isNA = typeof answer === "string" && (
+                                            answer === "N/A" ||
+                                            answer === "n/a" ||
+                                            answer.toLowerCase() === complianceLabels.na.toLowerCase()
                                           );
-                                        const answer = followUpFromMain?.answer;
-                                        
-                                        const isNotEmpty = answer !== undefined && answer !== null && answer !== "" && 
-                                          (!Array.isArray(answer) || answer.length > 0) &&
-                                          (typeof answer !== "object" || Object.keys(answer).length > 0);
-                                        
-                                        const isNA = typeof answer === "string" && (
-                                          answer === "N/A" || 
-                                          answer === "n/a" || 
-                                          answer.toLowerCase() === complianceLabels.na.toLowerCase()
-                                        );
 
-                                        if (isNotEmpty && !isNA) {
-                                          return {
-                                            answer,
-                                            question: followUpFromMain,
-                                          };
-                                        }
-                                        return null;
-                                      })
-                                      .filter((item) => item !== null);
+                                          if (isNotEmpty && !isNA) {
+                                            return {
+                                              answer,
+                                              question: followUpFromMain,
+                                            };
+                                          }
+                                          return null;
+                                        })
+                                        .filter((item) => item !== null);
 
-                                    return (
-                                      <td
-                                        key={subParam}
-                                        className="px-4 py-4 border border-blue-200 dark:border-blue-800 text-sm text-gray-700 dark:text-gray-300 bg-blue-50/40 dark:bg-blue-900/20"
-                                      >
-                                        {answerQuestionPairs.length > 0 ? (
-                                          <div className="flex flex-wrap gap-2">
-                                            {answerQuestionPairs.map((item: any, idx) => {
-                                              const renderValue = (val: any): React.ReactNode => {
-                                                if (val === null || val === undefined || val === "") return null;
+                                      return (
+                                        <td
+                                          key={subParam}
+                                          className="px-4 py-4 border border-blue-200 dark:border-blue-800 text-sm text-gray-700 dark:text-gray-300 bg-blue-50/40 dark:bg-blue-900/20"
+                                        >
+                                          {answerQuestionPairs.length > 0 ? (
+                                            <div className="flex flex-wrap gap-2">
+                                              {answerQuestionPairs.map((item: any, idx) => {
+                                                const renderValue = (val: any): React.ReactNode => {
+                                                  if (val === null || val === undefined || val === "") return null;
 
-                                                if (Array.isArray(val)) {
-                                                  return (
-                                                    <div className="flex flex-col gap-1">
-                                                      {val.map((v, i) => (
-                                                        <div key={i}>{renderValue(v)}</div>
-                                                      ))}
-                                                    </div>
-                                                  );
-                                                }
-
-                                                if (typeof val === 'object') {
-                                                  if (val.url && isImageUrl(String(val.url))) {
-                                                    return (
-                                                      <ImageLink 
-                                                        text={String(val.url)} 
-                                                        showImage={showMainParamsImages[section.id] ?? false} 
-                                                      />
-                                                    );
-                                                  }
-                                                  if (val.answer && isImageUrl(String(val.answer))) {
-                                                    return (
-                                                      <ImageLink 
-                                                        text={String(val.answer)} 
-                                                        showImage={showMainParamsImages[section.id] ?? false} 
-                                                      />
-                                                    );
-                                                  }
-                                                  
-                                                  const entries = Object.entries(val);
-                                                  if (entries.length > 0) {
+                                                  if (Array.isArray(val)) {
                                                     return (
                                                       <div className="flex flex-col gap-1">
-                                                        {entries.map(([k, v], i) => (
-                                                          <div key={i} className="flex flex-col gap-0.5">
-                                                            <span className="text-[10px] font-bold opacity-70 uppercase tracking-tighter text-blue-800 dark:text-blue-300">
-                                                              {k}
-                                                            </span>
-                                                            {renderValue(v)}
-                                                          </div>
+                                                        {val.map((v, i) => (
+                                                          <div key={i}>{renderValue(v)}</div>
                                                         ))}
                                                       </div>
                                                     );
                                                   }
-                                                  return JSON.stringify(val);
-                                                }
 
-                                                const textValue = String(val);
-                                                if (isImageUrl(textValue)) {
-                                                  return (
-                                                    <ImageLink 
-                                                      text={textValue} 
-                                                      showImage={showMainParamsImages[section.id] ?? false} 
-                                                    />
-                                                  );
-                                                }
+                                                  if (typeof val === 'object') {
+                                                    if (val.url && isImageUrl(String(val.url))) {
+                                                      return (
+                                                        <ImageLink
+                                                          text={String(val.url)}
+                                                          showImage={showMainParamsImages[section.id] ?? false}
+                                                        />
+                                                      );
+                                                    }
+                                                    if (val.answer && isImageUrl(String(val.answer))) {
+                                                      return (
+                                                        <ImageLink
+                                                          text={String(val.answer)}
+                                                          showImage={showMainParamsImages[section.id] ?? false}
+                                                        />
+                                                      );
+                                                    }
 
-                                                return textValue;
-                                              };
+                                                    const entries = Object.entries(val);
+                                                    if (entries.length > 0) {
+                                                      return (
+                                                        <div className="flex flex-col gap-1">
+                                                          {entries.map(([k, v], i) => (
+                                                            <div key={i} className="flex flex-col gap-0.5">
+                                                              <span className="text-[10px] font-bold opacity-70 uppercase tracking-tighter text-blue-800 dark:text-blue-300">
+                                                                {k}
+                                                              </span>
+                                                              {renderValue(v)}
+                                                            </div>
+                                                          ))}
+                                                        </div>
+                                                      );
+                                                    }
+                                                    return JSON.stringify(val);
+                                                  }
 
-                                              return (
-                                                <div key={idx} className="w-full">
-                                                  <div className="font-medium text-gray-800 dark:text-gray-200">
-                                                    {renderValue(item.answer)}
-                                                  </div>
-                                                  {response?.responseRanks?.[item.question?.id] && (
-                                                    <div className={`text-[10px] font-bold min-w-[24px] h-6 px-1.5 rounded-full flex items-center justify-center border shadow-sm w-fit mt-1 ${getRankStyle(item.answer, document.documentElement.classList.contains("dark"))}`}>
-                                                      #{response.responseRanks[item.question.id]}
+                                                  const textValue = String(val);
+                                                  if (isImageUrl(textValue)) {
+                                                    return (
+                                                      <ImageLink
+                                                        text={textValue}
+                                                        showImage={showMainParamsImages[section.id] ?? false}
+                                                      />
+                                                    );
+                                                  }
+
+                                                  return textValue;
+                                                };
+
+                                                return (
+                                                  <div key={idx} className="w-full">
+                                                    <div className="font-medium text-gray-800 dark:text-gray-200">
+                                                      {renderValue(item.answer)}
                                                     </div>
-                                                  )}
-                                                </div>
-                                              );
-                                            })}
-                                          </div>
-                                        ) : (
-                                          <span className="text-gray-400 italic">
-                                            {complianceLabels.na}
-                                          </span>
-                                        )}
-                                      </td>
-                                    );
-                                  })}
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                                                    {response?.responseRanks?.[item.question?.id] && (
+                                                      <div className={`text-[10px] font-bold min-w-[24px] h-6 px-1.5 rounded-full flex items-center justify-center border shadow-sm w-fit mt-1 ${getRankStyle(item.answer, document.documentElement.classList.contains("dark"))}`}>
+                                                        #{response.responseRanks[item.question.id]}
+                                                      </div>
+                                                    )}
+                                                  </div>
+                                                );
+                                              })}
+                                            </div>
+                                          ) : (
+                                            <span className="text-gray-400 italic">
+                                              {complianceLabels.na}
+                                            </span>
+                                          )}
+                                        </td>
+                                      );
+                                    })}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })()}
+                      );
+                    })()}
                   </div>
                 );
               })}
@@ -3740,8 +3734,8 @@ const handleBulkDownloadZip = async () => {
                             const hasCorrectAnswer = !!(question?.correctAnswer || (question?.correctAnswers && question?.correctAnswers.length > 0));
 
                             return (
-                              <tr 
-                                key={key} 
+                              <tr
+                                key={key}
                                 className={`${idx % 2 === 0 ? 'bg-white dark:bg-gray-900' : 'bg-gray-50/50 dark:bg-gray-800/30'} hover:bg-blue-50/30 dark:hover:bg-blue-900/10 transition-colors`}
                               >
                                 <td className="px-6 py-4">
@@ -3755,7 +3749,7 @@ const handleBulkDownloadZip = async () => {
                                       {question?.text || key}
                                     </div>
                                     {question?.description && (
-                                      <div 
+                                      <div
                                         className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2"
                                         dangerouslySetInnerHTML={{ __html: question.description }}
                                       />
@@ -4121,20 +4115,19 @@ const handleBulkDownloadZip = async () => {
                 <FileText className="w-8 h-8 text-blue-600 dark:text-blue-400" />
               </div>
               <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-                {pdfProgress.stage === 'generating' ? 'Generating PDFs' : 
-                 pdfProgress.stage === 'downloading' ? 'Downloading' :
-                 pdfProgress.stage === 'complete' ? 'Complete!' :
-                 pdfProgress.stage === 'error' ? 'Error' : 'Processing'}
+                {pdfProgress.stage === 'generating' ? 'Generating PDFs' :
+                  pdfProgress.stage === 'downloading' ? 'Downloading' :
+                    pdfProgress.stage === 'complete' ? 'Complete!' :
+                      pdfProgress.stage === 'error' ? 'Error' : 'Processing'}
               </h3>
               <p className="text-gray-600 dark:text-gray-400 mb-6">
                 {pdfProgress.message || 'Please wait while we prepare your files...'}
               </p>
-              
+
               <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3 mb-2 overflow-hidden">
-                <div 
-                  className={`h-full transition-all duration-300 rounded-full ${
-                    pdfProgress.stage === 'error' ? 'bg-red-500' : 'bg-blue-600'
-                  }`}
+                <div
+                  className={`h-full transition-all duration-300 rounded-full ${pdfProgress.stage === 'error' ? 'bg-red-500' : 'bg-blue-600'
+                    }`}
                   style={{ width: `${pdfProgress.percentage}%` }}
                 />
               </div>

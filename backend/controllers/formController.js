@@ -4,7 +4,25 @@ import Response from '../models/Response.js';
 import Parameter from '../models/Parameter.js';
 import { v4 as uuidv4 } from 'uuid';
 import { collectSubmissionMetadata } from '../services/locationService.js';
-import { redisDel } from '../config/redis.js';
+import { redisGet, redisSet, redisDel } from '../config/redis.js';
+
+// In-memory cache for analytics with TTL
+const analyticsMemoryCache = new Map();
+const ANALYTICS_CACHE_TTL = 45 * 1000; // 45 seconds
+
+export const invalidateAnalyticsCache = async (formId) => {
+  if (!formId) return;
+  const formIdStr = String(formId);
+  for (const key of analyticsMemoryCache.keys()) {
+    if (key.includes(formIdStr)) {
+      analyticsMemoryCache.delete(key);
+    }
+  }
+  try {
+    await redisDel(`analytics:form:*:${formIdStr}:*`);
+    await redisDel(`analytics:form:${formIdStr}:*`);
+  } catch (e) {}
+};
 
 const ALLOWED_FILE_TYPES = ['image', 'pdf', 'excel'];
 
@@ -160,7 +178,7 @@ export const createForm = async (req, res) => {
     console.log('=== Create Form Request ===');
     console.log('User:', req.user?.email, 'Role:', req.user?.role);
     console.log('Request body keys:', Object.keys(req.body));
-    
+
     // Determine tenantId based on user role
     let tenantId;
     const isGlobal = req.body.isGlobal === true || req.body.isGlobal === 'true';
@@ -218,16 +236,19 @@ export const createForm = async (req, res) => {
         });
       }
     }
-      
+
     const formData = {
       ...req.body,
       id: req.body.id || uuidv4(),
       createdBy: req.user._id,
       tenantId: tenantId,
       isGlobal: isGlobal,
-      sharedWithTenants: req.body.sharedWithTenants || []
+      sharedWithTenants: req.body.sharedWithTenants || [],
+      vehicleType: ['2W_BIKE', '3W', '2W_SCOOTER'].includes(req.body.vehicleType)
+        ? req.body.vehicleType
+        : '2W_BIKE',
     };
-    
+
     // DEBUG: Check formData before creating form
     console.log('=== DEBUG: formData before Form creation ===');
     console.log('First question suggestion:', formData.sections?.[0]?.questions?.[0]?.suggestion);
@@ -263,15 +284,15 @@ export const createForm = async (req, res) => {
     const normalizeQuestionTypes = (question) => {
       const typeMap = {
         // Legacy/UI type names - without spaces/slashes
-        'shorttext': 'text', 'shortint': 'text', 
-        'multiplechoice': 'radio', 
+        'shorttext': 'text', 'shortint': 'text',
+        'multiplechoice': 'radio',
         'longtext': 'paragraph', 'longinput': 'paragraph',
-        'dropdown': 'select', 'checkboxes': 'checkbox', 
+        'dropdown': 'select', 'checkboxes': 'checkbox',
         'fileupload': 'file', 'file upload': 'file',
-        
+
         // Yes/No variations
         'yesnona': 'yesNoNA', 'yesno': 'yesNoNA',
-        
+
         // Core types - pass through
         'email': 'email', 'url': 'url', 'tel': 'tel',
         'date': 'date', 'time': 'time', 'file': 'file', 'range': 'range',
@@ -280,8 +301,8 @@ export const createForm = async (req, res) => {
         'radio-image': 'radio-image', 'radioimage': 'radio-image',
         'search-select': 'search-select', 'searchselect': 'search-select',
         'number': 'number', 'location': 'location',
-        'boolean': 'boolean', 'textarea': 'textarea', 
-        'text': 'text', 'radio': 'radio', 'paragraph': 'paragraph', 
+        'boolean': 'boolean', 'textarea': 'textarea',
+        'text': 'text', 'radio': 'radio', 'paragraph': 'paragraph',
         'select': 'select', 'checkbox': 'checkbox', 'productnpstgwbuckets': 'productNPSTGWBuckets', 'productnpstgrbuckets': 'productNPSTGRBuckets',
         'yesnona': 'yesNoNA',
         'productnpstgwbuckets': 'productNPSTGWBuckets',
@@ -296,14 +317,14 @@ export const createForm = async (req, res) => {
         'hierarchicalchoice': 'custom-hierarchy',
         'hierarchical multiple choice': 'custom-hierarchy'
       };
-      
+
       if (question?.type) {
         let normalizedType = String(question.type)
           .toLowerCase()
           .trim()
           .replace(/\s+/g, ' ')
           .replace(/\s*\/\s*/g, '');
-        
+
         const mappedType = typeMap[normalizedType] || typeMap[normalizedType.replace(/\s/g, '')] || question.type;
         if (question.type !== mappedType) {
           console.log(`Normalizing question type: "${question.type}" → "${mappedType}"`);
@@ -346,24 +367,26 @@ export const createForm = async (req, res) => {
       formData.followUpQuestions = formData.followUpQuestions.map(q => normalizeQuestionTypes(q));
     }
 
-    
+
     await form.save();
 
     console.log('Form created successfully with ID:', form.id);
-   
+    console.log('🔎 vehicleType on saved doc:', form.vehicleType);       // 👈 add
+    console.log('🔎 vehicleType in formData:', formData.vehicleType);
+
 
     res.status(201).json({
       success: true,
       message: 'Form created successfully',
       data: { form }
     });
-   
+
 
   } catch (error) {
     console.error('=== Create form error ===');
     console.error('Error name:', error.name);
     console.error('Error message:', error.message);
-    
+
     if (error.code === 11000) {
       console.error('Duplicate key error:', error.keyValue);
       return res.status(400).json({
@@ -381,14 +404,14 @@ export const createForm = async (req, res) => {
         value: error.errors[key].value
       }));
       console.error('Formatted errors:', errorDetails);
-      
+
       return res.status(400).json({
         success: false,
         message: 'Validation error',
         errors: errorDetails
       });
     }
-    
+
     console.error('Unhandled error:', error);
     res.status(500).json({
       success: false,
@@ -405,10 +428,10 @@ export const getAllForms = async (req, res) => {
 
     // If not superadmin, also include global forms shared with this tenant
     if (req.user.role !== 'superadmin' && req.user.tenantId && mongoose.Types.ObjectId.isValid(req.user.tenantId)) {
-      const tenantId = req.user.tenantId instanceof mongoose.Types.ObjectId 
-        ? req.user.tenantId 
+      const tenantId = req.user.tenantId instanceof mongoose.Types.ObjectId
+        ? req.user.tenantId
         : new mongoose.Types.ObjectId(String(req.user.tenantId));
-        
+
       query = {
         $or: [
           { tenantId: tenantId },
@@ -439,7 +462,7 @@ export const getAllForms = async (req, res) => {
         { title: { $regex: search, $options: 'i' } },
         { description: { $regex: search, $options: 'i' } }
       ];
-      
+
       if (query.$or) {
         query = {
           $and: [
@@ -573,22 +596,21 @@ export const getAllForms = async (req, res) => {
 export const getPublicForms = async (req, res) => {
   try {
     const { tenantSlug } = req.params;
-    
+
     // If tenantSlug is provided (public customer access), find tenant by slug
     let query = { isActive: true, isVisible: true };
-    
+
     if (tenantSlug) {
       // Import Tenant model
       const Tenant = mongoose.model('Tenant');
       const tenant = await Tenant.findOne({ slug: tenantSlug, isActive: true });
-      
       if (!tenant) {
         return res.status(404).json({
           success: false,
           message: 'Business not found or inactive'
         });
       }
-      
+
       query = {
         ...query,
         $or: [
@@ -598,10 +620,10 @@ export const getPublicForms = async (req, res) => {
       };
     } else if (req.tenantFilter && req.user && req.user.role !== 'superadmin' && req.user.tenantId && mongoose.Types.ObjectId.isValid(req.user.tenantId)) {
       // Authenticated user - include shared global forms
-      const tenantId = req.user.tenantId instanceof mongoose.Types.ObjectId 
-        ? req.user.tenantId 
+      const tenantId = req.user.tenantId instanceof mongoose.Types.ObjectId
+        ? req.user.tenantId
         : new mongoose.Types.ObjectId(String(req.user.tenantId));
-        
+
       query = {
         ...query,
         $or: [
@@ -610,9 +632,9 @@ export const getPublicForms = async (req, res) => {
         ]
       };
     }
-    
+
     const forms = await Form.find(query)
-      .select('id title description logoUrl imageUrl createdAt tenantId isActive isVisible parentFormId viewType')
+      .select('id title description logoUrl imageUrl createdAt tenantId isActive isVisible parentFormId viewType vehicleType')
       .sort({ createdAt: -1 })
       .lean();
 
@@ -658,10 +680,15 @@ export const getFormById = async (req, res) => {
     };
 
     // Use .lean() directly
-    let form = await Form.findOne({ id: id }).populate(populateOptions.path, populateOptions.select).lean();
-
+    let form = await Form.findOne({ id: id })
+      .select('id title description logoUrl imageUrl sections followUpQuestions viewType vehicleType locationEnabled isVisible parentFormId permissions tenantHierarchyOverrides sectionBranching sharedWithTenants tenantId createdAt updatedAt')
+      .populate(populateOptions.path, populateOptions.select)
+      .lean();
     if (!form && mongoose.Types.ObjectId.isValid(id)) {
-      form = await Form.findById(id).populate(populateOptions.path, populateOptions.select).lean();
+      form = await Form.findById(id)
+        .select('id title description logoUrl imageUrl sections followUpQuestions viewType vehicleType locationEnabled isVisible parentFormId permissions tenantHierarchyOverrides sectionBranching sharedWithTenants tenantId createdAt updatedAt')
+        .populate(populateOptions.path, populateOptions.select)
+        .lean();
     }
 
     if (!form) {
@@ -681,7 +708,7 @@ export const getFormById = async (req, res) => {
       const userTenantId = req.user.tenantId.toString();
       const isOwnedByTenant = form.tenantId && form.tenantId.toString() === userTenantId;
       const isSharedWithTenant = form.sharedWithTenants && form.sharedWithTenants.some(tId => tId && tId.toString() === userTenantId);
-      
+
       if (!isOwnedByTenant && !isSharedWithTenant) {
         return res.status(403).json({
           success: false,
@@ -694,25 +721,25 @@ export const getFormById = async (req, res) => {
     if (tenantSlug) {
       const Tenant = mongoose.model('Tenant');
       const tenant = await Tenant.findOne({ slug: tenantSlug, isActive: true });
-      
+
       if (!tenant) {
         return res.status(404).json({
           success: false,
           message: 'Business not found or inactive'
         });
       }
-      
+
       // Verify form belongs to this tenant or is shared with it
       const isOwnedByTenant = form.tenantId && form.tenantId.toString() === tenant._id.toString();
       const isSharedWithTenant = form.sharedWithTenants && form.sharedWithTenants.some(tId => tId && tId.toString() === tenant._id.toString());
-      
+
       if (!isOwnedByTenant && !isSharedWithTenant) {
         return res.status(404).json({
           success: false,
           message: 'Form not found'
         });
       }
-      
+
       // Check if form is visible
       if (!form.isVisible) {
         return res.status(404).json({
@@ -721,7 +748,7 @@ export const getFormById = async (req, res) => {
         });
       }
     }
-    
+
     // For public access (no req.user and no tenantSlug), check if form is visible
     if (!req.user && !tenantSlug && !form.isVisible) {
       return res.status(404).json({
@@ -735,9 +762,9 @@ export const getFormById = async (req, res) => {
     // Check for invite status if inviteId is provided in query
     if (req.query.inviteId) {
       const FormInvite = mongoose.model('FormInvite');
-      const invite = await FormInvite.findOne({ 
-        formId: id, 
-        inviteId: req.query.inviteId 
+      const invite = await FormInvite.findOne({
+        formId: id,
+        inviteId: req.query.inviteId
       });
 
       if (invite && invite.status === 'responded') {
@@ -772,6 +799,9 @@ export const getFormById = async (req, res) => {
       form.sectionBranching = extractBranchingRulesFromForm(form);
     }
 
+    console.log("🚨🚨 [getFormById] form.vehicleType =", form?.vehicleType);
+    console.log("🚨🚨 [getFormById] full keys =", form ? Object.keys(form) : "NO FORM");
+
     res.json({
       success: true,
       data: { form }
@@ -789,6 +819,9 @@ export const getFormById = async (req, res) => {
 export const updateForm = async (req, res) => {
   try {
     const { id } = req.params;
+    // 👇 ADD THESE TWO LINES
+    console.log('[updateForm] req.body.vehicleType =', req.body.vehicleType);
+    console.log('[updateForm] typeof =', typeof req.body.vehicleType);
 
     // Use the helper function to find form by either custom id or MongoDB _id
     const form = await findFormByIdentifier(id);
@@ -818,6 +851,21 @@ export const updateForm = async (req, res) => {
 
     // Global form handling for non-superadmin (Tenant Admin / User)
     if (form.isGlobal && req.user.role !== 'superadmin') {
+
+      if (req.body.vehicleType) {
+        const allowed = ['2W_BIKE', '3W', '2W_SCOOTER'];
+        if (allowed.includes(req.body.vehicleType)) {
+          form.vehicleType = req.body.vehicleType;
+        }
+      } else if (form.vehicleType) {
+        // Normalize legacy lowercase to enum value
+        const vt = String(form.vehicleType).toUpperCase().replace(/[\s-]+/g, '_');
+        if (vt.includes('3W')) form.vehicleType = '3W';
+        else if (vt.includes('SCOOTER')) form.vehicleType = '2W_SCOOTER';
+        else form.vehicleType = '2W_BIKE';
+      } else {
+        form.vehicleType = '2W_BIKE';
+      }
       if (!req.user.tenantId) {
         return res.status(403).json({
           success: false,
@@ -882,7 +930,10 @@ export const updateForm = async (req, res) => {
 
     // Update form
     const updateData = { ...req.body };
-    
+    if (updateData.vehicleType && !['2W_BIKE', '3W', '2W_SCOOTER'].includes(updateData.vehicleType)) {
+      delete updateData.vehicleType; // Ignore invalid values
+    }
+
     // Only superadmin can change isGlobal and sharedWithTenants
     if (req.user.role !== 'superadmin') {
       delete updateData.isGlobal;
@@ -913,15 +964,15 @@ export const updateForm = async (req, res) => {
     const normalizeQuestionTypes = (question) => {
       const typeMap = {
         // Legacy/UI type names - without spaces/slashes
-        'shorttext': 'text', 'shortint': 'text', 
-        'multiplechoice': 'radio', 
+        'shorttext': 'text', 'shortint': 'text',
+        'multiplechoice': 'radio',
         'longtext': 'paragraph', 'longinput': 'paragraph',
-        'dropdown': 'select', 'checkboxes': 'checkbox', 
+        'dropdown': 'select', 'checkboxes': 'checkbox',
         'fileupload': 'file', 'file upload': 'file',
-        
+
         // Yes/No variations
         'yesnona': 'yesNoNA', 'yesno': 'yesNoNA',
-        
+
         // Core types - pass through
         'email': 'email', 'url': 'url', 'tel': 'tel',
         'date': 'date', 'time': 'time', 'file': 'file', 'range': 'range',
@@ -930,8 +981,8 @@ export const updateForm = async (req, res) => {
         'radio-image': 'radio-image', 'radioimage': 'radio-image',
         'search-select': 'search-select', 'searchselect': 'search-select',
         'number': 'number', 'location': 'location',
-        'boolean': 'boolean', 'textarea': 'textarea', 
-        'text': 'text', 'radio': 'radio', 'paragraph': 'paragraph', 
+        'boolean': 'boolean', 'textarea': 'textarea',
+        'text': 'text', 'radio': 'radio', 'paragraph': 'paragraph',
         'select': 'select', 'checkbox': 'checkbox', 'productnpstgwbuckets': 'productNPSTGWBuckets', 'productnpstgrbuckets': 'productNPSTGRBuckets',
         'servicenpstgrbuckets': 'serviceNPSTGRBuckets',
         'service-nps-tgr-buckets': 'serviceNPSTGRBuckets',
@@ -943,14 +994,14 @@ export const updateForm = async (req, res) => {
         'hierarchicalchoice': 'custom-hierarchy',
         'hierarchical multiple choice': 'custom-hierarchy'
       };
-      
+
       if (question?.type) {
         let normalizedType = String(question.type)
           .toLowerCase()
           .trim()
           .replace(/\s+/g, ' ')
           .replace(/\s*\/\s*/g, '');
-        
+
         question.type = typeMap[normalizedType] || typeMap[normalizedType.replace(/\s/g, '')] || question.type;
       }
 
@@ -1032,8 +1083,8 @@ export const deleteForm = async (req, res) => {
     }
 
     // Check permissions
-    if (form.createdBy && req.user._id && form.createdBy.toString() !== req.user._id.toString() && 
-        req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+    if (form.createdBy && req.user._id && form.createdBy.toString() !== req.user._id.toString() &&
+      req.user.role !== 'admin' && req.user.role !== 'superadmin') {
       return res.status(403).json({
         success: false,
         message: 'Access denied. You can only delete your own forms.'
@@ -1092,8 +1143,8 @@ export const updateFormVisibility = async (req, res) => {
     }
 
     // Check permissions
-    if (form.createdBy && req.user._id && form.createdBy.toString() !== req.user._id.toString() && 
-        req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+    if (form.createdBy && req.user._id && form.createdBy.toString() !== req.user._id.toString() &&
+      req.user.role !== 'admin' && req.user.role !== 'superadmin') {
       return res.status(403).json({
         success: false,
         message: 'Access denied. You can only modify your own forms.'
@@ -1154,8 +1205,8 @@ export const updateFormLocationEnabled = async (req, res) => {
       });
     }
 
-    if (form.createdBy && req.user._id && form.createdBy.toString() !== req.user._id.toString() && 
-        req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+    if (form.createdBy && req.user._id && form.createdBy.toString() !== req.user._id.toString() &&
+      req.user.role !== 'admin' && req.user.role !== 'superadmin') {
       return res.status(403).json({
         success: false,
         message: 'Access denied. You can only modify your own forms.'
@@ -1209,7 +1260,7 @@ export const getFormLocationEnabled = async (req, res) => {
 
     // Check permissions
     if (form.createdBy && req.user._id && form.createdBy.toString() !== req.user._id.toString() &&
-        req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      req.user.role !== 'admin' && req.user.role !== 'superadmin') {
       return res.status(403).json({
         success: false,
         message: 'Access denied. You can only view your own forms.'
@@ -1257,7 +1308,7 @@ export const updateFormActiveStatus = async (req, res) => {
 
     // Check permissions
     if (form.createdBy && req.user._id && form.createdBy.toString() !== req.user._id.toString() &&
-        req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      req.user.role !== 'admin' && req.user.role !== 'superadmin') {
       return res.status(403).json({
         success: false,
         message: 'Access denied. You can only modify your own forms.'
@@ -1294,7 +1345,7 @@ export const updateFormViewType = async (req, res) => {
   try {
     const { id } = req.params;
     const { viewType } = req.body;
-    
+
     console.log(`[updateFormViewType] Attempting to update form ${id} to viewType: ${viewType}`);
 
     if (!['section-wise', 'question-wise'].includes(viewType)) {
@@ -1317,7 +1368,7 @@ export const updateFormViewType = async (req, res) => {
 
     // Check permissions
     if (form.createdBy && req.user._id && form.createdBy.toString() !== req.user._id.toString() &&
-        req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      req.user.role !== 'admin' && req.user.role !== 'superadmin') {
       return res.status(403).json({
         success: false,
         message: 'Access denied. You can only modify your own forms.'
@@ -1380,7 +1431,7 @@ export const duplicateForm = async (req, res) => {
     const duplicateData = originalForm.toObject();
     delete duplicateData._id;
     delete duplicateData.__v;
-    
+
     duplicateData.id = uuidv4();
     duplicateData.title = `${duplicateData.title} (Copy)`;
     duplicateData.isVisible = false;
@@ -1422,11 +1473,15 @@ export const duplicateForm = async (req, res) => {
 export const getFormAnalytics = async (req, res) => {
   try {
     const { id } = req.params;
-    const { period = '30d' } = req.query;
+    const {
+      period = 'all',
+      startDate,
+      endDate,
+      status,
+      locations
+    } = req.query;
 
-    // Use the helper function to find form by either custom id or MongoDB _id
     const form = await findFormByIdentifier(id);
-
     if (!form) {
       return res.status(404).json({
         success: false,
@@ -1434,67 +1489,500 @@ export const getFormAnalytics = async (req, res) => {
       });
     }
 
-    // Calculate date range
-    const now = new Date();
-    let startDate;
-    
-    switch (period) {
-      case '7d':
-        startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-        break;
-      case '30d':
-        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-        break;
-      case '90d':
-        startDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
-        break;
-      default:
-        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    // Permission / tenant check
+    if (req.user && req.user.role !== 'superadmin' && req.user.tenantId) {
+      const userTenantId = req.user.tenantId instanceof mongoose.Types.ObjectId
+        ? req.user.tenantId
+        : new mongoose.Types.ObjectId(String(req.user.tenantId));
+
+      const isOwner = form.tenantId && form.tenantId.toString() === userTenantId.toString();
+      const isShared = form.sharedWithTenants && form.sharedWithTenants.some(t => t.toString() === userTenantId.toString());
+
+      if (!isOwner && !isShared && !form.isGlobal) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied. You do not have permission to view analytics for this form.'
+        });
+      }
     }
 
-    // Get responses for analytics (exclude partial submissions)
-    const responses = await Response.find({
-      questionId: id,
-      createdAt: { $gte: startDate },
-      isSectionSubmit: { $ne: true }
-    }).sort({ createdAt: 1 });
+    const tenantIdStr = req.user?.tenantId ? String(req.user.tenantId) : (req.user?.role === 'superadmin' ? 'superadmin' : 'all');
+    const filterKeyObj = {
+      period,
+      startDate: startDate || '',
+      endDate: endDate || '',
+      status: status || '',
+      locations: locations || ''
+    };
+    const filterHash = Buffer.from(JSON.stringify(filterKeyObj)).toString('base64').substring(0, 32);
+    const cacheKey = `analytics:form:${tenantIdStr}:${id}:${filterHash}`;
 
-    // Calculate analytics
-    const totalResponses = responses.length;
-    const averageResponseTime = responses.length > 0 
-      ? responses.reduce((acc, curr, index) => {
-          if (index === 0) return 0;
-          return acc + (new Date(curr.createdAt) - new Date(responses[index - 1].createdAt));
-        }, 0) / (responses.length - 1) 
-      : 0;
+    // 1. Check in-memory cache
+    const memEntry = analyticsMemoryCache.get(cacheKey);
+    if (memEntry && (Date.now() - memEntry.timestamp < ANALYTICS_CACHE_TTL)) {
+      if (req.headers['if-none-match'] === memEntry.etag) {
+        return res.status(304).end();
+      }
+      res.setHeader('ETag', memEntry.etag);
+      res.setHeader('Cache-Control', 'public, max-age=15, must-revalidate');
+      return res.json({ success: true, data: memEntry.data });
+    }
 
-    // Group responses by day
-    const dailyResponses = responses.reduce((acc, response) => {
-      const date = new Date(response.createdAt).toISOString().split('T')[0];
-      acc[date] = (acc[date] || 0) + 1;
-      return acc;
-    }, {});
+    // 2. Check Redis cache
+    const cachedData = await redisGet(cacheKey);
+    if (cachedData && cachedData.etag && cachedData.data) {
+      analyticsMemoryCache.set(cacheKey, { ...cachedData, timestamp: Date.now() });
+      if (req.headers['if-none-match'] === cachedData.etag) {
+        return res.status(304).end();
+      }
+      res.setHeader('ETag', cachedData.etag);
+      res.setHeader('Cache-Control', 'public, max-age=15, must-revalidate');
+      return res.json({ success: true, data: cachedData.data });
+    }
 
-    // Status distribution
-    const statusDistribution = responses.reduce((acc, response) => {
-      acc[response.status] = (acc[response.status] || 0) + 1;
-      return acc;
-    }, {});
+    const questionIds = [id];
+    if (form.id) questionIds.push(form.id);
+    if (form._id) {
+      questionIds.push(form._id.toString());
+      if (mongoose.Types.ObjectId.isValid(form._id)) questionIds.push(form._id);
+    }
+
+    const baseMatch = {
+      questionId: { $in: questionIds },
+      isSectionSubmit: { $ne: true },
+      ...req.tenantFilter
+    };
+
+    if (status && status !== 'all') {
+      baseMatch.status = status;
+    }
+
+    if (startDate && endDate) {
+      baseMatch.createdAt = {
+        $gte: new Date(startDate),
+        $lte: new Date(new Date(endDate).setHours(23, 59, 59, 999))
+      };
+    } else if (startDate) {
+      baseMatch.createdAt = {
+        $gte: new Date(startDate),
+        $lte: new Date(new Date(startDate).setHours(23, 59, 59, 999))
+      };
+    } else if (period && period !== 'all') {
+      const now = new Date();
+      let periodStart;
+      if (period === '7d') periodStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      else if (period === '30d') periodStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      else if (period === '90d') periodStart = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+      else if (period === '1y') periodStart = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+      if (periodStart) baseMatch.createdAt = { $gte: periodStart };
+    }
+
+    if (locations) {
+      const locList = Array.isArray(locations) ? locations : locations.split(',').map(s => s.trim()).filter(Boolean);
+      if (locList.length > 0) {
+        baseMatch.$or = [
+          { 'submissionMetadata.location.city': { $in: locList } },
+          { 'submissionMetadata.capturedLocation.city': { $in: locList } }
+        ];
+      }
+    }
+
+    // Prepare 7-day range for trend
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+    sevenDaysAgo.setHours(0, 0, 0, 0);
+
+    const [
+      summaryAgg,
+      trendAgg,
+      locationsAgg,
+      answersAgg,
+      globalStatsRes
+    ] = await Promise.all([
+      // 1. Summary: counts by status + latest update timestamp
+      Response.aggregate([
+        { $match: baseMatch },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+            lastUpdated: { $max: "$createdAt" }
+          }
+        }
+      ]),
+
+      // 2. Trend: count per day in past 7 days
+      Response.aggregate([
+        {
+          $match: {
+            ...baseMatch,
+            createdAt: { $gte: sevenDaysAgo }
+          }
+        },
+        {
+          $group: {
+            _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+            count: { $sum: 1 }
+          }
+        },
+        { $sort: { _id: 1 } }
+      ]),
+
+      // 3. Locations: aggregated city/country counts
+      Response.aggregate([
+        {
+          $match: {
+            ...baseMatch,
+            $or: [
+              { "submissionMetadata.location.city": { $exists: true, $ne: "" } },
+              { "submissionMetadata.capturedLocation.city": { $exists: true, $ne: "" } }
+            ]
+          }
+        },
+        {
+          $project: {
+            city: { $ifNull: ["$submissionMetadata.location.city", "$submissionMetadata.capturedLocation.city"] },
+            country: { $ifNull: ["$submissionMetadata.location.country", "$submissionMetadata.capturedLocation.country"] },
+            latitude: { $ifNull: ["$submissionMetadata.location.latitude", "$submissionMetadata.capturedLocation.latitude"] },
+            longitude: { $ifNull: ["$submissionMetadata.location.longitude", "$submissionMetadata.capturedLocation.longitude"] }
+          }
+        },
+        {
+          $group: {
+            _id: { city: "$city", country: "$country" },
+            count: { $sum: 1 },
+            latitude: { $first: "$latitude" },
+            longitude: { $first: "$longitude" }
+          }
+        },
+        {
+          $project: {
+            _id: 0,
+            city: "$_id.city",
+            country: "$_id.country",
+            count: 1,
+            latitude: 1,
+            longitude: 1
+          }
+        },
+        { $sort: { count: -1 } },
+        { $limit: 100 }
+      ]),
+
+      // 4. Pre-aggregated answer counts by question (only projecting answers subdocument)
+      Response.aggregate([
+        { $match: baseMatch },
+        {
+          $project: {
+            answersArray: {
+              $objectToArray: { $ifNull: ["$answers", {}] }
+            }
+          }
+        },
+        { $unwind: "$answersArray" },
+        {
+          $project: {
+            qId: "$answersArray.k",
+            val: {
+              $cond: {
+                if: { $isArray: "$answersArray.v" },
+                then: "$answersArray.v",
+                else: ["$answersArray.v"]
+              }
+            }
+          }
+        },
+        { $unwind: "$val" },
+        {
+          $project: {
+            qId: 1,
+            strVal: {
+              $cond: {
+                if: { $eq: [{ $type: "$val" }, "object"] },
+                then: "[object]",
+                else: { $toLower: { $trim: { input: { $toString: "$val" } } } }
+              }
+            }
+          }
+        },
+        {
+          $group: {
+            _id: { qId: "$qId", val: "$strVal" },
+            count: { $sum: 1 }
+          }
+        }
+      ]),
+
+      // 5. Global form stats if form is global
+      form.isGlobal ? (async () => {
+        try {
+          const matchOrConditions = [];
+          if (form.id) matchOrConditions.push({ questionId: form.id });
+          if (form._id) {
+            matchOrConditions.push({ questionId: form._id.toString() });
+            if (mongoose.Types.ObjectId.isValid(form._id)) matchOrConditions.push({ questionId: form._id });
+          }
+          const agg = await Response.aggregate([
+            { $match: { $or: matchOrConditions, isSectionSubmit: { $ne: true } } },
+            { $group: { _id: "$tenantId", responseCount: { $sum: 1 }, lastResponse: { $max: "$createdAt" } } }
+          ]);
+          return agg.map(s => ({
+            tenantId: s._id ? String(s._id) : null,
+            responseCount: s.responseCount,
+            lastResponse: s.lastResponse
+          }));
+        } catch (e) {
+          return [];
+        }
+      })() : Promise.resolve([])
+    ]);
+
+    // Parse summary
+    let total = 0;
+    let pending = 0;
+    let verified = 0;
+    let rejected = 0;
+    let lastUpdated = null;
+
+    summaryAgg.forEach(item => {
+      const c = item.count || 0;
+      total += c;
+      if (item._id === 'verified') verified += c;
+      else if (item._id === 'rejected') rejected += c;
+      else pending += c;
+
+      if (item.lastUpdated) {
+        if (!lastUpdated || new Date(item.lastUpdated) > new Date(lastUpdated)) {
+          lastUpdated = item.lastUpdated;
+        }
+      }
+    });
+
+    // Parse trend
+    const trendMap = {};
+    trendAgg.forEach(item => {
+      trendMap[item._id] = item.count;
+    });
+
+    const last7Days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      last7Days.push(d.toISOString().split('T')[0]);
+    }
+
+    const countData = last7Days.map(date => trendMap[date] || 0);
+    const maxDayCount = Math.max(...countData, 1);
+    const percentageData = countData.map(val => Math.round((val / maxDayCount) * 100));
+    const totalLast7Days = countData.reduce((a, b) => a + b, 0);
+
+    const trend = {
+      last7Days,
+      countData,
+      percentageData,
+      totalLast7Days,
+      responseTrend: trendMap
+    };
+
+    // Build question answer counts map: Map<qId, Map<answer, count>>
+    const questionAnswerCounts = new Map();
+    const questionStats = {};
+
+    answersAgg.forEach(item => {
+      const qId = item._id.qId;
+      const val = item._id.val;
+      const count = item.count;
+
+      if (!questionAnswerCounts.has(qId)) {
+        questionAnswerCounts.set(qId, new Map());
+        questionStats[qId] = { total: 0, yes: 0, no: 0, na: 0, counts: {} };
+      }
+      const qMap = questionAnswerCounts.get(qId);
+      qMap.set(val, (qMap.get(val) || 0) + count);
+
+      const qs = questionStats[qId];
+      qs.total += count;
+      qs.counts[val] = count;
+      if (val === 'yes' || val === 'y') qs.yes += count;
+      else if (val === 'no' || val === 'n') qs.no += count;
+      else if (val === 'na' || val === 'n/a' || val === 'not applicable') qs.na += count;
+    });
+
+    // Compute Section Stats, Quality Breakdown, Overall Quality, and Quiz
+    const sectionStats = [];
+    const qualityBreakdown = {};
+    let totalYes = 0;
+    let totalNo = 0;
+    let totalNA = 0;
+    let totalQualityResponses = 0;
+
+    let totalCorrect = 0;
+    let totalWrong = 0;
+    let totalQuizQuestions = 0;
+
+    if (form.sections && Array.isArray(form.sections)) {
+      form.sections.forEach(section => {
+        const counts = { yes: 0, no: 0, na: 0, total: 0 };
+        const weightage = Number(section.weightage) || 0;
+        const sectionQualityList = [];
+
+        // Parameter grouping for quality breakdown
+        const paramGroups = new Map();
+
+        if (section.questions && Array.isArray(section.questions)) {
+          section.questions.forEach(q => {
+            if (!q || q.parentId || q.showWhen?.questionId) return;
+
+            const qMap = questionAnswerCounts.get(q.id);
+            if (qMap) {
+              if (q.type === 'yesNoNA') {
+                qMap.forEach((count, answerVal) => {
+                  if (answerVal === 'yes' || answerVal === 'y') counts.yes += count;
+                  else if (answerVal === 'no' || answerVal === 'n') counts.no += count;
+                  else if (answerVal === 'na' || answerVal === 'n/a' || answerVal === 'not applicable') counts.na += count;
+                  counts.total += count;
+                });
+              } else {
+                qMap.forEach(count => {
+                  counts.total += count;
+                });
+              }
+            }
+
+            // Quality breakdown by parameter
+            const hasRealParam = !!q.subParam1 || !!q.parameter;
+            const paramName = q.subParam1 || q.parameter || (hasRealParam ? null : (q.text ? (q.text.substring(0, 30) + (q.text.length > 30 ? '...' : '')) : null));
+
+            if (paramName && qMap) {
+              if (!paramGroups.has(paramName)) {
+                paramGroups.set(paramName, { parameterName: paramName, yes: 0, no: 0, na: 0, total: 0, isReal: hasRealParam });
+              }
+              const g = paramGroups.get(paramName);
+              qMap.forEach((count, answerVal) => {
+                g.total += count;
+                if (answerVal.includes('yes') || answerVal === 'y') g.yes += count;
+                else if (answerVal.includes('no') || answerVal === 'n') g.no += count;
+                else if (answerVal.includes('na') || answerVal.includes('n/a') || answerVal.includes('not applicable')) g.na += count;
+              });
+            }
+
+            // Quiz evaluation
+            const hasCorrect = (q.correctAnswer != null && String(q.correctAnswer).trim() !== '') ||
+                               (Array.isArray(q.correctAnswers) && q.correctAnswers.length > 0);
+            if (hasCorrect && qMap) {
+              totalQuizQuestions++;
+              const correctList = Array.isArray(q.correctAnswers) && q.correctAnswers.length > 0
+                ? q.correctAnswers.map(c => String(c).trim().toLowerCase())
+                : [String(q.correctAnswer).trim().toLowerCase()];
+
+              qMap.forEach((count, answerVal) => {
+                if (correctList.includes(answerVal)) {
+                  totalCorrect += count;
+                } else {
+                  totalWrong += count;
+                }
+              });
+            }
+          });
+        }
+
+        paramGroups.forEach(g => {
+          if (g.total > 0 && g.isReal) {
+            sectionQualityList.push({
+              parameterName: g.parameterName,
+              yes: g.yes,
+              no: g.no,
+              na: g.na,
+              total: g.total
+            });
+            totalYes += g.yes;
+            totalNo += g.no;
+            totalNA += g.na;
+            totalQualityResponses += g.total;
+          }
+        });
+
+        qualityBreakdown[section.id] = sectionQualityList;
+
+        sectionStats.push({
+          id: section.id,
+          title: section.title || 'Untitled Section',
+          yes: counts.yes,
+          no: counts.no,
+          na: counts.na,
+          total: counts.total,
+          weightage
+        });
+      });
+    }
+
+    const overallTotal = totalYes + totalNo + totalNA;
+    const overallQuality = {
+      totalYes,
+      totalNo,
+      totalNA,
+      totalResponses: totalQualityResponses,
+      percentages: {
+        yes: overallTotal > 0 ? ((totalYes / overallTotal) * 100).toFixed(1) : "0.0",
+        no: overallTotal > 0 ? ((totalNo / overallTotal) * 100).toFixed(1) : "0.0",
+        na: overallTotal > 0 ? ((totalNA / overallTotal) * 100).toFixed(1) : "0.0"
+      }
+    };
+
+    const quizAccuracy = (totalCorrect + totalWrong > 0)
+      ? ((totalCorrect / (totalCorrect + totalWrong)) * 100).toFixed(1)
+      : "0.0";
+
+    const quiz = {
+      totalCorrect,
+      totalWrong,
+      accuracy: quizAccuracy,
+      totalQuizQuestions
+    };
+
+    const summary = {
+      total,
+      pending,
+      verified,
+      rejected,
+      lastUpdated: lastUpdated || new Date().toISOString()
+    };
+
+    const responsePayload = {
+      summary,
+      trend,
+      sectionStats,
+      overallQuality,
+      quiz,
+      locations: locationsAgg,
+      qualityBreakdown,
+      questionStats,
+      globalStats: globalStatsRes || [],
+      form: {
+        id: form.id,
+        _id: form._id,
+        title: form.title,
+        isGlobal: form.isGlobal,
+        sections: form.sections || []
+      }
+    };
+
+    const etag = `W/"${form.id || form._id}-${filterHash}-${summary.total}-${summary.lastUpdated ? new Date(summary.lastUpdated).getTime() : 0}"`;
+
+    // Save to caches
+    analyticsMemoryCache.set(cacheKey, { data: responsePayload, etag, timestamp: Date.now() });
+    await redisSet(cacheKey, { data: responsePayload, etag }, 60);
+
+    res.setHeader('ETag', etag);
+    res.setHeader('Cache-Control', 'public, max-age=15, must-revalidate');
+
+    if (req.headers['if-none-match'] === etag) {
+      return res.status(304).end();
+    }
 
     res.json({
       success: true,
-      data: {
-        totalResponses,
-        averageResponseTime: Math.round(averageResponseTime / (1000 * 60)), // in minutes
-        dailyResponses,
-        statusDistribution,
-        period,
-        form: {
-          id: form.id,
-          title: form.title,
-          createdAt: form.createdAt
-        }
-      }
+      data: responsePayload
     });
 
   } catch (error) {
@@ -1503,6 +1991,88 @@ export const getFormAnalytics = async (req, res) => {
       success: false,
       message: 'Internal server error'
     });
+  }
+};
+
+export const getFormResponsesPaginated = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { page = 1, limit = 50, status, startDate, endDate, includePartial = 'false' } = req.query;
+
+    const form = await findFormByIdentifier(id);
+    if (!form) {
+      return res.status(404).json({ success: false, message: 'Form not found' });
+    }
+
+    const questionIds = [id];
+    if (form.id) questionIds.push(form.id);
+    if (form._id) {
+      questionIds.push(form._id.toString());
+      if (mongoose.Types.ObjectId.isValid(form._id)) questionIds.push(form._id);
+    }
+
+    const query = { questionId: { $in: questionIds }, ...req.tenantFilter };
+    if (includePartial !== 'true') {
+      query.isSectionSubmit = { $ne: true };
+    }
+    if (status && status !== 'all') {
+      query.status = status;
+    }
+    if (startDate && endDate) {
+      query.createdAt = {
+        $gte: new Date(startDate),
+        $lte: new Date(new Date(endDate).setHours(23, 59, 59, 999))
+      };
+    } else if (startDate) {
+      query.createdAt = {
+        $gte: new Date(startDate),
+        $lte: new Date(new Date(startDate).setHours(23, 59, 59, 999))
+      };
+    }
+
+    const pageNum = Math.max(1, parseInt(page) || 1);
+    const limitNum = Math.min(200, Math.max(1, parseInt(limit) || 50));
+
+    const [responses, total] = await Promise.all([
+      Response.find(query)
+        .populate('tenantId', 'name companyName')
+        .populate('assignedTo', 'username firstName lastName email')
+        .populate('verifiedBy', 'username firstName lastName email')
+        .sort({ createdAt: -1 })
+        .limit(limitNum)
+        .skip((pageNum - 1) * limitNum)
+        .lean(),
+      Response.countDocuments(query)
+    ]);
+
+    const formattedResponses = responses.map(responseObj => ({
+      ...responseObj,
+      answers: responseObj.answers ? (responseObj.answers instanceof Map ? Object.fromEntries(responseObj.answers) : responseObj.answers) : {},
+      responseRanks: responseObj.responseRanks ? (responseObj.responseRanks instanceof Map ? Object.fromEntries(responseObj.responseRanks) : responseObj.responseRanks) : {},
+      submissionMetadata: responseObj.submissionMetadata || null
+    }));
+
+    const pages = Math.ceil(total / limitNum) || 1;
+
+    res.json({
+      success: true,
+      data: {
+        responses: formattedResponses,
+        total,
+        page: pageNum,
+        pages,
+        limit: limitNum,
+        pagination: {
+          total,
+          page: pageNum,
+          pages,
+          limit: limitNum
+        }
+      }
+    });
+  } catch (error) {
+    console.error('getFormResponsesPaginated error:', error);
+    res.status(500).json({ success: false, message: 'Internal server error' });
   }
 };
 
@@ -1537,7 +2107,7 @@ export const createFormWithFollowUp = async (req, res) => {
 
     // Create follow-up questions for options that need them
     const followUpQuestions = [];
-    
+
     options.forEach((option, index) => {
       const config = followUpConfig[option];
       if (config && config.hasFollowUp) {
@@ -1587,7 +2157,7 @@ export const createFormWithFollowUp = async (req, res) => {
     res.status(201).json({
       success: true,
       message: 'Form with follow-up questions created successfully',
-      data: { 
+      data: {
         form,
         followUpConfig
       }
@@ -1595,14 +2165,14 @@ export const createFormWithFollowUp = async (req, res) => {
 
   } catch (error) {
     console.error('Create form with follow-up error:', error);
-    
+
     if (error.code === 11000 || error.name === 'ValidationError') {
       return res.status(400).json({
         success: false,
         message: error.message || 'Form validation error'
       });
     }
-    
+
     res.status(500).json({
       success: false,
       message: 'Internal server error'
@@ -1627,8 +2197,8 @@ export const updateFollowUpConfig = async (req, res) => {
     }
 
     // Check permissions
-    if (form.createdBy && req.user._id && form.createdBy.toString() !== req.user._id.toString() && 
-        req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+    if (form.createdBy && req.user._id && form.createdBy.toString() !== req.user._id.toString() &&
+      req.user.role !== 'admin' && req.user.role !== 'superadmin') {
       return res.status(403).json({
         success: false,
         message: 'Access denied. You can only modify your own forms.'
@@ -1645,10 +2215,10 @@ export const updateFollowUpConfig = async (req, res) => {
 
     // Update follow-up questions based on new configuration
     const updatedFollowUpQuestions = [];
-    
+
     if (form.sections.length > 0 && form.sections[0].questions.length > 0) {
       const mainQuestion = form.sections[0].questions[0];
-      
+
       if (mainQuestion.options) {
         mainQuestion.options.forEach(option => {
           const config = followUpConfig[option];
@@ -1657,7 +2227,7 @@ export const updateFollowUpConfig = async (req, res) => {
             const existingFollowUp = form.followUpQuestions.find(
               fq => fq.showWhen && fq.showWhen.value === option
             );
-            
+
             if (existingFollowUp) {
               existingFollowUp.required = config.required;
               existingFollowUp.description = `This follow-up question is ${config.required ? 'mandatory' : 'optional'} for ${option}`;
@@ -1694,7 +2264,7 @@ export const updateFollowUpConfig = async (req, res) => {
     res.json({
       success: true,
       message: 'Follow-up configuration updated successfully',
-      data: { 
+      data: {
         form,
         followUpConfig
       }
@@ -1725,16 +2295,16 @@ export const getFollowUpConfig = async (req, res) => {
     }
 
     const followUpConfig = {};
-    
+
     if (form.sections.length > 0 && form.sections[0].questions.length > 0) {
       const mainQuestion = form.sections[0].questions[0];
-      
+
       if (mainQuestion.options) {
         mainQuestion.options.forEach(option => {
           const followUpQuestion = form.followUpQuestions.find(
             fq => fq.showWhen && fq.showWhen.value === option
           );
-          
+
           followUpConfig[option] = {
             hasFollowUp: !!followUpQuestion,
             required: followUpQuestion ? followUpQuestion.required : false
@@ -1802,7 +2372,7 @@ export const linkChildForm = async (req, res) => {
 
     // Check permissions
     if (parentForm.createdBy.toString() !== req.user._id.toString() &&
-        req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      req.user.role !== 'admin' && req.user.role !== 'superadmin') {
       return res.status(403).json({
         success: false,
         message: 'Access denied. You can only modify your own forms.'
@@ -1839,7 +2409,7 @@ export const linkChildForm = async (req, res) => {
     res.json({
       success: true,
       message: 'Child form linked successfully',
-      data: { 
+      data: {
         parentForm,
         childForm: {
           formId: childForm.id,
@@ -1873,7 +2443,7 @@ export const unlinkChildForm = async (req, res) => {
 
     // Check permissions
     if (parentForm.createdBy.toString() !== req.user._id.toString() &&
-        req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      req.user.role !== 'admin' && req.user.role !== 'superadmin') {
       return res.status(403).json({
         success: false,
         message: 'Access denied. You can only modify your own forms.'
@@ -1997,7 +2567,7 @@ export const reorderChildForms = async (req, res) => {
 
     // Check permissions
     if (parentForm.createdBy.toString() !== req.user._id.toString() &&
-        req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      req.user.role !== 'admin' && req.user.role !== 'superadmin') {
       return res.status(403).json({
         success: false,
         message: 'Access denied. You can only modify your own forms.'
@@ -2117,7 +2687,7 @@ export const setSectionBranching = async (req, res) => {
 
     // Clean and validate rules - only keep rules with non-empty required fields
     const validatedRules = flatRules
-      .filter(rule => 
+      .filter(rule =>
         rule &&
         rule.questionId && String(rule.questionId).trim() !== '' &&
         rule.sectionId && String(rule.sectionId).trim() !== '' &&
@@ -2244,7 +2814,7 @@ export const getSectionBranchingPublic = async (req, res) => {
     // Check if form is visible and belongs to or is shared with correct tenant
     const isOwnedByTenant = form.tenantId && form.tenantId.toString() === tenant._id.toString();
     const isSharedWithTenant = form.sharedWithTenants && form.sharedWithTenants.some(tId => tId && tId.toString() === tenant._id.toString());
-    
+
     if (!form.isVisible || (!isOwnedByTenant && !isSharedWithTenant)) {
       return res.status(403).json({
         success: false,
@@ -2334,15 +2904,15 @@ export const importFormFromCSV = async (req, res) => {
     const normalizeQuestionTypes = (question) => {
       const typeMap = {
         // Legacy/UI type names - without spaces/slashes
-        'shorttext': 'text', 'shortint': 'text', 
-        'multiplechoice': 'radio', 
+        'shorttext': 'text', 'shortint': 'text',
+        'multiplechoice': 'radio',
         'longtext': 'paragraph', 'longinput': 'paragraph',
-        'dropdown': 'select', 'checkboxes': 'checkbox', 
+        'dropdown': 'select', 'checkboxes': 'checkbox',
         'fileupload': 'file', 'file upload': 'file',
-        
+
         // Yes/No variations
         'yesnona': 'yesNoNA', 'yesno': 'yesNoNA',
-        
+
         // Core types - pass through
         'email': 'email', 'url': 'url', 'tel': 'tel',
         'date': 'date', 'time': 'time', 'file': 'file', 'range': 'range',
@@ -2351,22 +2921,22 @@ export const importFormFromCSV = async (req, res) => {
         'radio-image': 'radio-image', 'radioimage': 'radio-image',
         'search-select': 'search-select', 'searchselect': 'search-select',
         'number': 'number', 'location': 'location',
-        'boolean': 'boolean', 'textarea': 'textarea', 
-        'text': 'text', 'radio': 'radio', 'paragraph': 'paragraph', 
+        'boolean': 'boolean', 'textarea': 'textarea',
+        'text': 'text', 'radio': 'radio', 'paragraph': 'paragraph',
         'select': 'select', 'checkbox': 'checkbox', 'productnpstgwbuckets': 'productNPSTGWBuckets', 'productnpstgrbuckets': 'productNPSTGRBuckets',
         'servicenpstgrbuckets': 'serviceNPSTGRBuckets',
         'service-nps-tgr-buckets': 'serviceNPSTGRBuckets',
         'servicenpstgwbuckets': 'serviceNPSTGWBuckets',
         'service-nps-tgw-buckets': 'serviceNPSTGWBuckets'
       };
-      
+
       if (question?.type) {
         let normalizedType = String(question.type)
           .toLowerCase()
           .trim()
           .replace(/\s+/g, ' ')
           .replace(/\s*\/\s*/g, '');
-        
+
         question.type = typeMap[normalizedType] || typeMap[normalizedType.replace(/\s/g, '')] || question.type;
       }
 
@@ -2464,7 +3034,7 @@ export const getGlobalFormStats = async (req, res) => {
   try {
     const { id } = req.params;
     console.log('[DEBUG] getGlobalFormStats - formId:', id);
-    
+
     const form = await findFormByIdentifier(id);
 
     if (!form) {
@@ -2477,9 +3047,9 @@ export const getGlobalFormStats = async (req, res) => {
 
     const formMongoId = form._id;
     const formCustomId = form.id;
-    console.log('[DEBUG] getGlobalFormStats - Form found:', { 
-      mongoId: formMongoId.toString(), 
-      customId: formCustomId 
+    console.log('[DEBUG] getGlobalFormStats - Form found:', {
+      mongoId: formMongoId.toString(),
+      customId: formCustomId
     });
 
     const matchOrConditions = [];
@@ -2534,7 +3104,7 @@ export const getGlobalFormStats = async (req, res) => {
       const tenants = await Tenant.find({ _id: { $in: tenantIdsToFetch } })
         .select('_id name companyName')
         .lean();
-      
+
       tenants.forEach(tenant => {
         const tidStr = tenant._id.toString();
         if (statsMap.has(tidStr)) {
@@ -2579,8 +3149,8 @@ export const getGlobalFormStats = async (req, res) => {
 
     res.json({
       success: true,
-      data: { 
-        stats: stats || [] 
+      data: {
+        stats: stats || []
       }
     });
   } catch (error) {
@@ -2617,7 +3187,7 @@ export const submitPublicResponse = async (req, res) => {
     // Import models
     const FormInvite = mongoose.model('FormInvite');
     const Form = mongoose.model('Form');
-    
+
     console.log("🔍 Searching for invite with:");
     console.log("  formId:", id);
     console.log("  inviteId:", inviteId);
@@ -2629,7 +3199,7 @@ export const submitPublicResponse = async (req, res) => {
     });
 
     console.log("📊 Invite found:", invite ? "YES" : "NO");
-    
+
     if (invite) {
       console.log("  Invite details:");
       console.log("    - Status:", invite.status);
@@ -2672,7 +3242,7 @@ export const submitPublicResponse = async (req, res) => {
     // Get the form
     const form = await Form.findOne({ id: id });
     console.log("📋 Form found:", form ? "YES" : "NO");
-    
+
     if (!form) {
       return res.status(404).json({
         success: false,
@@ -2751,7 +3321,7 @@ export const submitPublicResponse = async (req, res) => {
     res.json({
       success: true,
       message: 'SUCCESS',
-      data: { 
+      data: {
         responseId: response._id,
         inviteId: inviteId
       }

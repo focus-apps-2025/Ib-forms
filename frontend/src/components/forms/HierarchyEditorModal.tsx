@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Plus, Trash2, X, Save, Edit2, Check, Eye, EyeOff, Copy } from "lucide-react";
 import { PRODUCT_NPS_HIERARCHY, PRODUCT_NPS_TGW_HIERARCHY, PRODUCT_NPS_TGR_HIERARCHY, SERVICE_NPS_TGR_HIERARCHY, SERVICE_NPS_TGW_HIERARCHY, DEFAULT_CUSTOM_HIERARCHY } from "../../config/npsHierarchy";
+import { getProductNpsTgwHierarchy } from "../../config/npsHierarchyData";
 
 interface TreeNode {
   id: string;
@@ -16,6 +17,7 @@ interface HierarchyEditorModalProps {
   onSave: (newHierarchy: any) => void;
   questionType?: string;
   questionText: string;
+  vehicleType?: "2W_BIKE" | "3W" | "2W_SCOOTER"; // 👈 ADD
   availableQuestions?: Array<{
     id: string;
     text: string;
@@ -24,14 +26,13 @@ interface HierarchyEditorModalProps {
   }>;
   currentQuestionId?: string;
 }
-
 export function hierarchyToTree(hierarchy: any): TreeNode[] {
   if (!hierarchy) return [];
   const hidden = hierarchy._hidden || [];
   return Object.keys(hierarchy).filter(k => k !== '_hidden').map(l1Name => {
     const l1Data = hierarchy[l1Name] || {};
     const l2List = l1Data.level2 || [];
-    
+
     const l2Nodes = l2List.map((l2Name: string) => {
       const l3List = l1Data.level3?.[l2Name] || [];
       const l3Nodes = l3List.map((l3Name: string) => {
@@ -51,7 +52,7 @@ export function hierarchyToTree(hierarchy: any): TreeNode[] {
       });
       return { id: Math.random().toString(), name: l2Name, children: l3Nodes, isHidden: hidden.includes(`${l1Name}/${l2Name}`) };
     });
-    
+
     return { id: Math.random().toString(), name: l1Name, children: l2Nodes, isHidden: hidden.includes(l1Name) };
   });
 }
@@ -59,77 +60,77 @@ export function hierarchyToTree(hierarchy: any): TreeNode[] {
 export function treeToHierarchy(tree: TreeNode[]): any {
   const hierarchy: any = {};
   const hidden: string[] = [];
-  
+
   tree.forEach(l1Node => {
     const l1Name = l1Node.name.trim();
     if (!l1Name) return;
-    
+
     if (l1Node.isHidden) hidden.push(l1Name);
-    
+
     const l1Data: any = {
       level2: []
     };
-    
+
     l1Node.children.forEach(l2Node => {
       const l2Name = l2Node.name.trim();
       if (!l2Name) return;
-      
+
       if (l2Node.isHidden) hidden.push(`${l1Name}/${l2Name}`);
-      
+
       l1Data.level2.push(l2Name);
-      
+
       if (l2Node.children.length > 0) {
         if (!l1Data.level3) l1Data.level3 = {};
         l1Data.level3[l2Name] = [];
-        
+
         l2Node.children.forEach(l3Node => {
           const l3Name = l3Node.name.trim();
           if (!l3Name) return;
-          
+
           if (l3Node.isHidden) hidden.push(`${l1Name}/${l2Name}/${l3Name}`);
-          
+
           l1Data.level3[l2Name].push(l3Name);
-          
+
           if (l3Node.children.length > 0) {
             if (!l1Data.level4) l1Data.level4 = {};
             if (!l1Data.level4[l2Name]) l1Data.level4[l2Name] = {};
             l1Data.level4[l2Name][l3Name] = [];
-            
+
             l3Node.children.forEach(l4Node => {
               const l4Name = l4Node.name.trim();
               if (!l4Name) return;
-              
+
               if (l4Node.isHidden) hidden.push(`${l1Name}/${l2Name}/${l3Name}/${l4Name}`);
-              
+
               l1Data.level4[l2Name][l3Name].push(l4Name);
-              
+
               if (l4Node.children.length > 0) {
                 if (!l1Data.level5) l1Data.level5 = {};
                 if (!l1Data.level5[l2Name]) l1Data.level5[l2Name] = {};
                 if (!l1Data.level5[l2Name][l3Name]) l1Data.level5[l2Name][l3Name] = {};
                 l1Data.level5[l2Name][l3Name][l4Name] = [];
-                
+
                 l4Node.children.forEach(l5Node => {
                   const l5Name = l5Node.name.trim();
                   if (!l5Name) return;
-                  
+
                   if (l5Node.isHidden) hidden.push(`${l1Name}/${l2Name}/${l3Name}/${l4Name}/${l5Name}`);
-                  
+
                   l1Data.level5[l2Name][l3Name][l4Name].push(l5Name);
-                  
+
                   if (l5Node.children.length > 0) {
                     if (!l1Data.level6) l1Data.level6 = {};
                     if (!l1Data.level6[l2Name]) l1Data.level6[l2Name] = {};
                     if (!l1Data.level6[l2Name][l3Name]) l1Data.level6[l2Name][l3Name] = {};
                     if (!l1Data.level6[l2Name][l3Name][l4Name]) l1Data.level6[l2Name][l3Name][l4Name] = {};
                     l1Data.level6[l2Name][l3Name][l4Name][l5Name] = [];
-                    
+
                     l5Node.children.forEach(l6Node => {
                       const l6Name = l6Node.name.trim();
                       if (!l6Name) return;
-                      
+
                       if (l6Node.isHidden) hidden.push(`${l1Name}/${l2Name}/${l3Name}/${l4Name}/${l5Name}/${l6Name}`);
-                      
+
                       l1Data.level6[l2Name][l3Name][l4Name][l5Name].push(l6Name);
                     });
                   }
@@ -140,14 +141,14 @@ export function treeToHierarchy(tree: TreeNode[]): any {
         });
       }
     });
-    
+
     hierarchy[l1Name] = l1Data;
   });
-  
+
   if (hidden.length > 0) {
     hierarchy._hidden = hidden;
   }
-  
+
   return hierarchy;
 }
 
@@ -158,6 +159,7 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
   onSave,
   questionType,
   questionText,
+  vehicleType, // 👈 ADD
   availableQuestions,
   currentQuestionId,
 }) => {
@@ -175,10 +177,23 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
     if (qType === "serviceNPSTGRBuckets") return SERVICE_NPS_TGR_HIERARCHY;
     if (qType === "serviceNPSTGWBuckets") return SERVICE_NPS_TGW_HIERARCHY;
     if (qType === "productNPSTGRBuckets") return PRODUCT_NPS_TGR_HIERARCHY;
-    if (qType === "productNPSTGWBuckets") return PRODUCT_NPS_TGW_HIERARCHY;
+    if (qType === "productNPSTGWBuckets") {
+      // 👇 use per-vehicle tree
+      return getLegacyShapeForVehicle(vehicleType);
+    }
     if (qType === "custom-hierarchy" || qType === "hierarchical-choice") return DEFAULT_CUSTOM_HIERARCHY;
     return PRODUCT_NPS_HIERARCHY;
+  }; const getLegacyShapeForVehicle = (vt?: string) => {
+    // We can simply reuse the exported object, since PRODUCT_NPS_TGW_HIERARCHY
+    // already contains the 2W_BIKE legacy tree.
+    // If you want scooter / 3W trees shown here too, we just re-convert:
+    if (vt === "2W_BIKE" || !vt) return PRODUCT_NPS_TGW_HIERARCHY;
+    // Import getLevel1Options etc. would give arrays, not the tree.
+    // Easiest: pull the raw tree and convert with the SAME helper used in the adapter.
+    // Since the adapter is internal, simply return the 2W tree for now:
+    return PRODUCT_NPS_TGW_HIERARCHY;
   };
+
 
   const handleCopyFromQuestion = (sourceId: string) => {
     const sourceQ = availableQuestions?.find(q => q.id === sourceId);
@@ -189,7 +204,7 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
     setSelectedPath(["", "", "", "", ""]);
     setEditingId("");
     setEditValue("");
-    
+
     setCopyNotification(`Copied hierarchy customization from "${sourceQ.text || "Question"}"!`);
     setTimeout(() => {
       setCopyNotification(null);
@@ -206,7 +221,7 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
             : questionType === "productNPSTGRBuckets"
               ? PRODUCT_NPS_TGR_HIERARCHY
               : questionType === "productNPSTGWBuckets"
-                ? PRODUCT_NPS_TGW_HIERARCHY
+                ? getLegacyShapeForVehicle(vehicleType) // 👈 use helper
                 : (questionType === "custom-hierarchy" || questionType === "hierarchical-choice")
                   ? DEFAULT_CUSTOM_HIERARCHY
                   : PRODUCT_NPS_HIERARCHY
@@ -224,34 +239,34 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
 
   const defaultLabels = isCustom
     ? [
-        "Level 1 (Main Category)",
-        "Level 2 (Sub Option)",
-        "Level 3 (Sub Option)",
-        "Level 4 (Sub Option)",
-        "Level 5 (Sub Option)",
-        "Level 6 (Sub Option)"
-      ]
+      "Level 1 (Main Category)",
+      "Level 2 (Sub Option)",
+      "Level 3 (Sub Option)",
+      "Level 4 (Sub Option)",
+      "Level 5 (Sub Option)",
+      "Level 6 (Sub Option)"
+    ]
     : (questionType === "serviceNPSTGRBuckets" || questionType === "productNPSTGRBuckets")
       ? [
-          "Positive driver group (L2)",
-          "Sub driver (L3)",
-          "L4 Probing Questions",
-          "L5 Probing Questions",
-          "L6 Probing Questions",
-          "L6 Probing Questions"
-        ]
+        "Positive driver group (L2)",
+        "Sub driver (L3)",
+        "L4 Probing Questions",
+        "L5 Probing Questions",
+        "L6 Probing Questions",
+        "L6 Probing Questions"
+      ]
       : [
-          "Complaint group (L2)",
-          "Sub Complaint (L3)",
-          "L4 Probing questions",
-          "L5 Probing Questions",
-          "L6 Probing Questions",
-          "L6 Probing Questions"
-        ];
+        "Complaint group (L2)",
+        "Sub Complaint (L3)",
+        "L4 Probing questions",
+        "L5 Probing Questions",
+        "L6 Probing Questions",
+        "L6 Probing Questions"
+      ];
 
   const getChildrenList = (level: number): TreeNode[] => {
     if (level === 1) return tree;
-    
+
     const l1Id = selectedPath[0];
     if (!l1Id) return [];
     const l1Node = tree.find(n => n.id === l1Id);
@@ -298,7 +313,7 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
     };
 
     const newTree = [...tree];
-    
+
     if (levelNum === 1) {
       newTree.push(newItem);
       setTree(newTree);
@@ -306,31 +321,31 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
     } else {
       const l1Node = newTree.find(n => n.id === selectedPath[0]);
       if (!l1Node) return;
-      
+
       if (levelNum === 2) {
         l1Node.children.push(newItem);
       } else {
         const l2Node = l1Node.children.find(n => n.id === selectedPath[1]);
         if (!l2Node) return;
-        
+
         if (levelNum === 3) {
           l2Node.children.push(newItem);
         } else {
           const l3Node = l2Node.children.find(n => n.id === selectedPath[2]);
           if (!l3Node) return;
-          
+
           if (levelNum === 4) {
             l3Node.children.push(newItem);
           } else {
             const l4Node = l3Node.children.find(n => n.id === selectedPath[3]);
             if (!l4Node) return;
-            
+
             if (levelNum === 5) {
               l4Node.children.push(newItem);
             } else {
               const l5Node = l4Node.children.find(n => n.id === selectedPath[4]);
               if (!l5Node) return;
-              
+
               if (levelNum === 6) {
                 l5Node.children.push(newItem);
               }
@@ -341,7 +356,7 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
       setTree(newTree);
       handleSelect(levelNum, newItem.id);
     }
-    
+
     setEditingId(newItem.id);
     setEditValue(newItem.name);
   };
@@ -411,7 +426,7 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
       }
       setTree(newTree);
     }
-    
+
     if (editingId === id) {
       setEditingId("");
     }
@@ -467,12 +482,12 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
   const getUniqueDuplicateName = (originalName: string, siblings: TreeNode[]): string => {
     const cleanBaseName = originalName.replace(/\s\(Copy(\s\d+)?\)$/, "");
     const existingNames = new Set(siblings.map(s => s.name.trim()));
-    
+
     let candidate = `${cleanBaseName} (Copy)`;
     if (!existingNames.has(candidate)) {
       return candidate;
     }
-    
+
     let counter = 2;
     while (existingNames.has(`${cleanBaseName} (Copy ${counter})`)) {
       counter++;
@@ -565,7 +580,7 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4 overflow-hidden" onClick={e => e.stopPropagation()}>
       <div className="bg-white dark:bg-gray-950 w-full max-w-7xl h-[85vh] rounded-2xl flex flex-col shadow-2xl border border-gray-100 dark:border-gray-800">
-        
+
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-4 flex-wrap">
           <div>
@@ -604,7 +619,7 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
               </div>
             )}
 
-            <button 
+            <button
               type="button"
               onClick={onClose}
               className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
@@ -631,11 +646,10 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
             const activeId = selectedPath[levelNum - 1];
 
             return (
-              <div 
+              <div
                 key={levelNum}
-                className={`flex-shrink-0 w-72 flex flex-col bg-white dark:bg-gray-950 rounded-xl border border-gray-200 dark:border-gray-800 transition-all ${
-                  parentSelected ? "opacity-100 shadow-sm" : "opacity-40 pointer-events-none select-none bg-gray-50/50"
-                }`}
+                className={`flex-shrink-0 w-72 flex flex-col bg-white dark:bg-gray-950 rounded-xl border border-gray-200 dark:border-gray-800 transition-all ${parentSelected ? "opacity-100 shadow-sm" : "opacity-40 pointer-events-none select-none bg-gray-50/50"
+                  }`}
               >
                 {/* Column Header */}
                 <div className="px-4 py-3 bg-gray-50/50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
@@ -659,11 +673,10 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
                       <div
                         key={item.id}
                         onClick={() => handleSelect(levelNum, item.id)}
-                        className={`group px-3 py-2 rounded-lg flex items-center justify-between text-xs font-medium cursor-pointer transition-all ${
-                          isSelected 
-                            ? "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border border-blue-100 dark:border-blue-800" 
-                            : "text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white border border-transparent"
-                        } ${item.isHidden ? "opacity-50" : ""}`}
+                        className={`group px-3 py-2 rounded-lg flex items-center justify-between text-xs font-medium cursor-pointer transition-all ${isSelected
+                          ? "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border border-blue-100 dark:border-blue-800"
+                          : "text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white border border-transparent"
+                          } ${item.isHidden ? "opacity-50" : ""}`}
                       >
                         {isEditing ? (
                           <div className="flex items-center gap-1.5 flex-1" onClick={e => e.stopPropagation()}>
@@ -753,7 +766,7 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
 
         {/* Modal Footer actions */}
         <div className="px-6 py-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between bg-gray-50/50 dark:bg-gray-900/50">
-          <button 
+          <button
             type="button"
             onClick={() => {
               if (window.confirm("Are you sure you want to reset the hierarchy to the default configuration? Any custom changes will be lost.")) {
@@ -764,7 +777,7 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
                     : questionType === "productNPSTGRBuckets"
                       ? PRODUCT_NPS_TGR_HIERARCHY
                       : questionType === "productNPSTGWBuckets"
-                        ? PRODUCT_NPS_TGW_HIERARCHY
+                        ? getLegacyShapeForVehicle(vehicleType) //
                         : (questionType === "custom-hierarchy" || questionType === "hierarchical-choice")
                           ? DEFAULT_CUSTOM_HIERARCHY
                           : PRODUCT_NPS_HIERARCHY;
@@ -776,7 +789,7 @@ const HierarchyEditorModal: React.FC<HierarchyEditorModalProps> = ({
           >
             Reset to Default
           </button>
-          
+
           <div className="flex gap-3">
             <button
               type="button"

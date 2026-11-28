@@ -11,19 +11,18 @@ const API_BASE_URL = (() => {
     hostname.startsWith("10.") ||
     hostname.startsWith("172.");
 
-  if (isLocal) return "http://localhost:5000/api";
+  if (isLocal) return "http://127.0.0.1:5000/api";
 
   if (hostname.includes("s3-website") || hostname.includes("amazonaws.com")) {
     return "http://15.252.76.16:5000/api";
   }
 
-  if (hostname.includes("focusformsresponses.netlify.app") || hostname.includes("onrender.com")) {
+  if (hostname.includes("focusformsnew.netlify.app") || hostname.includes("onrender.com")) {
     return "https://focusforms-1.onrender.com/api";
   }
 
   return "https://formsapi.focusengineeringapp.com/api";
 })();
-
 
 interface ApiResponse<T> {
   success: boolean;
@@ -31,9 +30,14 @@ interface ApiResponse<T> {
   data?: T;
   errors?: string[];
 }
+0.0;
 
 class ApiError extends Error {
-  constructor(public status: number, public response: any, message?: string) {
+  constructor(
+    public status: number,
+    public response: any,
+    message?: string,
+  ) {
     super(message || "API Error");
     this.name = "ApiError";
   }
@@ -42,6 +46,13 @@ class ApiError extends Error {
 class ApiClient {
   private baseUrl: string;
   private token: string | null = null;
+
+  // Cache Engine Properties
+  private pendingRequests = new Map<string, Promise<any>>();
+  private cache = new Map<string, { data: any; timestamp: number }>();
+  private readonly CACHE_DURATION = 10000; // 10 seconds
+  private formDefinitionCache = new Map<string, { form: any; timestamp: number }>();
+  private readonly FORM_CACHE_TTL = 10 * 60 * 1000; // 10 minutes cache for form structure
 
   constructor(baseUrl: string = API_BASE_URL) {
     this.baseUrl = baseUrl;
@@ -60,62 +71,100 @@ class ApiClient {
 
   private async request<T>(
     endpoint: string,
-    options: RequestInit = {}
+    options: RequestInit = {},
   ): Promise<T> {
-    const url = `${this.baseUrl}${endpoint}`;
+    const isGetRequest = !options.method || options.method.toUpperCase() === "GET";
+    const cacheKey = isGetRequest ? endpoint : null;
 
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      ...(options.headers as Record<string, string>),
-    };
-
-    if (this.token) {
-      headers.Authorization = `Bearer ${this.token}`;
+    // Clear cache on mutations (POST, PUT, DELETE) to ensure data consistency
+    if (!isGetRequest) {
+      this.cache.clear();
     }
 
-    const config: RequestInit = {
-      ...options,
-      headers,
-    };
-
-    try {
-      const response = await fetch(url, config);
-      const data: ApiResponse<T> = await response.json();
-
-      if (!response.ok) {
-        // Enhanced error message for validation errors
-        let errorMessage = data.message || "Request failed";
-        if (data.errors && Array.isArray(data.errors)) {
-          const errorDetails = data.errors
-            .map((err: any) =>
-              typeof err === "string" ? err : `${err.field}: ${err.message}`
-            )
-            .join(", ");
-          errorMessage = `${errorMessage}: ${errorDetails}`;
-        }
-        throw new ApiError(response.status, data, errorMessage);
+    if (cacheKey) {
+      const cached = this.cache.get(cacheKey);
+      if (cached && Date.now() - cached.timestamp < this.CACHE_DURATION) {
+        return cached.data as T;
       }
-
-      if (!data.success) {
-        let errorMessage = data.message || "Request failed";
-        if (data.errors && Array.isArray(data.errors)) {
-          const errorDetails = data.errors
-            .map((err: any) =>
-              typeof err === "string" ? err : `${err.field}: ${err.message}`
-            )
-            .join(", ");
-          errorMessage = `${errorMessage}: ${errorDetails}`;
-        }
-        throw new ApiError(response.status, data, errorMessage);
+      if (this.pendingRequests.has(cacheKey)) {
+        return this.pendingRequests.get(cacheKey) as Promise<T>;
       }
-
-      return data.data as T;
-    } catch (error) {
-      if (error instanceof ApiError) {
-        throw error;
-      }
-      throw new ApiError(500, null, "Network error or server unavailable");
     }
+
+    const requestPromise = (async () => {
+      const url = `${this.baseUrl}${endpoint}`;
+
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        ...(options.headers as Record<string, string>),
+      };
+
+      if (this.token) {
+        headers.Authorization = `Bearer ${this.token}`;
+      }
+
+      const config: RequestInit = {
+        ...options,
+        headers,
+      };
+
+      try {
+        const response = await fetch(url, config);
+        const data: ApiResponse<T> = await response.json();
+
+        if (!response.ok) {
+          // Enhanced error message for validation errors
+          let errorMessage = data.message || "Request failed";
+          if (data.errors && Array.isArray(data.errors)) {
+            const errorDetails = data.errors
+              .map((err: any) =>
+                typeof err === "string" ? err : `${err.field}: ${err.message}`,
+              )
+              .join(", ");
+            errorMessage = `${errorMessage}: ${errorDetails}`;
+          }
+          throw new ApiError(response.status, data, errorMessage);
+        }
+
+        if (!data.success) {
+          let errorMessage = data.message || "Request failed";
+          if (data.errors && Array.isArray(data.errors)) {
+            const errorDetails = data.errors
+              .map((err: any) =>
+                typeof err === "string" ? err : `${err.field}: ${err.message}`,
+              )
+              .join(", ");
+            errorMessage = `${errorMessage}: ${errorDetails}`;
+          }
+          throw new ApiError(response.status, data, errorMessage);
+        }
+
+        if (cacheKey) {
+          this.cache.set(cacheKey, { data: data.data, timestamp: Date.now() });
+        }
+
+        return (data.data !== undefined ? data.data : data) as T;
+      } catch (error) {
+        if (
+          error instanceof ApiError ||
+          (error instanceof DOMException && error.name === "AbortError") ||
+          (error as any)?.name === "AbortError"
+        ) {
+          throw error;
+        }
+        throw new ApiError(500, null, "Network error or server unavailable");
+      } finally {
+        if (cacheKey) {
+          this.pendingRequests.delete(cacheKey);
+        }
+      }
+    })();
+
+    if (cacheKey) {
+      this.pendingRequests.set(cacheKey, requestPromise);
+    }
+
+    return requestPromise;
   }
 
   private ensureAbsoluteFileUrl(value: string) {
@@ -149,7 +198,7 @@ class ApiClient {
       {
         method: "POST",
         body: JSON.stringify(credentials),
-      }
+      },
     );
 
     this.setToken(data.token);
@@ -175,8 +224,33 @@ class ApiClient {
   }
 
   // Users
-  async getUsers() {
-    return this.request<{ users: any[]; total: number }>("/users");
+  async getUsers(params?: {
+    role?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const query = new URLSearchParams();
+
+    if (params?.role) {
+      query.set("role", params.role);
+    }
+
+    if (params?.search) {
+      query.set("search", params.search);
+    }
+
+    if (typeof params?.page === "number") {
+      query.set("page", params.page.toString());
+    }
+
+    if (typeof params?.limit === "number") {
+      query.set("limit", params.limit.toString());
+    }
+
+    const endpoint = `/users${query.toString() ? `?${query.toString()}` : ""}`;
+
+    return this.request<{ users: any[]; pagination: any }>(endpoint);
   }
 
   async createUser(userData: any) {
@@ -207,7 +281,7 @@ class ApiClient {
   }
 
   // Forms
-  async getForms(params?: { isGlobal?: boolean; search?: string; skipCounts?: boolean }) {
+  async getForms(params?: { isGlobal?: boolean; search?: string; skipCounts?: boolean; summaryOnly?: boolean }) {
     const query = new URLSearchParams();
     if (params?.isGlobal !== undefined) {
       query.set("isGlobal", params.isGlobal.toString());
@@ -217,6 +291,9 @@ class ApiClient {
     }
     if (params?.skipCounts) {
       query.set("skipCounts", "true");
+    }
+    if (params?.summaryOnly) {
+      query.set("summaryOnly", "true");
     }
     const endpoint = `/forms${query.toString() ? `?${query.toString()}` : ""}`;
     return this.request<{ forms: any[] }>(endpoint);
@@ -229,23 +306,76 @@ class ApiClient {
     return this.request<{ forms: any[] }>(endpoint);
   }
 
-  async getForm(id: string) {
-    return this.request<{ form: any }>(`/forms/${id}`);
-  }
+  async getForm(
+    id: string,
+    options?: { signal?: AbortSignal; forceRefresh?: boolean; onRevalidate?: (form: any) => void }
+  ) {
+    const sessionKey = `focusforms_form_${id}`;
 
-  async getFormById(id: string) {
-    return this.request<{ form: any }>(`/forms/${id}`);
-  }
+    if (!options?.forceRefresh) {
+      // 1. In-memory cache check
+      const mem = this.formDefinitionCache.get(id);
+      if (mem && Date.now() - mem.timestamp < this.FORM_CACHE_TTL) {
+        return { form: mem.form };
+      }
 
-  async getPublicForm(id: string, tenantSlug?: string, inviteId?: string | null) {
-    let endpoint = tenantSlug
-      ? `/forms/${id}/public/${tenantSlug}`
-      : `/forms/${id}/public`;
-    
-    if (inviteId) {
-      endpoint += `?inviteId=${inviteId}`;
+      // 2. SessionStorage cache check
+      try {
+        const item = sessionStorage.getItem(sessionKey);
+        if (item) {
+          const parsed = JSON.parse(item);
+          if (parsed && Date.now() - parsed.timestamp < this.FORM_CACHE_TTL) {
+            this.formDefinitionCache.set(id, parsed);
+            // SWR background revalidate
+            if (options?.onRevalidate) {
+              this.request<{ form: any }>(`/forms/${id}`, { signal: options?.signal })
+                .then((res) => {
+                  if (res?.form) {
+                    const fresh = { form: res.form, timestamp: Date.now() };
+                    this.formDefinitionCache.set(id, fresh);
+                    try {
+                      sessionStorage.setItem(sessionKey, JSON.stringify(fresh));
+                    } catch (e) { }
+                    options.onRevalidate!(res.form);
+                  }
+                })
+                .catch(() => { });
+            }
+            return { form: parsed.form };
+          }
+        }
+      } catch (e) { }
     }
-    
+
+    const res = await this.request<{ form: any }>(`/forms/${id}`, { signal: options?.signal });
+    if (res?.form) {
+      const entry = { form: res.form, timestamp: Date.now() };
+      this.formDefinitionCache.set(id, entry);
+      try {
+        sessionStorage.setItem(sessionKey, JSON.stringify(entry));
+      } catch (e) { }
+    }
+    return res;
+  }
+
+  async getFormById(
+    id: string,
+    options?: { signal?: AbortSignal; forceRefresh?: boolean; onRevalidate?: (form: any) => void }
+  ) {
+    return this.getForm(id, options);
+  }
+
+  async getPublicForm(id: string, tenantSlug?: string) {
+    // IMPORTANT: tenantSlug is REQUIRED for public access
+    if (!tenantSlug) {
+      // You need to get the tenantSlug from somewhere
+      // Maybe from the URL params or a default value
+      console.error("tenantSlug is required for public form access");
+      throw new Error("tenantSlug is required");
+    }
+
+    // This matches your backend route exactly: /forms/:id/public/:tenantSlug
+    const endpoint = `/forms/${id}/public/${tenantSlug}`;
     const url = `${this.baseUrl}${endpoint}`;
 
     const response = await fetch(url);
@@ -261,7 +391,32 @@ class ApiClient {
 
     return data.data;
   }
+  async submitPublicResponse(
+    formId: string,
+    data: { inviteId: string; answers: any; location?: any },
+  ) {
+    const url = `${this.baseUrl}/forms/${formId}/public/submit`;
 
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new ApiError(
+        response.status,
+        result,
+        result.message || "Submission failed",
+      );
+    }
+
+    return result.data;
+  }
   async createForm(formData: any) {
     return this.request<{ form: any }>("/forms", {
       method: "POST",
@@ -289,6 +444,27 @@ class ApiClient {
     });
   }
 
+  async updateFormLocationEnabled(id: string, locationEnabled: boolean) {
+    return this.request(`/forms/${id}/location`, {
+      method: "PATCH",
+      body: JSON.stringify({ locationEnabled }),
+    });
+  }
+
+  async updateFormActiveStatus(id: string, isActive: boolean) {
+    return this.request(`/forms/${id}/active`, {
+      method: "PATCH",
+      body: JSON.stringify({ isActive }),
+    });
+  }
+
+  async updateFormViewType(id: string, viewType: "section-wise" | "question-wise") {
+    return this.request(`/forms/${id}/view-type`, {
+      method: "PATCH",
+      body: JSON.stringify({ viewType }),
+    });
+  }
+
   async duplicateForm(id: string) {
     return this.request<{ form: any }>(`/forms/${id}/duplicate`, {
       method: "POST",
@@ -302,7 +478,7 @@ class ApiClient {
       {
         method: "POST",
         body: JSON.stringify({ childFormId }),
-      }
+      },
     );
   }
 
@@ -330,12 +506,39 @@ class ApiClient {
   // Responses
   async getResponses() {
     return this.request<{ responses: any[]; pagination?: any }>(
-      "/responses?limit=1000"
+      "/responses?limit=1000",
     );
   }
 
-  async getFormResponses(formId: string) {
-    return this.request<{ responses: any[] }>(`/responses/form/${formId}`);
+  async getFormResponses(
+    formId: string,
+    options?: {
+      analytics?: boolean;
+      page?: number;
+      limit?: number;
+      filters?: Record<string, any>;
+      signal?: AbortSignal;
+    }
+  ) {
+    const params = new URLSearchParams();
+    if (options?.analytics) params.set("analytics", "true");
+    if (options?.page) params.set("page", String(options.page));
+    if (options?.limit) params.set("limit", String(options.limit));
+    if (options?.filters) {
+      Object.entries(options.filters).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") {
+          params.set(k, typeof v === "object" ? JSON.stringify(v) : String(v));
+        }
+      });
+    }
+    const query = params.toString() ? `?${params.toString()}` : "";
+    return this.request<{
+      responses: any[];
+      total?: number;
+      page?: number;
+      pages?: number;
+      pagination?: any;
+    }>(`/responses/form/${formId}${query}`, { signal: options?.signal });
   }
 
   async getResponse(id: string) {
@@ -349,19 +552,46 @@ class ApiClient {
     });
   }
 
-  async submitResponse(formId: string, tenantSlug: string, responseData: any) {
-    const endpoint = tenantSlug
-      ? `/responses/${tenantSlug}/forms/${formId}/responses` // Try this pattern
-      : `/responses`; // Or this for public forms
-
-    console.log("[API] Submitting to:", endpoint);
-
-    return this.request<{ response: any }>(endpoint, {
+  async batchImportResponses(batchData: any) {
+    return this.request<any>("/responses/batch/import", {
       method: "POST",
-      body: JSON.stringify({
-        ...responseData,
-        questionId: formId,
-      }),
+      body: JSON.stringify(batchData),
+    });
+  }
+
+  async processImages(answers: any, submissionId?: string) {
+    return this.request<any>("/responses/process-images", {
+      method: "POST",
+      body: JSON.stringify({ answers, submissionId }),
+    });
+  }
+
+  async convertImageUrl(imageUrl: string) {
+    return this.request<{ cloudinaryUrl: string }>("/responses/convert-image", {
+      method: "POST",
+      body: JSON.stringify({ imageUrl }),
+    });
+  }
+
+  async submitResponse(formId: string, tenantSlugOrData: any, responseData?: any) {
+    let tenantSlug = '';
+    let data = responseData;
+
+    if (typeof responseData !== 'undefined') {
+      tenantSlug = tenantSlugOrData;
+    } else {
+      data = tenantSlugOrData;
+    }
+
+    const url = tenantSlug
+      ? `/responses/${tenantSlug}/forms/${formId}/responses`
+      : `/responses`;
+
+    const body = tenantSlug ? data : { ...data, questionId: formId };
+
+    return this.request<{ response: any }>(url, {
+      method: "POST",
+      body: JSON.stringify(body),
     });
   }
 
@@ -396,7 +626,7 @@ class ApiClient {
       `${this.baseUrl}/responses/form/${formId}/export?format=${format}`,
       {
         headers,
-      }
+      },
     );
 
     if (!response.ok) {
@@ -412,18 +642,17 @@ class ApiClient {
     answer: any,
     tenantSlug?: string
   ) {
-    const endpoint = tenantSlug
+    let endpoint = tenantSlug
       ? `/responses/${tenantSlug}/forms/${formId}/suggestions`
       : `/responses/suggestions`;
 
     const url = new URL(`${this.baseUrl}${endpoint}`);
-    
     url.searchParams.append("formId", formId);
     url.searchParams.append("questionId", questionId);
     url.searchParams.append("answer", String(answer));
 
     return this.request<{ suggestedAnswers: Record<string, any> | null }>(
-      `${endpoint}${url.search}`
+      `${endpoint}${url.search}`,
     );
   }
 
@@ -432,12 +661,85 @@ class ApiClient {
     return this.request<any>("/analytics/dashboard");
   }
 
-  async getFormAnalytics(formId: string) {
-    return this.request<any>(`/analytics/form/${formId}`);
-  }
-
-  async getUserAnalytics() {
-    return this.request<any>("/analytics/users");
+  async getFormAnalytics(
+    formId: string,
+    filters?: Record<string, any>,
+    options?: { signal?: AbortSignal; forceRefresh?: boolean }
+  ) {
+    const params = new URLSearchParams();
+    if (filters) {
+      Object.entries(filters).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") {
+          params.set(k, typeof v === "object" ? JSON.stringify(v) : String(v));
+        }
+      });
+    }
+    const query = params.toString() ? `?${params.toString()}` : "";
+    return this.request<{
+      summary: {
+        total: number;
+        pending: number;
+        verified: number;
+        rejected: number;
+        lastUpdated: string;
+      };
+      trend: {
+        last7Days: string[];
+        countData: number[];
+        percentageData: number[];
+        totalLast7Days: number;
+        responseTrend: Record<string, number>;
+      };
+      sectionStats: Array<{
+        id: string;
+        title: string;
+        yes: number;
+        no: number;
+        na: number;
+        total: number;
+        weightage: number;
+      }>;
+      overallQuality: {
+        totalYes: number;
+        totalNo: number;
+        totalNA: number;
+        totalResponses: number;
+        percentages: {
+          yes: string;
+          no: string;
+          na: string;
+        };
+      };
+      quiz: {
+        totalCorrect: number;
+        totalWrong: number;
+        accuracy: string;
+        totalQuizQuestions: number;
+      };
+      locations: Array<{
+        city: string;
+        country: string;
+        count: number;
+        latitude: number;
+        longitude: number;
+      }>;
+      qualityBreakdown: Record<string, Array<{
+        parameterName: string;
+        yes: number;
+        no: number;
+        na: number;
+        total: number;
+      }>>;
+      questionStats: Record<string, {
+        total: number;
+        yes: number;
+        no: number;
+        na: number;
+        counts: Record<string, number>;
+      }>;
+      globalStats?: any[];
+      form: any;
+    }>(`/forms/${formId}/analytics${query}`, { signal: options?.signal });
   }
 
   // Rank tracking
@@ -463,6 +765,15 @@ class ApiClient {
 
     return this.request<{ rank: number }>(`${endpoint}?${queryParams.toString()}`);
   }
+
+  async getGlobalFormStats(formId: string) {
+    return this.request<{ stats: any[] }>(`/forms/${formId}/global-stats`);
+  }
+
+  async getUserAnalytics() {
+    return this.request<any>("/analytics/users");
+  }
+
 
   async getQuestionPreviousAnswers(
     formId: string,
@@ -519,7 +830,7 @@ class ApiClient {
 
   async getUsersByRole(roleId: string) {
     return this.request<{ users: any[]; role: any; pagination: any }>(
-      `/roles/${roleId}/users`
+      `/roles/${roleId}/users`,
     );
   }
 
@@ -534,7 +845,7 @@ class ApiClient {
       total: number;
       timeRemaining?: number;
       speed?: number;
-    }) => void
+    }) => void,
   ) {
     // Validate file size (10MB limit)
     const maxSize = 10 * 1024 * 1024; // 10MB
@@ -542,89 +853,146 @@ class ApiClient {
       throw new ApiError(
         400,
         null,
-        `File size (${(file.size / 1024 / 1024).toFixed(
-          2
-        )}MB) exceeds maximum limit of 10MB`
+        `File size (${(file.size / 1024 / 1024).toFixed(2)}MB) exceeds maximum limit of 10MB`,
       );
     }
 
-    return new Promise((resolve, reject) => {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("upload_preset", "focus_forms_unsigned");
-      formData.append("folder", `focus_forms/${category}`);
+    try {
+      // STEP 1: Get presigned URL from your backend
+      console.log("Requesting presigned URL for:", file.name);
 
-      if (associatedId) {
-        formData.append("tags", `associatedId_${associatedId}`);
+      // Normalize category (fix for 'form' vs 'forms' issue)
+      const normalizedCategory = category === "form" ? "forms" : category;
+
+      console.log("Original category:", category);
+      console.log("Normalized category:", normalizedCategory);
+
+      // Use the baseUrl from ApiClient
+      const presignedEndpoint = "/upload/presigned-url";
+
+      // ✅ FIX: Define uploadApiUrl here where it's accessible
+      const uploadApiUrl = `${this.baseUrl}${presignedEndpoint}`;
+      console.log("Upload API URL:", uploadApiUrl);
+
+      // Prepare headers
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+
+      if (this.token) {
+        headers["Authorization"] = `Bearer ${this.token}`;
       }
 
-      const xhr = new XMLHttpRequest();
-      const startTime = Date.now();
-
-      xhr.upload.addEventListener("progress", (event) => {
-        if (event.lengthComputable && onProgress) {
-          const percentage = Math.round((event.loaded / event.total) * 100);
-          const elapsed = Date.now() - startTime;
-          const speed = event.loaded / (elapsed / 1000); // bytes per second
-          const remaining = (event.total - event.loaded) / speed;
-          const timeRemaining = isFinite(remaining)
-            ? Math.round(remaining)
-            : undefined;
-
-          onProgress({
-            percentage,
-            loaded: event.loaded,
-            total: event.total,
-            timeRemaining,
-            speed,
-          });
-        }
+      const presignedResponse = await fetch(uploadApiUrl, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          filename: file.name,
+          fileType: file.type,
+          category: normalizedCategory,
+          ...(associatedId && { associatedId }),
+        }),
       });
 
-      xhr.addEventListener("load", () => {
-        try {
-          const data = JSON.parse(xhr.responseText);
+      if (!presignedResponse.ok) {
+        const errorText = await presignedResponse.text();
+        console.error(
+          "Presigned URL request failed:",
+          presignedResponse.status,
+          errorText,
+        );
+        throw new ApiError(
+          presignedResponse.status,
+          null,
+          "Failed to get upload URL",
+        );
+      }
 
-          if (xhr.status >= 200 && xhr.status < 300) {
+      const presignedData = await presignedResponse.json();
+
+      if (!presignedData.success) {
+        throw new ApiError(
+          500,
+          presignedData,
+          presignedData.error || "Invalid response from server",
+        );
+      }
+
+      const { uploadUrl, key, publicUrl } = presignedData;
+      console.log("Received presigned URL for S3 upload");
+
+      // STEP 2: Upload directly to S3 using XMLHttpRequest
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        const startTime = Date.now();
+
+        xhr.upload.addEventListener("progress", (event) => {
+          if (event.lengthComputable && onProgress) {
+            const percentage = Math.round((event.loaded / event.total) * 100);
+            const elapsed = Date.now() - startTime;
+            const speed = event.loaded / (elapsed / 1000);
+            const remaining = (event.total - event.loaded) / speed;
+            const timeRemaining = isFinite(remaining)
+              ? Math.round(remaining)
+              : undefined;
+
+            onProgress({
+              percentage,
+              loaded: event.loaded,
+              total: event.total,
+              timeRemaining,
+              speed,
+            });
+          }
+        });
+
+        xhr.addEventListener("load", () => {
+          console.log("S3 upload response status:", xhr.status);
+
+          if (xhr.status === 200) {
+            // Success! Return the CloudFront URL
             resolve({
-              url: data.secure_url,
+              url: publicUrl,
               file: {
-                url: data.secure_url,
-                filename: data.public_id,
+                url: publicUrl,
+                filename: key,
                 originalName: file.name,
                 size: file.size,
+                s3Key: key,
+                uploadedAt: new Date().toISOString(),
               },
             });
           } else {
+            console.error("S3 upload failed:", xhr.status, xhr.responseText);
             reject(
               new ApiError(
                 xhr.status,
-                data,
-                data.error?.message || "Upload failed"
-              )
+                null,
+                `S3 upload failed with status ${xhr.status}`,
+              ),
             );
           }
-        } catch (error) {
-          reject(
-            new ApiError(xhr.status, null, "Invalid response from server")
-          );
-        }
-      });
+        });
 
-      xhr.addEventListener("error", () => {
-        reject(new ApiError(0, null, "Network error during upload"));
-      });
+        xhr.addEventListener("error", () => {
+          reject(new ApiError(0, null, "Network error during S3 upload"));
+        });
 
-      xhr.addEventListener("abort", () => {
-        reject(new ApiError(0, null, "Upload was cancelled"));
-      });
+        xhr.addEventListener("abort", () => {
+          reject(new ApiError(0, null, "Upload was cancelled"));
+        });
 
-      xhr.open(
-        "POST",
-        "https://api.cloudinary.com/v1_1/dc5gup0x4/image/upload"
-      );
-      xhr.send(formData);
-    });
+        // Upload directly to S3
+        xhr.open("PUT", uploadUrl);
+        xhr.setRequestHeader("Content-Type", file.type);
+        xhr.send(file);
+      });
+    } catch (error) {
+      if (error instanceof ApiError) {
+        throw error;
+      }
+      throw new ApiError(500, null, `Upload failed: ${error.message}`);
+    }
   }
 
   resolveUploadedFileUrl(uploadResult: any) {
@@ -691,7 +1059,7 @@ class ApiClient {
   }
 
   async updateUserProfile(profileData: any) {
-    return this.request<{ profile: any }>("/profile", {
+    return this.request<{ profile: any; user?: any }>("/profile", {
       method: "PUT",
       body: JSON.stringify(profileData),
     });
@@ -732,14 +1100,31 @@ class ApiClient {
   // Tenants (SuperAdmin only)
   async getTenants(search: string = "", status: string = "all") {
     return this.request<{ tenants: any[]; total: number }>(
-      `/tenants?search=${search}&status=${status}`
+      `/tenants?search=${search}&status=${status}`,
     );
+  }
+
+  async getTenant(tenantId: string) {
+    return this.request<{ tenant: any }>(`/tenants/${tenantId}`);
   }
 
   async createTenant(tenantData: any) {
     return this.request<{ tenant: any; admin: any }>("/tenants", {
       method: "POST",
       body: JSON.stringify(tenantData),
+    });
+  }
+
+  async updateTenant(tenantId: string, tenantData: any) {
+    return this.request<{ tenant: any; admin?: any }>(`/tenants/${tenantId}`, {
+      method: "PUT",
+      body: JSON.stringify(tenantData),
+    });
+  }
+
+  async deleteTenant(tenantId: string) {
+    return this.request(`/tenants/${tenantId}`, {
+      method: "DELETE",
     });
   }
 
@@ -753,36 +1138,37 @@ class ApiClient {
     });
   }
 
-  async getSectionBranchingPublic(formId: string, tenantSlug?: string) {
-    const endpoint = tenantSlug
-      ? `/forms/${formId}/section-branching/public/${tenantSlug}`
-      : `/forms/${formId}/section-branching/public`;
-
-    console.log(
-      `[getSectionBranchingPublic] Fetching from endpoint: ${endpoint}`
-    );
-
-    try {
-      const result = await this.request<{ sectionBranching: any[] }>(endpoint);
-      console.log(
-        `[getSectionBranchingPublic] Success! Got ${
-          result.sectionBranching?.length || 0
-        } rules`
-      );
-      return result;
-    } catch (error) {
-      console.error(
-        "[getSectionBranchingPublic] Failed to fetch section branching rules:",
-        error
-      );
-      console.log(
-        "[getSectionBranchingPublic] Returning empty array as fallback"
-      );
-      return { sectionBranching: [] };
-    }
+  async addAdminToTenant(
+    tenantId: string,
+    adminData: {
+      firstName: string;
+      lastName: string;
+      email: string;
+      password: string;
+    },
+  ) {
+    return this.request<{
+      admin: {
+        _id: string;
+        firstName: string;
+        lastName: string;
+        email: string;
+        role: string;
+        isActive: boolean;
+      };
+    }>(`/tenants/${tenantId}/add-admin`, {
+      method: "POST",
+      body: JSON.stringify(adminData),
+    });
   }
 
-  // Parameters (Note: These endpoints require authentication, so they may not be accessible from customer frontend)
+  async removeAdminFromTenant(tenantId: string, adminId: string) {
+    return this.request(`/tenants/${tenantId}/remove-admin/${adminId}`, {
+      method: "DELETE",
+    });
+  }
+
+  // Parameters
   async getParameters(params?: {
     type?: "main" | "followup";
     search?: string;
@@ -802,9 +1188,8 @@ class ApiClient {
       query.set("formId", params.formId);
     }
 
-    const endpoint = `/parameters${
-      query.toString() ? `?${query.toString()}` : ""
-    }`;
+    const endpoint = `/parameters${query.toString() ? `?${query.toString()}` : ""
+      }`;
 
     return this.request<{ parameters: any[] }>(endpoint);
   }
@@ -827,7 +1212,7 @@ class ApiClient {
       name: string;
       type: "main" | "followup";
       formId: string;
-    }
+    },
   ) {
     return this.request<{ parameter: any }>(`/parameters/${id}`, {
       method: "PUT",
@@ -840,68 +1225,264 @@ class ApiClient {
       method: "DELETE",
     });
   }
-
-  async testWhatsAppConnection() {
-    return this.request<{ message: string }>("/whatsapp/test-connection");
-  }
-
-  async sendTestWhatsAppMessage(phone: string) {
-    return this.request<{ messageId: string }>("/whatsapp/test-message", {
+  async processBulkImages(answers: any, batchId?: string) {
+    return this.request<any>("/responses/process-bulk-images", {
       method: "POST",
-      body: JSON.stringify({ phone }),
+
+      body: JSON.stringify({ answers, batchId }),
     });
   }
 
-  async sendWhatsAppServiceRequestNotification(
-    serviceRequest: any,
-    customerInfo: any
-  ) {
-    return this.request<{ shopNotification: any; customerConfirmation: any }>(
-      "/whatsapp/service-request-notification",
-      {
+  async generatePDF(options: {
+    htmlContent: string;
+    filename?: string;
+    format?: "custom" | "a4";
+    compressed?: boolean;
+  }): Promise<Blob> {
+    const url = `${this.baseUrl}/pdf/generate`;
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+
+    if (this.token) {
+      headers.Authorization = `Bearer ${this.token}`;
+    }
+
+    const requestBody = {
+      htmlContent: options.htmlContent,
+      filename: options.filename || "report.pdf",
+      format: options.format || "custom",
+      compressed: false,
+    };
+
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 120000); // 2 minute timeout
+
+      const response = await fetch(url, {
         method: "POST",
-        body: JSON.stringify({ serviceRequest, customerInfo }),
+        headers,
+        body: JSON.stringify(requestBody),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        console.error("API Error Response:", errorData);
+        throw new Error(
+          errorData.details ||
+          errorData.error ||
+          `PDF generation failed: ${response.statusText}`,
+        );
       }
-    );
+
+      return response.blob();
+    } catch (error: any) {
+      if (error.name === "AbortError") {
+        throw new Error(
+          "PDF generation timed out (120s). The document may be too large. Try with fewer sections or images.",
+        );
+      }
+      throw error;
+    }
   }
 
-  async sendWhatsAppStatusUpdate(
-    serviceRequest: any,
-    customerInfo: any,
-    status: string,
-    message: string,
-    estimatedCompletion?: string
-  ) {
-    return this.request<{ messageId: string }>("/whatsapp/status-update", {
+  // Form Invite Management
+  async uploadInvites(formId: string, formData: FormData) {
+    const url = `${this.baseUrl}/forms/${formId}/invites/upload`;
+
+    const headers: Record<string, string> = {};
+
+    if (this.token) {
+      headers.Authorization = `Bearer ${this.token}`;
+    }
+
+    // Don't set Content-Type for FormData - browser will set it automatically with boundary
+
+    const response = await fetch(url, {
       method: "POST",
-      body: JSON.stringify({
-        serviceRequest,
-        customerInfo,
-        status,
-        message,
-        estimatedCompletion,
-      }),
+      headers,
+      body: formData,
     });
+
+    const data: ApiResponse<any> = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new ApiError(response.status, data, data.message);
+    }
+
+    return data;
   }
 
-  async sendWhatsAppResponseReport(phone: string, subject: string) {
-    return this.request<{ messageId: string }>(
-      "/whatsapp/send-response-report",
-      {
-        method: "POST",
-        body: JSON.stringify({ phone, subject }),
-      }
-    );
+  async sendInvites(
+    formId: string,
+    data: { emails: Array<{ email: string; phone?: string }> },
+  ) {
+    const response = await this.request<any>(`/forms/${formId}/invites/send`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+
+    // Your backend returns {success: true, message: '...', data: {...}}
+    // The this.request() method already extracts the 'data' field
+    // So 'response' here IS the data object
+    return {
+      success: true, // Manually add this back
+      message: "Invites processed successfully",
+      data: response, // response contains {total, successful, failed, results, failures}
+    };
   }
 
-  async testWhatsAppResponseReport(phone: string) {
-    return this.request<{ messageId: string }>(
-      "/whatsapp/test-response-report",
+  async getInviteStats(formId: string) {
+    return this.request<{
+      form: any;
+      invites: {
+        total: number;
+        sent: number;
+        responded: number;
+        expired: number;
+        responseRate: number;
+      };
+      responses: {
+        total: number;
+        invited: number;
+        public: number;
+      };
+    }>(`/forms/${formId}/invites/stats`);
+  }
+
+  async getFormInvites(
+    formId: string,
+    options?: {
+      page?: number;
+      limit?: number;
+      search?: string;
+      status?: string;
+      dateFilter?: string;
+      startDate?: string;
+      endDate?: string;
+      sortBy?: string;
+      sortOrder?: string;
+    },
+  ) {
+    const query = new URLSearchParams();
+
+    if (options) {
+      Object.entries(options).forEach(([key, value]) => {
+        if (value !== undefined && value !== "") {
+          query.append(key, value.toString());
+        }
+      });
+    }
+
+    const endpoint = `/forms/${formId}/invites${query.toString() ? `?${query.toString()}` : ""
+      }`;
+    const url = `${this.baseUrl}${endpoint}`;
+
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+
+    if (this.token) {
+      headers.Authorization = `Bearer ${this.token}`;
+    }
+
+    const response = await fetch(url, {
+      headers,
+    });
+
+    const data: ApiResponse<any> = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new ApiError(
+        response.status,
+        data,
+        data.message || "Failed to fetch invites",
+      );
+    }
+
+    return data.data;
+  }
+
+  // WhatsApp Invite Management
+  async uploadWhatsAppInvites(formId: string, formData: FormData) {
+    const url = `${this.baseUrl}/forms/${formId}/invites/whatsapp/upload`;
+
+    const headers: Record<string, string> = {};
+
+    if (this.token) {
+      headers.Authorization = `Bearer ${this.token}`;
+    }
+
+    const response = await fetch(url, {
+      method: "POST",
+      headers,
+      body: formData,
+    });
+
+    const data: ApiResponse<any> = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new ApiError(response.status, data, data.message);
+    }
+
+    return data;
+  }
+
+  async sendWhatsAppInvites(
+    formId: string,
+    data: { phones: Array<{ phone: string; email?: string }> },
+  ) {
+    const response = await this.request<any>(
+      `/forms/${formId}/invites/whatsapp/send`,
       {
         method: "POST",
-        body: JSON.stringify({ phone }),
-      }
+        body: JSON.stringify(data),
+      },
     );
+
+    return {
+      success: true,
+      message: "WhatsApp invites processed successfully",
+      data: response,
+    };
+  }
+
+  // SMS Invite Management
+  async sendSMSInvites(
+    formId: string,
+    data: { phones: Array<{ phone: string; email?: string }> },
+  ) {
+    const response = await this.request<any>(
+      `/forms/${formId}/invites/sms/send`,
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      },
+    );
+
+    return {
+      success: true,
+      message: "SMS invites processed successfully",
+      data: response,
+    };
+  }
+
+  // Translation API
+  async translate(texts: string[], target: string, options?: { signal?: AbortSignal }) {
+    const response = await this.request<any>("/translate", {
+      method: "POST",
+      body: JSON.stringify({ texts, target }),
+      signal: options?.signal,
+    });
+
+    const translations = response?.translations || response?.data?.translations || texts;
+    return {
+      success: true,
+      translations: Array.isArray(translations) ? translations : texts,
+    };
   }
 }
 

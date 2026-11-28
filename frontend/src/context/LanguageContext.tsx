@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { uiTranslations } from './translations';
+import { apiClient } from '../api/client';
 
 export interface LanguageOption {
   code: string;
@@ -14,6 +15,7 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
   { code: 'de', name: 'Deutsch', flag: '🇩🇪' },
   { code: 'ar', name: 'العربية', flag: '🇸🇦' },
   { code: 'hi', name: 'हिन्दी', flag: '🇮🇳' },
+  { code: 'tr', name: 'Türkçe', flag: '🇹🇷' },
 ];
 
 interface LanguageContextType {
@@ -27,137 +29,272 @@ interface LanguageContextType {
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
-const translationCache = new Map<string, string>();
+
+const LOCAL_STORAGE_CACHE_KEY = 'focusforms_translation_cache';
+const MAX_LOCAL_CACHE_ENTRIES = 3000;
+
+function loadCacheFromStorage(): Map<string, string> {
+  const map = new Map<string, string>();
+  try {
+    const raw = localStorage.getItem(LOCAL_STORAGE_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed === 'object' && parsed !== null) {
+        for (const [k, v] of Object.entries(parsed)) {
+          if (typeof v === 'string') {
+            map.set(k, v);
+          }
+        }
+      }
+    }
+  } catch (e) {
+    // Ignore storage parse errors
+  }
+  return map;
+}
+
+function saveCacheToStorage(cache: Map<string, string>) {
+  try {
+    const entries = Array.from(cache.entries());
+    const pruned = entries.slice(-MAX_LOCAL_CACHE_ENTRIES);
+    const obj = Object.fromEntries(pruned);
+    localStorage.setItem(LOCAL_STORAGE_CACHE_KEY, JSON.stringify(obj));
+  } catch (e) {
+    // Quota exceeded or private browsing
+  }
+}
+
+// Persistent memory cache hydrated from localStorage
+const translationCache = loadCacheFromStorage();
 const pendingTranslations = new Set<string>();
+
+// Batching queue structures
+const batchQueue = new Map<string, Set<string>>();
+const batchTimers = new Map<string, any>();
+const pendingResolvers = new Map<string, Array<(val: string) => void>>();
+
+// Listeners to trigger React context re-renders when translations resolve
+const versionListeners = new Set<() => void>();
+
+function shouldSkipTranslation(text: string): boolean {
+  if (!text || typeof text !== 'string') return true;
+  const trimmed = text.trim();
+  if (!trimmed) return true;
+  // Numeric values, percentages, currency numbers
+  if (/^[\$€£₹¥]?\s*-?\d+(\.\d+)?%?$/.test(trimmed)) return true;
+  // URLs
+  if (/^https?:\/\//i.test(trimmed)) return true;
+  // Punctuation, symbols, single non-alphabet tokens
+  if (/^[0-9\s.,\/#!$%\^&\*;:{}=\-_`~()]+$/.test(trimmed)) return true;
+  return false;
+}
+
+function applyHtmlLangAndDir(lang: string) {
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }
+}
+
+function scheduleBatch(trimmed: string, targetLang: string) {
+  if (shouldSkipTranslation(trimmed) || targetLang === 'en') return;
+
+  const cacheKey = `${trimmed}_to_${targetLang}`;
+  if (translationCache.has(cacheKey) || pendingTranslations.has(cacheKey)) {
+    return;
+  }
+
+  pendingTranslations.add(cacheKey);
+
+  if (!batchQueue.has(targetLang)) {
+    batchQueue.set(targetLang, new Set());
+  }
+  batchQueue.get(targetLang)!.add(trimmed);
+
+  if (!batchTimers.has(targetLang)) {
+    const timer = setTimeout(() => {
+      batchTimers.delete(targetLang);
+      flushBatch(targetLang);
+    }, 60);
+    batchTimers.set(targetLang, timer);
+  }
+}
+
+async function flushBatch(targetLang: string) {
+  const queue = batchQueue.get(targetLang);
+  if (!queue || queue.size === 0) return;
+
+  const items = Array.from(queue).slice(0, 100);
+  for (const item of items) {
+    queue.delete(item);
+  }
+  if (queue.size === 0) {
+    batchQueue.delete(targetLang);
+  }
+
+  try {
+    const result = await apiClient.translate(items, targetLang);
+    const translations = result?.translations || [];
+
+    let hasNew = false;
+    items.forEach((original, idx) => {
+      const translated = translations[idx] ?? original;
+      const cacheKey = `${original}_to_${targetLang}`;
+      translationCache.set(cacheKey, translated);
+      pendingTranslations.delete(cacheKey);
+
+      // Resolve awaiting promises
+      const resolvers = pendingResolvers.get(cacheKey);
+      if (resolvers) {
+        resolvers.forEach((resolve) => resolve(translated));
+        pendingResolvers.delete(cacheKey);
+      }
+      hasNew = true;
+    });
+
+    if (hasNew) {
+      saveCacheToStorage(translationCache);
+      // Notify all active LanguageProvider instances to bump cacheVersion
+      versionListeners.forEach((listener) => listener());
+    }
+  } catch (err) {
+    // On failure, remove keys from pendingTranslations so they can be retried later
+    items.forEach((original) => {
+      const cacheKey = `${original}_to_${targetLang}`;
+      pendingTranslations.delete(cacheKey);
+
+      const resolvers = pendingResolvers.get(cacheKey);
+      if (resolvers) {
+        resolvers.forEach((resolve) => resolve(original));
+        pendingResolvers.delete(cacheKey);
+      }
+    });
+  }
+}
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [language, setLanguageState] = useState<string>(() => {
-    const saved = localStorage.getItem('app_language');
-    return saved || 'en';
+    try {
+      const saved = localStorage.getItem('app_language');
+      return saved || 'en';
+    } catch {
+      return 'en';
+    }
   });
 
   const [cacheVersion, setCacheVersion] = useState(0);
 
-  const setLanguage = (lang: string) => {
-    setLanguageState(lang);
-    localStorage.setItem('app_language', lang);
-    document.documentElement.lang = lang;
-  };
+  useEffect(() => {
+    const listener = () => setCacheVersion((v) => v + 1);
+    versionListeners.add(listener);
+    return () => {
+      versionListeners.delete(listener);
+    };
+  }, []);
 
-  const toggleLanguage = () => {
+  const setLanguage = useCallback((lang: string) => {
+    setLanguageState(lang);
+    try {
+      localStorage.setItem('app_language', lang);
+    } catch {}
+    applyHtmlLangAndDir(lang);
+  }, []);
+
+  const toggleLanguage = useCallback(() => {
     const nextLang = language === 'en' ? 'fr' : 'en';
     setLanguage(nextLang);
-  };
+  }, [language, setLanguage]);
 
   useEffect(() => {
-    document.documentElement.lang = language;
+    applyHtmlLangAndDir(language);
   }, [language]);
 
-  // UI Translation lookup - auto-translates 100% of ALL UI strings for ANY target language
-  const t = (key: string): string => {
-    if (!key) return '';
-    const trimmed = key.trim();
+  // t() lookup order: dictionary (exact, then case-insensitive) → cache → schedule batch and return original text meanwhile
+  const t = useCallback(
+    (key: string): string => {
+      if (!key || typeof key !== 'string') return '';
+      const trimmed = key.trim();
+      if (shouldSkipTranslation(trimmed)) return key;
 
-    // 1. If English, return English translation or original text
-    if (language === 'en') {
-      if (uiTranslations[trimmed]?.en) {
-        return uiTranslations[trimmed].en;
-      }
-      const lower = trimmed.toLowerCase();
-      const entry = Object.keys(uiTranslations).find(k => k.toLowerCase() === lower);
-      if (entry && uiTranslations[entry]?.en) {
-        return uiTranslations[entry].en;
-      }
-      return trimmed;
-    }
-
-    // 2. Direct exact match in dictionary for active language
-    if (uiTranslations[trimmed]?.[language]) {
-      return uiTranslations[trimmed][language];
-    }
-    if (language === 'fr' && uiTranslations[trimmed]?.fr) {
-      return uiTranslations[trimmed].fr;
-    }
-
-    // 3. Case-insensitive match in dictionary for active language
-    const lower = trimmed.toLowerCase();
-    const entry = Object.keys(uiTranslations).find(k => k.toLowerCase() === lower);
-    if (entry && uiTranslations[entry]?.[language]) {
-      return uiTranslations[entry][language];
-    }
-    if (language === 'fr' && entry && uiTranslations[entry]?.fr) {
-      return uiTranslations[entry].fr;
-    }
-
-    // 4. Memory cache check for active language
-    const cacheKey = `${trimmed}_to_${language}`;
-    if (translationCache.has(cacheKey)) {
-      return translationCache.get(cacheKey)!;
-    }
-
-    // 5. Automatic dynamic translation API fallback for 100% coverage
-    if (!pendingTranslations.has(cacheKey) && trimmed.length > 0 && !/^\d+$/.test(trimmed)) {
-      pendingTranslations.add(cacheKey);
-      fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(trimmed)}&langpair=en|${language}`)
-        .then(res => (res.ok ? res.json() : null))
-        .then(data => {
-          if (data?.responseData?.translatedText) {
-            const trans = data.responseData.translatedText;
-            if (!trans.includes("QUERY LENGTH LIMIT") && !trans.includes("MYMEMORY WARNING")) {
-              translationCache.set(cacheKey, trans);
-              setCacheVersion(v => v + 1); // Triggers Context re-render for all components
-            }
-          }
-        })
-        .catch(err => console.warn("Background UI auto-translation notice:", err));
-    }
-
-    return trimmed;
-  };
-
-  // Dynamic online translation API fallback (handles dynamic content in any target language)
-  const translateText = async (text: string, targetLang?: string): Promise<string> => {
-    const target = targetLang || language;
-    if (!text || typeof text !== 'string') return text || '';
-    const trimmed = text.trim();
-    if (!trimmed || /^\d+(\.\d+)?$/.test(trimmed) || /^https?:\/\//.test(trimmed)) {
-      return text;
-    }
-
-    if (target === 'en') {
-      return uiTranslations[trimmed]?.en || trimmed;
-    }
-
-    if (uiTranslations[trimmed]?.[target]) {
-      return uiTranslations[trimmed][target];
-    }
-
-    const cacheKey = `${trimmed}_to_${target}`;
-    if (translationCache.has(cacheKey)) {
-      return translationCache.get(cacheKey)!;
-    }
-
-    try {
-      const res = await fetch(
-        `https://api.mymemory.translated.net/get?q=${encodeURIComponent(trimmed)}&langpair=en|${target}`
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.responseData?.translatedText) {
-          const translated = data.responseData.translatedText;
-          if (!translated.includes("QUERY LENGTH LIMIT") && !translated.includes("MYMEMORY WARNING")) {
-            translationCache.set(cacheKey, translated);
-            setCacheVersion(v => v + 1);
-            return translated;
-          }
+      // 1. If English, return English translation or original text
+      if (language === 'en') {
+        if (uiTranslations[trimmed]?.en) {
+          return uiTranslations[trimmed].en;
         }
+        const lower = trimmed.toLowerCase();
+        const entry = Object.keys(uiTranslations).find((k) => k.toLowerCase() === lower);
+        if (entry && uiTranslations[entry]?.en) {
+          return uiTranslations[entry].en;
+        }
+        return key;
       }
-    } catch (e) {
-      console.warn("Auto-translation fallback skipped:", e);
-    }
 
-    return trimmed;
-  };
+      // 2. Direct exact match in dictionary for active language
+      if (uiTranslations[trimmed]?.[language]) {
+        return uiTranslations[trimmed][language];
+      }
+
+      // 3. Case-insensitive match in dictionary for active language
+      const lower = trimmed.toLowerCase();
+      const entry = Object.keys(uiTranslations).find((k) => k.toLowerCase() === lower);
+      if (entry && uiTranslations[entry]?.[language]) {
+        return uiTranslations[entry][language];
+      }
+
+      // 4. Memory cache check for active language
+      const cacheKey = `${trimmed}_to_${language}`;
+      if (translationCache.has(cacheKey)) {
+        return translationCache.get(cacheKey)!;
+      }
+
+      // 5. Schedule batch and return original text meanwhile
+      scheduleBatch(trimmed, language);
+      return key;
+    },
+    [language]
+  );
+
+  const translateText = useCallback(
+    async (text: string, targetLang?: string): Promise<string> => {
+      const target = targetLang || language;
+      if (!text || typeof text !== 'string') return text || '';
+      const trimmed = text.trim();
+      if (shouldSkipTranslation(trimmed) || target === 'en') {
+        if (target === 'en' && uiTranslations[trimmed]?.en) {
+          return uiTranslations[trimmed].en;
+        }
+        return text;
+      }
+
+      // 1. Dictionary exact match
+      if (uiTranslations[trimmed]?.[target]) {
+        return uiTranslations[trimmed][target];
+      }
+
+      // 2. Dictionary case-insensitive match
+      const lower = trimmed.toLowerCase();
+      const entry = Object.keys(uiTranslations).find((k) => k.toLowerCase() === lower);
+      if (entry && uiTranslations[entry]?.[target]) {
+        return uiTranslations[entry][target];
+      }
+
+      // 3. Cache check
+      const cacheKey = `${trimmed}_to_${target}`;
+      if (translationCache.has(cacheKey)) {
+        return translationCache.get(cacheKey)!;
+      }
+
+      // 4. Await batch translation
+      return new Promise<string>((resolve) => {
+        if (!pendingResolvers.has(cacheKey)) {
+          pendingResolvers.set(cacheKey, []);
+        }
+        pendingResolvers.get(cacheKey)!.push(resolve);
+        scheduleBatch(trimmed, target);
+      });
+    },
+    [language]
+  );
 
   return (
     <LanguageContext.Provider
@@ -184,7 +321,7 @@ export const useLanguage = (): LanguageContextType => {
   return context;
 };
 
-// React component to dynamically translate user content strictly adhering to active language
+// React component to dynamically translate text with re-render on cacheVersion update
 export const TranslatedText: React.FC<{ text: string; className?: string }> = ({ text, className }) => {
   const { language, translateText, t, cacheVersion } = useLanguage();
   const [displayedText, setDisplayedText] = useState<string>(() => (text ? t(text) : ''));
@@ -205,13 +342,16 @@ export const TranslatedText: React.FC<{ text: string; className?: string }> = ({
     setDisplayedText(syncTrans);
 
     if (language !== 'en' && syncTrans === text && text.trim().length > 1) {
-      translateText(text, language).then(translated => {
+      translateText(text, language).then((translated) => {
         if (isMounted && translated) {
           setDisplayedText(translated);
         }
       });
     }
-    return () => { isMounted = false; };
+
+    return () => {
+      isMounted = false;
+    };
   }, [text, language, t, translateText, cacheVersion]);
 
   return <span className={className}>{displayedText}</span>;

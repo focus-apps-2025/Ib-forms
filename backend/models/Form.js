@@ -59,7 +59,7 @@ const FollowUpQuestionSchema = new mongoose.Schema({
     enum: [
       'text', 'radio', 'checkbox', 'email', 'url', 'tel', 'date', 'time',
       'file', 'range', 'rating', 'scale', 'radio-grid', 'checkbox-grid',
-      'radio-image', 'paragraph', 'search-select', 'number', 'location', 
+      'radio-image', 'paragraph', 'search-select', 'number', 'location',
       'yesNoNA',
       // Hierarchy types
       'productNPSTGWBuckets', 'productNPSTGRBuckets', 'serviceNPSTGRBuckets', 'serviceNPSTGWBuckets',
@@ -208,6 +208,11 @@ const FormSchema = new mongoose.Schema({
     enum: ['section-wise', 'question-wise'],
     default: 'section-wise'
   },
+  vehicleType: {
+    type: String,
+    enum: ['2W_BIKE', '3W', '2W_SCOOTER'],
+    default: '2W_BIKE'
+  },
   inviteOnlyTracking: {
     type: Boolean,
     default: true
@@ -234,14 +239,14 @@ const FormSchema = new mongoose.Schema({
  */
 const normalizeQuestionType = (type) => {
   if (!type) return type;
-  
+
   // Normalize: lowercase, trim, remove extra spaces, replace slashes with nothing
   let normalizedType = String(type)
     .toLowerCase()
     .trim()
     .replace(/\s+/g, ' ') // normalize multiple spaces to single space
     .replace(/\s*\/\s*/g, ''); // remove slashes and surrounding spaces
-  
+
   const typeMap = {
     // Legacy/UI type names - without spaces/slashes
     'shorttext': 'text',
@@ -253,10 +258,10 @@ const normalizeQuestionType = (type) => {
     'checkboxes': 'checkbox',
     'fileupload': 'file',
     'file upload': 'file',
-    
+
     // Yes/No variations
     'yesnona': 'yesNoNA',
-    
+
     // Core types - pass through
     'text': 'text',
     'radio': 'radio',
@@ -264,7 +269,7 @@ const normalizeQuestionType = (type) => {
     'select': 'select',
     'checkbox': 'checkbox',
     'yesnona': 'yesNoNA',  // lowercase pass-through
-    
+
     // Extended types - supported by schema
     'email': 'email',
     'url': 'url',
@@ -286,7 +291,7 @@ const normalizeQuestionType = (type) => {
     'number': 'number',
     'location': 'location',
     'textarea': 'textarea',
-    
+
     // Feedback types
     'slider-feedback': 'slider-feedback',
     'sliderfeedback': 'slider-feedback',
@@ -312,18 +317,18 @@ const normalizeQuestionType = (type) => {
     'hierarchicalchoice': 'custom-hierarchy',
     'hierarchical multiple choice': 'custom-hierarchy'
   };
-  
+
   // First try exact match after normalization
   if (typeMap[normalizedType]) {
     return typeMap[normalizedType];
   }
-  
+
   // If not found, try with spaces removed entirely
   const noSpaces = normalizedType.replace(/\s/g, '');
   if (typeMap[noSpaces]) {
     return typeMap[noSpaces];
   }
-  
+
   return type; // Return original if no match found
 };
 
@@ -332,17 +337,17 @@ const normalizeQuestionTypes = (question) => {
     if (question.type) {
       question.type = normalizeQuestionType(question.type);
     }
-    
+
     // Recursively normalize follow-up questions
     if (Array.isArray(question.followUpQuestions)) {
       question.followUpQuestions = question.followUpQuestions.map(fq => normalizeQuestionTypes(fq));
     }
   }
-  
+
   return question;
 };
 
-FormSchema.pre('save', function(next) {
+FormSchema.pre('save', function (next) {
   try {
     // Normalize question types in sections
     if (Array.isArray(this.sections)) {
@@ -356,7 +361,7 @@ FormSchema.pre('save', function(next) {
               question.type = normalizedType;
               modified = true;
             }
-            
+
             // Recursively normalize follow-up questions
             if (Array.isArray(question.followUpQuestions)) {
               question.followUpQuestions.forEach(fq => {
@@ -375,7 +380,7 @@ FormSchema.pre('save', function(next) {
         this.markModified('sections');
       }
     }
-    
+
     // Normalize top-level follow-up questions
     if (Array.isArray(this.followUpQuestions)) {
       let modified = false;
@@ -391,7 +396,7 @@ FormSchema.pre('save', function(next) {
         this.markModified('followUpQuestions');
       }
     }
-    
+
     next();
   } catch (error) {
     next(error);

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useCallback } from "react";
+import { useLanguage } from "./LanguageContext";
 
 export type NotificationType =
   | "success"
@@ -34,8 +35,7 @@ interface NotificationContextType {
     onConfirm: () => void | Promise<void>,
     title?: string,
     confirmText?: string,
-    cancelText?: string,
-    onCancel?: () => void
+    cancelText?: string
   ) => void;
   hideNotification: (id: string) => void;
   notifications: Notification[];
@@ -58,6 +58,7 @@ export const useNotification = () => {
 export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
+  const { t } = useLanguage();
   const [notifications, setNotifications] = useState<Notification[]>([]);
 
   const hideNotification = useCallback((id: string) => {
@@ -70,13 +71,13 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       const notification: Notification = {
         id,
         type: options.type || "info",
-        title: options.title,
-        message: options.message,
+        title: options.title ? t(options.title) : undefined,
+        message: options.message ? t(options.message) : "",
         duration: options.duration,
         onConfirm: options.onConfirm,
         onCancel: options.onCancel,
-        confirmText: options.confirmText,
-        cancelText: options.cancelText,
+        confirmText: options.confirmText ? t(options.confirmText) : t("Confirm"),
+        cancelText: options.cancelText ? t(options.cancelText) : t("Cancel"),
       };
 
       setNotifications((prev) => [...prev, notification]);
@@ -88,7 +89,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
         }, options.duration || 5000);
       }
     },
-    [hideNotification]
+    [hideNotification, t]
   );
 
   const showSuccess = useCallback(
@@ -145,10 +146,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
       onConfirm: () => void | Promise<void>,
       title?: string,
       confirmText?: string,
-      cancelText?: string,
-      onCancel?: () => void
+      cancelText?: string
     ) => {
-      // Validate parameters
+      // Validate parameters to prevent runtime errors
       if (typeof message !== "string") {
         console.error(
           "[NotificationContext] showConfirm called with invalid message:",
@@ -165,20 +165,14 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
         return;
       }
 
-      if (title !== undefined && typeof title !== "string") {
-        console.error(
-          "[NotificationContext] showConfirm called with invalid title:",
-          title
-        );
-        title = undefined; // Reset to use default
-      }
+      // Ensure title is a string or undefined
+      const safeTitle = typeof title === "string" ? title : undefined;
 
       showNotification({
         type: "confirm",
-        title: title || "Confirm Action",
+        title: safeTitle || "Confirm Action",
         message,
         onConfirm,
-        onCancel,
         confirmText: confirmText || "Confirm",
         cancelText: cancelText || "Cancel",
         duration: 0, // Don't auto-hide confirm dialogs

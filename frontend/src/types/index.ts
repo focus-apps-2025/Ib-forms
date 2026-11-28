@@ -1,4 +1,4 @@
-import { QuestionType, GridOption, FollowUpQuestion, Question, Response, Profile } from './forms';
+import { QuestionType, GridOption, FollowUpQuestion, Question, Response, Profile, VehicleType } from './forms';
 import { StaffMember, Role } from './staff';
 
 export type {
@@ -10,4 +10,5 @@ export type {
   Profile,
   StaffMember,
   Role,
+  VehicleType,
 };

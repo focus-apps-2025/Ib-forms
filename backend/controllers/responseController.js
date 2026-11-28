@@ -9,6 +9,7 @@ import { processResponseImages } from '../services/googleDriveService.js';
 import { isGoogleDriveUrl } from '../services/googleDriveService.js';
 import FormInvite from '../models/FormInvite.js';
 import { redisDel } from '../config/redis.js';
+import { invalidateAnalyticsCache } from './formController.js';
 
 const formatMapToObject = (val) => {
   if (!val) return {};
@@ -478,6 +479,7 @@ try {
 
     // Invalidate analytics cache
     redisDel('analytics:*').catch(() => {});
+    invalidateAnalyticsCache(questionId).catch(() => {});
 
     res.status(201).json({
       success: true,
@@ -1703,6 +1705,9 @@ export const updateResponse = async (req, res) => {
       responseRanks: formatMapToObject(response.responseRanks)
     });
 
+    // Invalidate analytics cache
+    invalidateAnalyticsCache(response.questionId).catch(() => {});
+
     res.json({
       success: true,
       message: 'Response updated successfully',
@@ -1780,6 +1785,7 @@ export const deleteResponse = async (req, res) => {
 
     // Invalidate analytics cache
     redisDel('analytics:*').catch(() => {});
+    invalidateAnalyticsCache(questionId).catch(() => {});
 
     res.json({
       success: true,
@@ -1810,6 +1816,7 @@ export const deleteMultipleResponses = async (req, res) => {
 
     // Invalidate analytics cache
     redisDel('analytics:*').catch(() => {});
+    invalidateAnalyticsCache(questionId).catch(() => {});
 
     res.json({
       success: true,
@@ -1886,9 +1893,14 @@ export const getResponsesByForm = async (req, res) => {
       query.status = status;
     }
 
+    const isAnalytics = req.query.analytics === 'true';
+    const limitVal = isAnalytics ? 10000 : Math.min(parseInt(limit) || 50, 200);
+    const pageVal = Math.max(1, parseInt(page) || 1);
+
     const options = {
-      page: parseInt(page),
-      limit: Math.min(parseInt(limit) || 100, 1000),
+      page: pageVal,
+      analytics: isAnalytics,
+      limit: limitVal,
       sort: { createdAt: -1 }
     };
 
@@ -1911,19 +1923,29 @@ export const getResponsesByForm = async (req, res) => {
       submissionMetadata: responseObj.submissionMetadata || null
     }));
 
+    const totalPages = Math.ceil(total / options.limit) || 1;
+
     res.json({
       success: true,
       data: {
         responses: formattedResponses,
+        total,
+        page: options.page,
+        pages: totalPages,
+        limit: options.limit,
         form: {
           id: form.id,
           title: form.title
         },
         pagination: {
           currentPage: options.page,
-          totalPages: Math.ceil(total / options.limit),
+          totalPages: totalPages,
           totalResponses: total,
-          hasNextPage: options.page < Math.ceil(total / options.limit),
+          total,
+          page: options.page,
+          pages: totalPages,
+          limit: options.limit,
+          hasNextPage: options.page < totalPages,
           hasPrevPage: options.page > 1
         }
       }

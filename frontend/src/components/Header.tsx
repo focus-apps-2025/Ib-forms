@@ -158,7 +158,7 @@ export default function Header() {
   return (
     <>
       <header
-        className="fixed top-0 right-0 left-0 h-16 bg-white dark:bg-gray-900 border-b border-neutral-200 dark:border-gray-700 z-30 transition-all duration-300"
+        className="sticky top-0 w-full h-16 bg-white dark:bg-gray-900 border-b border-neutral-200 dark:border-gray-700 z-50 transition-all duration-300"
       >
         <div className="flex items-center justify-between h-full px-3 sm:px-6">
           {/* Left side - logo */}
@@ -200,10 +200,9 @@ export default function Header() {
                     to={item.path}
                     className={`
                       flex items-center px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-200
-                      ${
-                        isActive
-                          ? "bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-400"
-                          : "text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
+                      ${isActive
+                        ? "bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-400"
+                        : "text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
                       }
                     `}
                   >
@@ -229,7 +228,7 @@ export default function Header() {
                 <Moon className="w-4 h-4 text-gray-600 dark:text-gray-400" />
               )}
             </button>
-            
+
             {isAuthenticated && (
               <>
                 <button
@@ -255,7 +254,7 @@ export default function Header() {
                 >
                   <User className="w-5 h-5" />
                 </button>
-                
+
                 <button
                   onClick={handleLogout}
                   className="p-2 rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-600 dark:text-gray-400 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-colors"
@@ -270,14 +269,14 @@ export default function Header() {
       </header>
 
       {/* Mobile Navigation Drawer */}
-      <div 
+      <div
         className={`
           fixed inset-0 bg-black/50 z-40 lg:hidden transition-opacity duration-300
           ${isMobileOpen ? "opacity-100" : "opacity-0 pointer-events-none"}
         `}
         onClick={closeMobile}
       />
-      <div 
+      <div
         className={`
           fixed top-0 left-0 bottom-0 w-[280px] max-w-[85vw] bg-white dark:bg-gray-900 z-50 lg:hidden transition-transform duration-300 ease-in-out border-r border-gray-200 dark:border-gray-700
           ${isMobileOpen ? "translate-x-0" : "-translate-x-full"}
@@ -297,7 +296,7 @@ export default function Header() {
               <X className="w-6 h-6 text-gray-600 dark:text-gray-400" />
             </button>
           </div>
-          
+
           <nav className="flex-1 overflow-y-auto p-4 space-y-2">
             {menuItems.map((item) => {
               const isActive = location.pathname === item.path;
@@ -310,10 +309,9 @@ export default function Header() {
                   onClick={closeMobile}
                   className={`
                     flex items-center px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200
-                    ${
-                      isActive
-                        ? "bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-400 shadow-sm"
-                        : "text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
+                    ${isActive
+                      ? "bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-400 shadow-sm"
+                      : "text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
                     }
                   `}
                 >

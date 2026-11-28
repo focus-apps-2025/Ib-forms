@@ -232,6 +232,7 @@ export default function PreviewFormWrapper() {
     description: form.description,
     sections: flattenedSections,
     followUpQuestions: form.followUpQuestions || [],
+    vehicleType: form.vehicleType || form.vehicle_type,   // 👈 pass through vehicle type
   };
 
   console.log("=== Final Branching Rules ===");

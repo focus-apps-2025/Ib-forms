@@ -2,6 +2,7 @@ import React from "react";
 import type { Section } from "../../types";
 import QuestionRenderer from "../QuestionRenderer";
 import { useQuestionLogic } from "../../hooks/useQuestionLogic";
+import { useLanguage } from "../../context/LanguageContext";
 
 interface SectionContentProps {
   section: Section;
@@ -9,13 +10,14 @@ interface SectionContentProps {
   answers: Record<string, any>;
   onAnswerChange: (questionId: string, value: any) => void;
   readOnly?: boolean;
+  validationErrors?: Set<string>;
   formId?: string;
   tenantSlug?: string;
   suggestedAnswers?: Record<string, any> | null;
   lastSuggestionSource?: string | null;
   onApplyFullSuggestion?: () => void;
   fetchingSuggestionsForId?: string | null;
-  validationErrors?: Set<string>;
+  vehicleType?: string; // 👈 ADD — drives getLevelXOptions(...)
 }
 
 export default function SectionContent({
@@ -24,14 +26,16 @@ export default function SectionContent({
   answers,
   onAnswerChange,
   readOnly = false,
+  validationErrors,
   formId,
   tenantSlug,
   suggestedAnswers,
   lastSuggestionSource,
   onApplyFullSuggestion,
   fetchingSuggestionsForId = null,
-  validationErrors,
+  vehicleType, // 👈 ADD — drives getLevelXOptions(...)
 }: SectionContentProps) {
+  const { t } = useLanguage();
   const { getOrderedVisibleQuestions } = useQuestionLogic();
   const visibleQuestions = getOrderedVisibleQuestions(
     section.questions || [],
@@ -48,11 +52,11 @@ export default function SectionContent({
       {section.title && section.title !== formTitle && !section.isVirtual && (
         <div className="mb-8">
           <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-2">
-            {section.title}
+            {t(section.title)}
           </h2>
           {section.description && (
             <p className="text-base text-gray-600 dark:text-gray-400">
-              {section.description}
+              {t(section.description)}
             </p>
           )}
         </div>
@@ -62,25 +66,24 @@ export default function SectionContent({
         {visibleQuestions.map((q) => (
           <div
             key={q.id || q._id}
-            className={`${
-              q.showWhen
-                ? "mt-3 ml-4 p-3 border-l-4 border-l-blue-400 bg-blue-100 dark:bg-blue-900/30 rounded-r"
-                : ""
-            }`}
+            className={`${q.showWhen
+              ? "mt-3 ml-4 p-3 border-l-4 border-l-blue-400 bg-blue-100 dark:bg-blue-900/30 rounded-r"
+              : ""
+              }`}
           >
             <QuestionRenderer
               question={q}
-              value={answers[q.id || q._id]}
-              onChange={(value) => onAnswerChange(q.id || q._id, value)}
+              value={answers[q.id]}
+              onChange={(value) => onAnswerChange(q.id, value)}
               readOnly={readOnly}
-              isFollowUp={!!q.showWhen}
-              error={validationErrors?.has(q.id || q._id) ? "Required" : undefined}
               formId={formId}
               tenantSlug={tenantSlug}
+              error={validationErrors?.has(q.id) ? t("This field is required") : undefined}
               suggestedAnswers={suggestedAnswers}
               lastSuggestionSource={lastSuggestionSource}
               onApplyFullSuggestion={onApplyFullSuggestion}
               fetchingSuggestionsForId={fetchingSuggestionsForId}
+              vehicleType={vehicleType} // 👈 ADD
             />
           </div>
         ))}
@@ -93,24 +96,23 @@ export default function SectionContent({
             <div key={sub.id || sub._id} className="space-y-8">
               <div className="border-l-4 border-primary pl-4 py-1">
                 <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100">
-                  {sub.title}
+                  {t(sub.title)}
                 </h3>
                 {sub.description && (
                   <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                    {sub.description}
+                    {t(sub.description)}
                   </p>
                 )}
               </div>
-              
+
               <div className="space-y-8">
                 {getOrderedVisibleQuestions(sub.questions || [], answers).map((q: any) => (
                   <div
                     key={q.id || q._id}
-                    className={`${
-                      q.showWhen
-                        ? "mt-3 ml-4 p-3 border-l-4 border-l-blue-400 bg-blue-100 dark:bg-blue-900/30 rounded-r"
-                        : ""
-                    }`}
+                    className={`${q.showWhen
+                      ? "mt-3 ml-4 p-3 border-l-4 border-l-blue-400 bg-blue-100 dark:bg-blue-900/30 rounded-r"
+                      : ""
+                      }`}
                   >
                     <QuestionRenderer
                       question={q}
@@ -124,6 +126,7 @@ export default function SectionContent({
                       lastSuggestionSource={lastSuggestionSource}
                       onApplyFullSuggestion={onApplyFullSuggestion}
                       fetchingSuggestionsForId={fetchingSuggestionsForId}
+                      vehicleType={vehicleType}
                     />
                   </div>
                 ))}

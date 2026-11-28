@@ -9,6 +9,8 @@ export interface ShowWhen {
   questionId: string;
   value: string | number;
 }
+export type VehicleType = "2W_BIKE" | "2W_SCOOTER" | "3W";
+
 
 export interface Section {
   id: string;
@@ -20,6 +22,7 @@ export interface Section {
   linkedToOption?: string;
   linkedToQuestionId?: string;
   merging?: string;
+  vehicleType?: VehicleType | string;
 }
 
 export interface FollowUpQuestion {
@@ -54,6 +57,7 @@ export interface FollowUpQuestion {
     targetSectionId: string;
     isOtherOption?: boolean;
   }>;
+  vehicleType?: VehicleType | string;
   requireFollowUp?: boolean; // Make follow-up mandatory for certain question types
 }
 
@@ -69,6 +73,7 @@ export interface Question {
   parentFormTitle?: string;
   locationEnabled?: boolean;
   viewType?: "section-wise" | "question-wise";
+  vehicleType?: VehicleType | string;
   followUpConfig?: Record<
     string,
     {

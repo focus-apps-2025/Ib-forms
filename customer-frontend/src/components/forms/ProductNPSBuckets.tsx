@@ -14,18 +14,18 @@ interface ProductNPSBucketsProps {
   value: any;
   onChange: (value: any) => void;
   disabled?: boolean;
-  error?: boolean;
   questionType?: string;
   customHierarchy?: any;
+  vehicleType?: string;
 }
 
 const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
   value,
   onChange,
   disabled,
-  error = false,
   questionType = "productNPSTGWBuckets",
   customHierarchy,
+  vehicleType,
 }) => {
   const [selections, setSelections] = useState({
     level1: value?.level1 || "",
@@ -49,11 +49,25 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
     }
   }, [value]);
 
+  console.error(
+    "🎯🎯🎯 [PNB] RENDER",
+    "\nvehicleType =", vehicleType,
+    "\nquestionType =", questionType,
+    "\nhasCustom =", !!(customHierarchy && Object.keys(customHierarchy).length > 0),
+    "\ncustomKeys =", customHierarchy ? Object.keys(customHierarchy).slice(0, 3) : null,
+    "\nL1 =", getLevel1Options(customHierarchy, questionType, vehicleType)
+  );
+  console.log(
+    "🎯 [PNB] vehicleType =", JSON.stringify(vehicleType),
+    "| questionType =", JSON.stringify(questionType),
+    "| hasCustom =", !!(customHierarchy && Object.keys(customHierarchy).length > 0),
+    "| L1 =", JSON.stringify(getLevel1Options(customHierarchy, questionType, vehicleType))
+  );
+
   const handleLevelChange = (level: string, newValue: string | string[]) => {
     const val = Array.isArray(newValue) ? newValue[0] : newValue;
     const newSelections = { ...selections, [level]: val };
 
-    // Reset subsequent levels
     if (level === "level1") {
       newSelections.level2 = "";
       newSelections.level3 = "";
@@ -82,77 +96,46 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
 
   const mapToOptions = (opts: string[]) => opts.map(opt => ({ value: opt, label: opt }));
 
-  const level1Options = mapToOptions(getLevel1Options(customHierarchy, questionType));
-  const level2Options = selections.level1 ? mapToOptions(getLevel2Options(selections.level1, customHierarchy, questionType)) : [];
-  const level3Options =
-    selections.level1 && selections.level2
-      ? mapToOptions(getLevel3Options(selections.level1, selections.level2, customHierarchy, questionType))
-      : [];
-  const level4Options =
-    selections.level1 && selections.level2 && selections.level3
-      ? mapToOptions(getLevel4Options(selections.level1, selections.level2, selections.level3, customHierarchy, questionType))
-      : [];
-  const level5Options =
-    selections.level1 &&
-    selections.level2 &&
-    selections.level3 &&
-    selections.level4
-      ? mapToOptions(getLevel5Options(
-          selections.level1,
-          selections.level2,
-          selections.level3,
-          selections.level4,
-          customHierarchy,
-          questionType
-        ))
-      : [];
-  const level6Options =
-    selections.level1 &&
-    selections.level2 &&
-    selections.level3 &&
-    selections.level4 &&
-    selections.level5
-      ? mapToOptions(getLevel6Options(
-          selections.level1,
-          selections.level2,
-          selections.level3,
-          selections.level4,
-          selections.level5,
-          customHierarchy,
-          questionType
-        ))
-      : [];
+  const level1Options = mapToOptions(getLevel1Options(customHierarchy, questionType, vehicleType));
+  const level2Options = selections.level1 ? mapToOptions(getLevel2Options(selections.level1, customHierarchy, questionType, vehicleType)) : [];
+  const level3Options = selections.level1 && selections.level2
+    ? mapToOptions(getLevel3Options(selections.level1, selections.level2, customHierarchy, questionType, vehicleType)) : [];
+  const level4Options = selections.level1 && selections.level2 && selections.level3
+    ? mapToOptions(getLevel4Options(selections.level1, selections.level2, selections.level3, customHierarchy, questionType, vehicleType)) : [];
+  const level5Options = selections.level1 && selections.level2 && selections.level3 && selections.level4
+    ? mapToOptions(getLevel5Options(selections.level1, selections.level2, selections.level3, selections.level4, customHierarchy, questionType, vehicleType)) : [];
+  const level6Options = selections.level1 && selections.level2 && selections.level3 && selections.level4 && selections.level5
+    ? mapToOptions(getLevel6Options(selections.level1, selections.level2, selections.level3, selections.level4, selections.level5, customHierarchy, questionType, vehicleType)) : [];
 
   const isService = questionType?.startsWith("service");
   const isCustom = questionType === "custom-hierarchy" || questionType === "hierarchical-choice";
 
   const defaultLabels = isCustom
     ? [
-        "Level 1 (Main Category)",
-        "Level 2 (Sub Option)",
-        "Level 3 (Sub Option)",
-        "Level 4 (Sub Option)",
-        "Level 5 (Sub Option)",
-        "Level 6 (Sub Option)"
-      ]
+      "Level 1 (Main Category)",
+      "Level 2 (Sub Option)",
+      "Level 3 (Sub Option)",
+      "Level 4 (Sub Option)",
+      "Level 5 (Sub Option)",
+      "Level 6 (Sub Option)"
+    ]
     : (questionType === "serviceNPSTGRBuckets" || questionType === "productNPSTGRBuckets")
       ? [
-          "Positive Driver Groups",
-          "Sub Drivers",
-          "Probing Questions",
-          "Answers",
-          "Details",
-          "Final Options"
-        ]
+        "Positive driver group (L2)",
+        "Sub driver (L3)",
+        "L4 Probing Questions",
+        "L5 Probing Questions",
+        "L6 Probing Questions",
+        "L6 Probing Questions"
+      ]
       : [
-          "Complaint Groups",
-          "Sub-complaints",
-          "Probing Questions",
-          "Initial Answers",
-          "Secondary Details",
-          "Final Options"
-        ];
-
+        "Complaint group (L2)",
+        "Sub Complaint (L3)",
+        "L4 Probing questions",
+        "L5 Probing Questions",
+        "L6 Probing Questions",
+        "L6 Probing Questions"
+      ];
   const renderLevel = (
     num: number,
     label: string,
@@ -160,44 +143,40 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
     currentValue: string,
     levelKey: string,
     isVisible: boolean,
-    placeholder: string,
-    error: boolean
+    placeholder: string
   ) => {
     if (!isVisible) return null;
-    
+
     const isSelected = !!currentValue;
 
     return (
-      <div 
-        className="flex-1 min-w-[200px] p-3 bg-gray-50/50 rounded-lg border border-gray-200/80 transition-all duration-300 shadow-sm hover:border-blue-300"
-        style={{ zIndex: 70 - num * 10 }}
+      // FIX: Changed flex-1 to w-full and added min-w-0 to prevent overlap
+      <div
+        className="w-full min-w-0 p-3 bg-gray-50/50 dark:bg-gray-900/40 rounded-lg border border-gray-200/80 dark:border-gray-800 transition-all duration-300 shadow-sm hover:border-primary-300 dark:hover:border-primary-700"
+        style={{ zIndex: 10 - num }}
       >
-        <div className="flex items-center gap-1.5 mb-1.5">
-          <div className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${
-            isSelected 
-              ? "bg-blue-600 text-white shadow-sm" 
-              : error && !isSelected
-                ? "bg-red-50 border border-red-200 text-red-500"
-                : "bg-white border border-gray-300 text-gray-500"
-          }`}>
+        <div className="flex items-center gap-1.5 mb-1.5 min-w-0">
+          <div className={`shrink-0 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${isSelected
+            ? "bg-primary-600 text-white shadow-sm"
+            : "bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-500"
+            }`}>
             {isSelected ? "✓" : num}
           </div>
-          <label className={`text-[10px] font-bold uppercase tracking-tight truncate ${
-            error && !isSelected ? "text-red-500" : "text-gray-500"
-          }`}>
-            L{num}: {label}
+          {/* FIX: Added break-words instead of truncate to prevent weird cut-offs */}
+          <label className="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-tight leading-tight break-words">
+            {/* Only show L{num} if the label doesn't already contain "(L" */}
+            {label.includes("(L") ? label : `L${num}: ${label}`}
           </label>
         </div>
 
-        <div className="w-full">
+        <div className="w-full min-w-0">
           <SearchSelect
             options={options}
             value={currentValue}
             onChange={(val) => handleLevelChange(levelKey, val)}
             placeholder={placeholder}
-            readOnly={disabled}
+            disabled={disabled}
             size="sm"
-            error={error && !isSelected}
           />
         </div>
       </div>
@@ -205,53 +184,39 @@ const ProductNPSBuckets: React.FC<ProductNPSBucketsProps> = ({
   };
 
   return (
-    <div className={`bg-white rounded-xl border overflow-visible shadow-sm transition-all duration-300 ${
-      error ? "border-red-500 ring-4 ring-red-500/10" : "border-gray-200"
-    }`}>
-      <div className={`bg-gray-50 px-4 py-2 border-b transition-colors duration-300 ${
-        error ? "border-red-100 bg-red-50/30" : "border-gray-200"
-      }`}>
+    <div className="bg-white dark:bg-gray-950 rounded-xl border border-gray-200 dark:border-gray-800 overflow-visible shadow-sm">
+      <div className="bg-gray-50/50 dark:bg-gray-900 px-4 py-2 border-b border-gray-200 dark:border-gray-800">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className={`p-1 rounded transition-colors duration-300 ${
-              error ? "bg-red-100" : "bg-blue-100"
-            }`}>
-              <Layers className={`w-3.5 h-3.5 ${error ? "text-red-600" : "text-blue-600"}`} />
+            <div className="p-1 bg-primary-50 dark:bg-primary-900/30 rounded">
+              <Layers className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
             </div>
-            <h3 className={`text-xs font-bold leading-none ${
-              error ? "text-red-900" : "text-gray-900"
-            }`}>
+            <h3 className="text-xs font-bold text-gray-900 dark:text-white leading-none">
               {(questionType || "").toLowerCase().includes("custom") || (questionType || "").toLowerCase().includes("hierarchical")
                 ? "Hierarchical Multiple Choice"
                 : isService
-                ? "Service Hierarchy"
-                : "Product Hierarchy"}
+                  ? "Service Hierarchy"
+                  : "Product Hierarchy"}
             </h3>
           </div>
-          {error ? (
-            <span className="text-[9px] font-black uppercase text-red-500 bg-white px-2 py-0.5 rounded-full border border-red-200 shadow-sm animate-pulse">
-              Selection Required
-            </span>
-          ) : (
-            <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
-              Column-wise view
-            </span>
-          )}
+          <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+            Column-wise view
+          </span>
         </div>
       </div>
 
       <div className="p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-          {renderLevel(1, defaultLabels[0], level1Options, selections.level1, "level1", true, isService ? "Search Primary Driver..." : "Search Primary Group...", error)}
-          {renderLevel(2, defaultLabels[1], level2Options, selections.level2, "level2", !!selections.level1 && level2Options.length > 0, isService ? "Define Sub-driver..." : "Define Sub-complaint...", error)}
-          {renderLevel(3, defaultLabels[2], level3Options, selections.level3, "level3", !!selections.level2 && level3Options.length > 0, "Select Probing Question...", error)}
-          {renderLevel(4, defaultLabels[3], level4Options, selections.level4, "level4", !!selections.level3 && level4Options.length > 0, isService ? "Provide Answer..." : "Provide Initial Answer...", error)}
-          {renderLevel(5, defaultLabels[4], level5Options, selections.level5, "level5", !!selections.level4 && level5Options.length > 0, "Add Secondary Detail...", error)}
-          {renderLevel(6, defaultLabels[5], level6Options, selections.level6, "level6", !!selections.level5 && level6Options.length > 0, "Choose Final Selection...", error)}
+        <div className="flex flex-wrap gap-3 items-start">
+
+          {renderLevel(1, defaultLabels[0], level1Options, selections.level1, "level1", true, isService ? "Search Primary Driver..." : "Search Primary Group...")}
+          {renderLevel(2, defaultLabels[1], level2Options, selections.level2, "level2", !!selections.level1 && level2Options.length > 0, isService ? "Define Sub-driver..." : "Define Sub-complaint...")}
+          {renderLevel(3, defaultLabels[2], level3Options, selections.level3, "level3", !!selections.level2 && level3Options.length > 0, "Select Probing Question...")}
+          {renderLevel(4, defaultLabels[3], level4Options, selections.level4, "level4", !!selections.level3 && level4Options.length > 0, isService ? "Provide Answer..." : "Provide Initial Answer...")}
+          {renderLevel(5, defaultLabels[4], level5Options, selections.level5, "level5", !!selections.level4 && level5Options.length > 0, "Add Secondary Detail...")}
+          {renderLevel(6, defaultLabels[5], level6Options, selections.level6, "level6", !!selections.level5 && level6Options.length > 0, "Choose Final Selection...")}
         </div>
       </div>
     </div>
   );
 };
-
 export default ProductNPSBuckets;

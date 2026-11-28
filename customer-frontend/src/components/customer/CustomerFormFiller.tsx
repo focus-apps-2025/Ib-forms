@@ -41,6 +41,8 @@ interface Form {
   sections: any[];
   viewType?: "section-wise" | "question-wise";
   followUpQuestions?: any[];
+  vehicleType?: "2W_BIKE" | "3W" | "2W_SCOOTER";
+
 }
 
 interface CustomerFormFillerProps {
@@ -101,7 +103,7 @@ export default function CustomerFormFiller({
         if (parsed && parsed.url && parsed.location) {
           return !!parsed.url;
         }
-      } catch {}
+      } catch { }
       return value.trim().length > 0;
     }
 
@@ -837,18 +839,18 @@ export default function CustomerFormFiller({
 
     // Trigger suggestions ONLY if tracking is enabled and input is meaningful
     const isMeaningful = (typeof value === 'string' && value.trim().length >= 2) || typeof value === 'number';
-    
+
     // Skip trigger if value matches existing suggestion (already selected)
     const currentMatchingSuggestion = getExistingSuggestion(questionId);
-    const isAlreadySuggested = currentMatchingSuggestion !== null && 
-                               String(currentMatchingSuggestion).trim().toLowerCase() === String(value).trim().toLowerCase();
+    const isAlreadySuggested = currentMatchingSuggestion !== null &&
+      String(currentMatchingSuggestion).trim().toLowerCase() === String(value).trim().toLowerCase();
 
     if (isTrackingEnabled && isMeaningful && formId && !isAlreadySuggested) {
       console.log(`[FormFiller] Input is meaningful, checking for suggestions... (Fetching for: ${fetchingSuggestionsForId})`);
       // Clear previous timeout if exists to debounce
       const timeoutId = (window as any)._suggestionTimeout;
       if (timeoutId) clearTimeout(timeoutId);
-      
+
       (window as any)._suggestionTimeout = setTimeout(() => {
         // Only fetch if not already fetching for THIS question OR if the fetch is taking too long
         if (fetchingSuggestionsForId !== questionId) {
@@ -862,7 +864,7 @@ export default function CustomerFormFiller({
 
   const fetchSuggestions = async (questionId: string, value: any) => {
     if (!formId) return;
-    
+
     // Helper to get suggested value for a question ID
     const getExistingSuggestion = (qId: string) => {
       if (!suggestedAnswers) return null;
@@ -878,54 +880,54 @@ export default function CustomerFormFiller({
     // 1. We just showed a suggestion from the exact same search source
     // 2. The value being set is already the one we have as a suggestion (e.g. user clicked a pill)
     const currentMatchingSuggestion = getExistingSuggestion(questionId);
-    if (lastSuggestionSource === `${questionId}:${value}` || 
-       (currentMatchingSuggestion !== null && String(currentMatchingSuggestion).trim().toLowerCase() === String(value).trim().toLowerCase())) {
+    if (lastSuggestionSource === `${questionId}:${value}` ||
+      (currentMatchingSuggestion !== null && String(currentMatchingSuggestion).trim().toLowerCase() === String(value).trim().toLowerCase())) {
       console.log("[FormFiller] Skipping fetch: already have this match or same source");
       return;
     }
-    
+
     try {
       console.log(`[FormFiller] Fetching suggestions from API - Question: ${questionId}, Value: ${value}, Tenant: ${tenantSlug}`);
       setFetchingSuggestionsForId(questionId);
-      
+
       // Do NOT clear old suggestions immediately to avoid flickering UI for other fields
       // This ensures that when you choose a suggestion for Q1, Q2/Q3 suggestions stay visible during the brief refresh
-      
+
       const result = await apiClient.getSuggestedAnswers(
         formId,
         questionId,
         value,
         tenantSlug
       );
-      
+
       console.log("[FormFiller] API Result:", result);
       setLastSuggestionSource(`${questionId}:${value}`);
-      
+
       if (result && result.suggestedAnswers) {
         // result.suggestedAnswers is the actual Map of answers
         const suggestions = result.suggestedAnswers;
-        
+
         // Count answers OTHER THAN the one currently being typed
         const totalAnswersCount = Object.keys(suggestions).filter(key => {
-          return suggestions[key] !== null && 
-                 suggestions[key] !== undefined && 
-                 String(suggestions[key]).trim() !== "";
+          return suggestions[key] !== null &&
+            suggestions[key] !== undefined &&
+            String(suggestions[key]).trim() !== "";
         }).length;
-        
+
         const hasSubstantialData = totalAnswersCount > 0;
-        
+
         console.log(`[FormFiller] Found suggestions. Total answers count: ${totalAnswersCount}. Substantial: ${hasSubstantialData}`);
-        
+
         setSuggestedAnswers({
           ...suggestions,
           _is_substantial: hasSubstantialData,
           _no_match: false
         });
-        
+
         showSuccess("Previous answers found!");
       } else {
         console.log("[FormFiller] No suggestions returned from API, marking as no-match");
-        setSuggestedAnswers({ _no_match: true }); 
+        setSuggestedAnswers({ _no_match: true });
       }
     } catch (err) {
       console.error("[FormFiller] Failed to fetch suggestions:", err);
@@ -1162,7 +1164,7 @@ export default function CustomerFormFiller({
 
     // If viewType is question-wise, split each section into multiple virtual sections (one per question)
     const effectiveViewType = form?.viewType || (form as any)?.view_type || "section-wise";
-    
+
     if (effectiveViewType === "question-wise") {
       const virtualSections: any[] = [];
       baseSections.forEach((section, sIdx) => {
@@ -1574,12 +1576,12 @@ export default function CustomerFormFiller({
               r.questionId === q.id &&
               (Array.isArray(answer)
                 ? answer.some(
-                    (v) =>
-                      v?.toString().toLowerCase() ===
-                      r.optionLabel?.toLowerCase(),
-                  )
+                  (v) =>
+                    v?.toString().toLowerCase() ===
+                    r.optionLabel?.toLowerCase(),
+                )
                 : answer.toString().toLowerCase() ===
-                  r.optionLabel?.toLowerCase()),
+                r.optionLabel?.toLowerCase()),
           );
 
           if (
@@ -1696,19 +1698,18 @@ export default function CustomerFormFiller({
       >
         <div className="max-w-xl w-full bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xl overflow-hidden backdrop-blur-xl">
           {/* Card Top Banner */}
-          <div className="p-6 sm:p-8 border-b border-slate-100 dark:border-slate-800/80 bg-gradient-to-r from-blue-50/60 to-indigo-50/60 dark:from-blue-950/20 dark:to-indigo-950/20 flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-[11px] font-bold uppercase tracking-wider">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>{t("Verification Required")}</span>
-              </div>
-              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white pt-1">
-                {t("Location Verification")}
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                {form.title}
-              </p>
+          <div className="p-4 sm:p-8 border-b border-slate-100 dark:border-slate-800/80 bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900 dark:to-transparent">            <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-[11px] font-bold uppercase tracking-wider">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>{t("Verification Required")}</span>
             </div>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white pt-1">
+              {t("Location Verification")}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              {form.title}
+            </p>
+          </div>
 
             <button
               onClick={toggleDarkMode}
@@ -1825,103 +1826,39 @@ export default function CustomerFormFiller({
       </div>
 
       {/* Header Section */}
-      <header
-        className="sticky top-0 z-40 backdrop-blur-xl bg-white/85 dark:bg-slate-950/85 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300 shadow-sm"
-      >
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-6">
-            {/* Form Info */}
-            <div className="flex flex-col flex-1 min-w-0 w-full sm:w-auto">
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/60">
-                  {tenantSlug}
-                </span>
-                <h1
-                  className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate"
-                >
-                  <TranslatedText text={form.title} />
-                </h1>
-              </div>
-              {form.description && (
-                <p
-                  className="text-xs text-slate-500 dark:text-slate-400 truncate sm:whitespace-normal mt-0.5"
-                >
-                  <TranslatedText text={form.description} />
-                </p>
-              )}
+      <header className="sticky top-0 z-40 backdrop-blur-xl bg-white/85 dark:bg-slate-950/85 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300 shadow-sm">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5">
+
+
+          {/* TOP ROW: Title and Icons */}
+          <div className="flex items-center justify-between gap-1.5 w-full">
+
+
+            {/* Title Area - flex-1 makes it take up all available space and pushes icons to the right */}
+            {/* Title Area - flex-1 makes it take up all available space and pushes icons to the right */}
+            <div className="flex items-center gap-1.5 flex-1 min-w-0">
+              <span className="text-[7px] sm:text-[8px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 px-1 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/60 shrink-0">
+                {tenantSlug}
+              </span>
+              <h6 className="text-xs sm:text-sm font-bold tracking-tight text-slate-700 dark:text-white truncate">
+                <TranslatedText text={form.title} />
+              </h6>
             </div>
 
-            {/* Stepper Progress Bar */}
-            {form.sections && (() => {
-              const mainSections = getMainSections();
-              const currentSection = mainSections[currentSectionIndex];
-              const totalSections = mainSections.length;
-              
-              let progressPercentage = 0;
-              let progressLabel = "";
-              const effectiveViewType = form?.viewType || (form as any)?.view_type || "section-wise";
-              
-              if (effectiveViewType === "question-wise" && currentSection?.isVirtual) {
-                progressPercentage = ((currentSection.originalSectionIndex + 1) / currentSection.totalOriginalSections) * 100;
-                progressLabel = `${currentSection.originalSectionIndex + 1} of ${currentSection.totalOriginalSections}`;
-              } else {
-                progressPercentage = ((currentSectionIndex + 1) / totalSections) * 100;
-                progressLabel = `${currentSectionIndex + 1} of ${totalSections}`;
-              }
-
-              const getMotivationalText = (pct: number) => {
-                if (pct <= 25) return t("👋 Off to a great start!");
-                if (pct <= 50) return t("🚀 Keep going, you're doing great!");
-                if (pct <= 75) return t("⭐ More than halfway there!");
-                if (pct < 100) return t("🎉 Almost finished!");
-                return t("✨ All done! Ready to submit");
-              };
-
-              return (
-                <div className="flex flex-col gap-1 w-full sm:w-auto sm:flex-1 sm:max-w-xs justify-between sm:justify-end">
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-slate-600 dark:text-slate-300 text-[11px] font-bold truncate flex items-center gap-1">
-                      <span>{getMotivationalText(progressPercentage)}</span>
-                    </span>
-                    <span className="text-blue-600 dark:text-blue-400 font-bold text-xs whitespace-nowrap ml-2">
-                      {Math.round(progressPercentage)}%
-                    </span>
-                  </div>
-                  <div
-                    className="w-full h-2 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800"
-                  >
-                    <div
-                      className="h-full bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 rounded-full transition-all duration-500 ease-out shadow-sm"
-                      style={{
-                        width: `${progressPercentage}%`,
-                      }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500 font-medium">
-                    <span>{effectiveViewType === "question-wise" ? t("Question") : t("Section")} {progressLabel}</span>
-                    <span className="flex items-center gap-1">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      {t("Auto-saved")}
-                    </span>
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Controls */}
-            <div className="flex items-center gap-2 self-end sm:self-center">
+            {/* Icons (Sample, Language, Theme) - Right aligned */}
+            <div className="flex items-center gap-1.5 shrink-0">
               {isDebugMode && (
                 <button
                   type="button"
                   onClick={handleLoadSampleData}
                   disabled={loadingSampleData}
-                  className="p-2 rounded-xl text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 hover:bg-blue-100 transition-colors"
+                  className="p-1.5 rounded-lg text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 hover:bg-blue-100 transition-colors shadow-sm"
                   title={loadingSampleData ? t("Loading Sample Data...") : t("Debug: Load Sample Data")}
                 >
                   {loadingSampleData ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Database className="h-4 w-4" />
+                    <Database className="h-3.5 w-3.5" />
                   )}
                 </button>
               )}
@@ -1930,18 +1867,75 @@ export default function CustomerFormFiller({
 
               <button
                 onClick={toggleDarkMode}
-                className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors shadow-sm"
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors shadow-sm"
                 title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
               >
-                {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                {darkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
               </button>
             </div>
+
           </div>
+
+          {/* BOTTOM ROW: Progress Bar */}
+          {form.sections && (() => {
+            const mainSections = getMainSections();
+            const currentSection = mainSections[currentSectionIndex];
+            const totalSections = mainSections.length;
+
+            let progressPercentage = 0;
+            const effectiveViewType = form?.viewType || (form as any)?.view_type || "section-wise";
+
+            if (effectiveViewType === "question-wise" && currentSection?.isVirtual) {
+              progressPercentage = ((currentSection.originalSectionIndex + 1) / currentSection.totalOriginalSections) * 100;
+            } else {
+              progressPercentage = ((currentSectionIndex + 1) / totalSections) * 100;
+            }
+
+            const getMotivationalText = (pct: number) => {
+              if (pct <= 25) return t("👋 Off to a great start!");
+              if (pct <= 50) return t("🚀 Keep going, you're doing great!");
+              if (pct <= 75) return t("⭐ More than halfway there!");
+              if (pct < 100) return t("🎉 Almost finished!");
+              return t("✨ All done! Ready to submit");
+            };
+
+            return (
+              <div className="mt-2 flex flex-col gap-0.5 w-full">
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span className="text-slate-600 dark:text-slate-300 text-[11px] font-bold truncate flex items-center gap-1">
+                    {/* Show section details instead of motivational text */}
+                    <span>
+                      {effectiveViewType === "question-wise" && currentSection?.isVirtual
+                        ? `${t("Section")} ${currentSection.originalSectionIndex + 1} / ${currentSection.totalOriginalSections}`
+                        : `${t("Section")} ${currentSectionIndex + 1} / ${totalSections}`}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1 text-[10px] text-slate-400 dark:text-slate-500 font-medium">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    {t("Auto-saved")}
+                  </span>
+                  <span className="text-blue-600 dark:text-blue-400 font-bold text-xs whitespace-nowrap ml-2">
+                    {Math.round(progressPercentage)}%
+                  </span>
+                </div>
+                <div className="w-full h-2 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
+                  <div
+                    className="h-full bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 rounded-full transition-all duration-500 ease-out shadow-sm"
+                    style={{ width: `${progressPercentage}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-end mt-1">
+
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </header>
 
       {/* Main Form Content */}
-      <main className="flex-1 py-6 sm:py-10">
+      <main className="flex-1 pt-4 pb-48 sm:pt-6 sm:pb-28">
+
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <form
             id="customer-form"
@@ -1997,7 +1991,7 @@ export default function CustomerFormFiller({
                               </p>
                             </div>
                           </div>
-                          <button 
+                          <button
                             type="button"
                             onClick={() => {
                               setSuggestedAnswers(null);
@@ -2051,37 +2045,20 @@ export default function CustomerFormFiller({
                     className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xl shadow-slate-900/5 dark:shadow-black/20 overflow-hidden transition-all duration-300"
                   >
                     {/* Section Header */}
-                    <div
-                      className="p-6 sm:p-8 border-b border-slate-100 dark:border-slate-800/80 bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900 dark:to-transparent"
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="space-y-2 flex-1">
-                          <div className="inline-flex items-center gap-2">
-                            <span className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-300 text-xs font-bold">
-                              {effectiveViewType === "question-wise" && currentMainSection.isVirtual
-                                ? `${t("Section")} ${currentMainSection.originalSectionIndex + 1}`
-                                : `${t("Section")} 0${currentSectionIndex + 1} / 0${mainSections.length}`}
-                            </span>
-                            {effectiveViewType === "question-wise" && currentMainSection.isVirtual && (
-                              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                                • {t("Question")} {currentMainSection.questionIndex + 1} {t("of")} {currentMainSection.totalQuestionsInSection}
-                              </span>
-                            )}
-                          </div>
+                    <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-100 dark:border-slate-800/80 bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900 dark:to-transparent">
+                      {/* Changed to always flex-row and added justify-between */}
+                      <div className="flex flex-row items-center justify-between gap-3 w-full">
 
+                        <div className="space-y-0.5 flex-1 min-w-0">
                           {currentMainSection.title && currentMainSection.title !== form.title && (
-                            <h2
-                              className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white"
-                            >
+                            <h5 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
                               <TranslatedText text={currentMainSection.title || currentMainSection.name} />
-                            </h2>
+                            </h5>
                           )}
 
                           {currentMainSection.description &&
                             currentMainSection.description !== form.description && (
-                              <p
-                                className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl"
-                              >
+                              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 leading-snug max-w-2xl truncate">
                                 <TranslatedText text={currentMainSection.description} />
                               </p>
                             )}
@@ -2097,20 +2074,19 @@ export default function CustomerFormFiller({
                           const isComplete = answeredCount === secQuestions.length && secQuestions.length > 0;
 
                           return (
-                            <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
-                              <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
-                                isComplete
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 shadow-sm'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-                              }`}>
+                            <div className="flex items-center shrink-0">
+                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition-all ${isComplete
+                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 shadow-sm'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                                }`}>
                                 {isComplete ? (
                                   <>
-                                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                    <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                                     <span>{t("Section Complete")}</span>
                                   </>
                                 ) : (
                                   <>
-                                    <span className="h-2 w-2 rounded-full bg-blue-500 animate-pulse" />
+                                    <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-pulse" />
                                     <span>{answeredCount} of {secQuestions.length} answered</span>
                                   </>
                                 )}
@@ -2122,10 +2098,10 @@ export default function CustomerFormFiller({
                     </div>
 
                     {/* Section Questions Content */}
-                    <div className="p-6 sm:p-10 space-y-8">
+                    <div className="p-4 sm:p-10 space-y-4 sm:space-y-8">
                       {allSectionsToDisplay.map((section) => (
                         <div key={section.id}>
-                          {section.isSubsection && (
+                          {/* {section.isSubsection && (
                             <div
                               className="mb-6 pb-3 border-b border-emerald-100 dark:border-emerald-900/40"
                             >
@@ -2142,7 +2118,7 @@ export default function CustomerFormFiller({
                                 </p>
                               )}
                             </div>
-                          )}
+                          )} */}
                           <SectionContent
                             section={section}
                             formTitle={form.title}
@@ -2155,6 +2131,8 @@ export default function CustomerFormFiller({
                             lastSuggestionSource={lastSuggestionSource}
                             onApplyFullSuggestion={applySuggestions}
                             fetchingSuggestionsForId={fetchingSuggestionsForId}
+                            vehicleType={(form as any)?.vehicleType}
+                          // 👈 add
                           />
                         </div>
                       ))}
@@ -2168,9 +2146,8 @@ export default function CustomerFormFiller({
       </main>
 
       {/* Sticky Bottom Navigation */}
-      <footer
-        className="sticky bottom-0 z-40 backdrop-blur-xl bg-white/90 dark:bg-slate-950/90 border-t border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300 py-3.5 sm:py-4 shadow-lg shadow-black/5"
-      >
+      <footer className="fixed bottom-0 left-0 right-0 z-[999] backdrop-blur-xl bg-white/95 dark:bg-slate-950/95 border-t border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300 py-3 sm:py-4 shadow-[0_-4px_20px_-5px_rgba(0,0,0,0.1)]">
+
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
             {/* Left: Back to Portal & Location status */}

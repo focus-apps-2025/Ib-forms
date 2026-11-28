@@ -29,6 +29,7 @@ import pdfRoutes from './routes/pdfRoutes.js';
 import githubWebhookRoutes from "./routes/githubWebhook.js";
 import formInviteRoutes from './routes/formInviteRoutes.js';
 import uploadRoutes from './routes/upload.js';
+import translateRoutes from './routes/translate.js';
 import compression from 'compression';
 import initRedis from './config/redis.js';
 
@@ -137,6 +138,7 @@ app.use("/api/tenants", tenantRoutes);
 app.use("/api/parameters", parameterRoutes);
 app.use('/api/pdf', pdfRoutes);
 app.use('/api/forms', formInviteRoutes);
+app.use('/api', translateRoutes);
 
 
 process.on('SIGTERM', async () => {

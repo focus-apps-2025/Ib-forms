@@ -33,6 +33,7 @@ interface QuestionRendererProps {
   lastSuggestionSource?: string | null;
   onApplyFullSuggestion?: (specificAnswers?: Record<string, any>) => void;
   fetchingSuggestionsForId?: string | null;
+  vehicleType?: string;
 }
 
 const getRankStyle = (answer: any, darkMode: boolean = false) => {
@@ -61,7 +62,7 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
 
 const getGoogleDriveDirectLink = (url: string) => {
   if (!url) return url;
-  
+
   // Handle Google Drive sharing links
   if (url.includes('drive.google.com/file/d/')) {
     const fileId = url.split('/d/')[1]?.split('/')[0];
@@ -69,7 +70,7 @@ const getGoogleDriveDirectLink = (url: string) => {
       return `https://docs.google.com/uc?export=download&id=${fileId}`;
     }
   }
-  
+
   // Handle Google Drive open links
   if (url.includes('drive.google.com/open?id=')) {
     const fileId = url.split('id=')[1]?.split('&')[0];
@@ -99,6 +100,7 @@ export default function QuestionRenderer({
   onApplyFullSuggestion,
   fetchingSuggestionsForId = null,
   error,
+  vehicleType,
 }: QuestionRendererProps) {
   const { darkMode } = useTheme();
   const { t } = useLanguage();
@@ -240,8 +242,8 @@ export default function QuestionRenderer({
       ? currentVal.length > 0 || (suggestedAnswers && !suggestedAnswers._no_match)
         ? currentVal.length > 0
           ? previousAnswers.filter((a) =>
-              String(a).toLowerCase().includes(currentVal),
-            )
+            String(a).toLowerCase().includes(currentVal),
+          )
           : previousAnswers
         : []
       : [];
@@ -281,11 +283,10 @@ export default function QuestionRenderer({
                 onChange(historicalToShow);
               }
             }}
-            className={`px-3 py-1.5 rounded-lg text-[11px] font-black border transition-all duration-300 flex items-center gap-2 group relative overflow-hidden ${
-              darkMode
-                ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30 shadow-lg shadow-emerald-500/10"
-                : "bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700 shadow-lg shadow-emerald-500/20"
-            }`}
+            className={`px-3 py-1.5 rounded-lg text-[11px] font-black border transition-all duration-300 flex items-center gap-2 group relative overflow-hidden ${darkMode
+              ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30 shadow-lg shadow-emerald-500/10"
+              : "bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700 shadow-lg shadow-emerald-500/20"
+              }`}
           >
             <div className="absolute inset-0 bg-white/10 translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
             <RefreshCw className="h-3 w-3 relative z-10 animate-pulse" />
@@ -304,7 +305,7 @@ export default function QuestionRenderer({
           if (
             historicalToShow &&
             String(answer).trim().toLowerCase() ===
-              String(historicalToShow).trim().toLowerCase()
+            String(historicalToShow).trim().toLowerCase()
           )
             return null;
 
@@ -313,11 +314,10 @@ export default function QuestionRenderer({
               key={index}
               type="button"
               onClick={() => onChange && onChange(answer)}
-              className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all duration-200 ${
-                darkMode
-                  ? "bg-slate-800/50 border-slate-700 text-slate-300 hover:bg-blue-900/30 hover:border-blue-800 hover:text-blue-400"
-                  : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600"
-              }`}
+              className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all duration-200 ${darkMode
+                ? "bg-slate-800/50 border-slate-700 text-slate-300 hover:bg-blue-900/30 hover:border-blue-800 hover:text-blue-400"
+                : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600"
+                }`}
             >
               {answer}
             </button>
@@ -345,15 +345,15 @@ export default function QuestionRenderer({
     if (!isTrackingEnabled || !suggestedAnswers || !suggestedAnswers._no_match || !lastSuggestionSource || readOnly) {
       return null;
     }
-    
+
     const [sourceId, sourceValue] = lastSuggestionSource.split(":");
     if (sourceId !== (question.id || question._id)) return null;
-    
+
     // Only show if the source value (what was searched) matches current input
     if (String(value || "").trim().toLowerCase() !== String(sourceValue || "").trim().toLowerCase()) {
       return null;
     }
-    
+
     return (
       <div className="mt-2 flex items-center gap-1.5 animate-in fade-in duration-300">
         <div className="h-1.5 w-1.5 bg-slate-400 rounded-full"></div>
@@ -377,7 +377,7 @@ export default function QuestionRenderer({
 
     const qId = question.id || (question as any)._id;
     const suggestedValue = getSuggestedValue(qId);
-    
+
     // Only show if we HAVE a suggestion for this specific field
     if (suggestedValue === undefined || suggestedValue === null || String(suggestedValue).trim() === "") {
       return null;
@@ -396,11 +396,10 @@ export default function QuestionRenderer({
             e.preventDefault();
             onApplyFullSuggestion();
           }}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-all shadow-sm ${
-            darkMode
-              ? 'bg-blue-500/10 text-blue-400 border-blue-500/20 hover:bg-blue-500/20 hover:border-blue-500/30'
-              : 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100 hover:border-blue-300'
-          }`}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-all shadow-sm ${darkMode
+            ? 'bg-blue-500/10 text-blue-400 border-blue-500/20 hover:bg-blue-500/20 hover:border-blue-500/30'
+            : 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100 hover:border-blue-300'
+            }`}
         >
           <RefreshCw className="h-3 w-3" />
           Show the filled answer
@@ -417,7 +416,7 @@ export default function QuestionRenderer({
             <ParagraphInput
               question={question}
               value={value}
-              onChange={onChange || (() => {})}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -432,11 +431,12 @@ export default function QuestionRenderer({
           <div className="space-y-1">
             <SearchSelect
               options={
-                question.options?.map((opt) => ({ value: opt, label: opt })) || []
+                // value={opt} with {t(opt)} as the label
+                question.options?.map((opt) => ({ value: opt, label: t(opt) })) || []
               }
               value={value || ""}
               onChange={onChange}
-              placeholder="Select an option..."
+              placeholder={t("Select an option...")}
               required={question.required}
               readOnly={readOnly}
               error={!!error}
@@ -455,18 +455,17 @@ export default function QuestionRenderer({
               onChange={(e) => !readOnly && onChange && onChange(e.target.value)}
               required={question.required}
               disabled={readOnly}
-              className={`w-full px-3 py-1.5 border rounded-xl text-[11px] font-medium transition-all duration-300 ${
-                darkMode 
-                  ? 'bg-slate-900/50 border-slate-800 text-slate-200 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10' 
-                  : 'bg-white/50 border-slate-200 text-slate-900 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10'
-              } ${readOnly ? "opacity-50 cursor-not-allowed" : ""} ${
-                error ? "border-red-500 ring-4 ring-red-500/10" : ""
-              }`}
+              className={`w-full px-3 py-1.5 border rounded-xl text-[11px] font-medium transition-all duration-300 ${darkMode
+                ? 'bg-slate-900/50 border-slate-800 text-slate-200 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10'
+                : 'bg-white/50 border-slate-200 text-slate-900 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10'
+                } ${readOnly ? "opacity-50 cursor-not-allowed" : ""} ${error ? "border-red-500 ring-4 ring-red-500/10" : ""
+                }`}
             >
-              <option value="">Select an option</option>
+              <option value="">{t("Select an option")}</option>
               {question.options?.map((option) => (
+                // value={option} with {t(option)} as the label
                 <option key={option} value={option}>
-                  {option}
+                  {t(option)}
                 </option>
               ))}
             </select>
@@ -483,8 +482,8 @@ export default function QuestionRenderer({
           question.options && question.options.length > 0
             ? question.options
             : question.type === "yesNoNA"
-            ? ["Yes", "No", "N/A"]
-            : [];
+              ? ["Yes", "No", "N/A"]
+              : [];
         const inputType = question.type === "checkbox" ? "checkbox" : "radio";
         return (
           <div className="space-y-1">
@@ -492,19 +491,18 @@ export default function QuestionRenderer({
               {options.map((option) => (
                 <label
                   key={option}
-                  className={`flex items-center space-x-3 cursor-pointer p-2 rounded-lg border transition-all duration-200 ${
-                    (question.type === "checkbox" ? Array.isArray(value) && value.includes(option) : value === option)
-                      ? 'border-blue-500/50 bg-blue-500/5 dark:bg-blue-500/10'
-                      : error 
-                        ? 'border-red-500 bg-red-50/50 dark:bg-red-500/5'
-                        : 'border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50 hover:bg-slate-50 dark:hover:bg-slate-800'
-                  }`}
+                  className={`flex items-center space-x-3 cursor-pointer p-2 rounded-lg border transition-all duration-200 ${(question.type === "checkbox" ? Array.isArray(value) && value.includes(option) : value === option)
+                    ? 'border-blue-500/50 bg-blue-500/5 dark:bg-blue-500/10'
+                    : error
+                      ? 'border-red-500 bg-red-50/50 dark:bg-red-500/5'
+                      : 'border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    }`}
                 >
                   <div className="relative flex items-center">
                     <input
                       type={inputType}
                       name={question.id}
-                      value={option}
+                      value={option} // value={option} keeps stored data untranslated
                       checked={
                         question.type === "checkbox"
                           ? Array.isArray(value) && value.includes(option)
@@ -529,12 +527,14 @@ export default function QuestionRenderer({
                       }}
                       required={question.required && !value}
                       disabled={readOnly}
-                      className={`h-3.5 w-3.5 text-blue-600 focus:ring-blue-500/20 border-slate-300 dark:border-slate-700 dark:bg-slate-900 ${
-                        readOnly ? "cursor-not-allowed" : ""
-                      } ${question.type === 'radio' ? 'rounded-full' : 'rounded'}`}
+                      className={`h-3.5 w-3.5 text-blue-600 focus:ring-blue-500/20 border-slate-300 dark:border-slate-700 dark:bg-slate-900 ${readOnly ? "cursor-not-allowed" : ""
+                        } ${question.type === 'radio' ? 'rounded-full' : 'rounded'}`}
                     />
                   </div>
-                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 transition-colors group-hover:text-blue-600 dark:group-hover:text-blue-400">{option}</span>
+                  {/* value={option} with {t(option)} as the label */}
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 transition-colors group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                    {t(option)}
+                  </span>
                 </label>
               ))}
             </div>
@@ -552,7 +552,7 @@ export default function QuestionRenderer({
             <GridQuestion
               question={question}
               value={value || {}}
-              onChange={onChange || (() => {})}
+              onChange={onChange || (() => { })}
               type={question.type === "radio-grid" ? "radio" : "checkbox"}
               readOnly={readOnly}
               error={!!error}
@@ -569,7 +569,7 @@ export default function QuestionRenderer({
             <RadioImageQuestion
               question={question}
               value={value}
-              onChange={onChange || (() => {})}
+              onChange={onChange || (() => { })}
               error={!!error}
             />
             {renderLoadingIndicator()}
@@ -584,7 +584,7 @@ export default function QuestionRenderer({
             <RatingQuestion
               question={question}
               value={value}
-              onChange={onChange || (() => {})}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -600,7 +600,7 @@ export default function QuestionRenderer({
             <RatingNumberQuestion
               question={question}
               value={value}
-              onChange={onChange || (() => {})}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -616,7 +616,7 @@ export default function QuestionRenderer({
             <SatisfactionRatingQuestion
               question={question}
               value={value}
-              onChange={onChange || (() => {})}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -632,7 +632,7 @@ export default function QuestionRenderer({
             <ScaleQuestion
               question={question}
               value={value}
-              onChange={onChange || (() => {})}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -648,7 +648,7 @@ export default function QuestionRenderer({
             <SliderFeedback
               question={question}
               value={value}
-              onChange={onChange || (() => {})}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -664,7 +664,7 @@ export default function QuestionRenderer({
             <EmojiStarFeedback
               question={question}
               value={value}
-              onChange={onChange || (() => {})}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -680,7 +680,7 @@ export default function QuestionRenderer({
             <EmojiReactionFeedback
               question={question}
               value={value}
-              onChange={onChange || (() => {})}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -703,11 +703,13 @@ export default function QuestionRenderer({
           <div className="space-y-1">
             <ProductNPSBuckets
               value={value}
-              onChange={onChange || (() => {})}
+              onChange={onChange || (() => { })}
               disabled={readOnly}
               error={!!error}
               questionType={question.type as any}
-              customHierarchy={question.customHierarchy}
+              customHierarchy={question.customHierarchy}    // 👈 HERE
+
+              vehicleType={vehicleType}
             />
             {renderLoadingIndicator()}
             {renderNoMatchIndicator()}
@@ -721,7 +723,7 @@ export default function QuestionRenderer({
             <FileInput
               question={question}
               value={value}
-              onChange={onChange || (() => {})}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               isValidationError={!!error}
             />
@@ -738,7 +740,7 @@ export default function QuestionRenderer({
             <DateTimeInput
               question={question}
               value={value}
-              onChange={onChange || (() => {})}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -757,14 +759,12 @@ export default function QuestionRenderer({
               onChange={(e) => !readOnly && onChange && onChange(e.target.value)}
               required={question.required}
               disabled={readOnly}
-              className={`w-full px-3 py-1.5 border rounded-xl text-[11px] font-medium transition-all duration-300 ${
-                darkMode 
-                  ? 'bg-slate-900/50 border-slate-800 text-slate-200 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 placeholder-slate-700' 
-                  : 'bg-white/50 border-slate-200 text-slate-900 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 placeholder-slate-400'
-              } ${readOnly ? "opacity-50 cursor-not-allowed" : ""} ${
-                error ? "border-red-500 ring-4 ring-red-500/10" : ""
-              }`}
-              placeholder={`Enter ${question.type === 'email' ? 'email' : (question.type === 'number' ? 'number' : 'response')}...`}
+              className={`w-full px-3 py-1.5 border rounded-xl text-[11px] font-medium transition-all duration-300 ${darkMode
+                ? 'bg-slate-900/50 border-slate-800 text-slate-200 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 placeholder-slate-700'
+                : 'bg-white/50 border-slate-200 text-slate-900 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 placeholder-slate-400'
+                } ${readOnly ? "opacity-50 cursor-not-allowed" : ""} ${error ? "border-red-500 ring-4 ring-red-500/10" : ""
+                }`}
+              placeholder={t(`Enter ${question.type === 'email' ? 'email' : (question.type === 'number' ? 'number' : 'response')}...`)}
             />
             {renderLoadingIndicator()}
             {renderNoMatchIndicator()}

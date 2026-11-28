@@ -1,6 +1,5 @@
 import React from "react";
-import { useTheme } from "../../context/ThemeContext";
-import { TranslatedText } from "../../context/LanguageContext";
+import { useLanguage } from "../../context/LanguageContext";
 
 interface FormHeaderProps {
   title: string;
@@ -13,29 +12,27 @@ export default function FormHeader({
   description,
   imageUrl,
 }: FormHeaderProps) {
-  const { darkMode } = useTheme();
+  const { t } = useLanguage();
 
   return (
-    <div className={`w-full border-b pb-6 mb-6 transition-all duration-500 ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
-      <h1 className={`text-2xl font-black tracking-tighter uppercase mb-2 ${darkMode ? 'text-white' : 'text-slate-900'}`}>
-        <TranslatedText text={title} />
-      </h1>
-      {description && (
-        <div className={`max-w-2xl px-3 py-2 rounded-lg border border-dashed ${darkMode ? 'border-slate-800 bg-slate-900/20' : 'border-slate-200 bg-slate-50/50'}`}>
-          <p className={`text-[11px] font-medium leading-relaxed ${darkMode ? 'text-slate-500' : 'text-slate-500'}`}>
-            <TranslatedText text={description} />
-          </p>
+    <div className="w-full border-b border-gray-200 dark:border-gray-700 pb-8 relative">
+      <div className="flex items-center justify-between gap-4 mb-4">
+        <h1 className="text-4xl font-bold text-gray-900 dark:text-gray-100">{t(title)}</h1>
+        <div className="flex items-center px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 shadow-sm animate-pulse shrink-0">
+          <span className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-500">
+            {t("Preview Mode")}
+          </span>
         </div>
+      </div>
+      {description && (
+        <p className="text-lg text-gray-600 dark:text-gray-400 leading-relaxed">{t(description)}</p>
       )}
       {imageUrl && (
-        <div className="relative mt-6 group overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-          <img
-            src={imageUrl}
-            alt="Form header"
-            className="w-full max-h-56 object-cover transition-transform duration-700 group-hover:scale-105"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60 pointer-events-none" />
-        </div>
+        <img
+          src={imageUrl}
+          alt={t("Form header")}
+          className="w-full max-h-80 object-cover rounded-lg mt-6"
+        />
       )}
     </div>
   );

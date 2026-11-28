@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import type { FollowUpQuestion } from "../../types";
-import { useTheme } from "../../context/ThemeContext";
+import { useLanguage } from "../../context/LanguageContext";
 
 interface GridQuestionProps {
   question: FollowUpQuestion;
@@ -8,7 +8,6 @@ interface GridQuestionProps {
   onChange: (value: Record<string, string | string[]>) => void;
   type: "radio" | "checkbox";
   readOnly?: boolean;
-  error?: boolean;
 }
 
 export default function GridQuestion({
@@ -17,24 +16,20 @@ export default function GridQuestion({
   onChange,
   type,
   readOnly = false,
-  error = false,
 }: GridQuestionProps) {
-  const { darkMode } = useTheme();
-  
+  const { t } = useLanguage();
   if (!question.gridOptions) return null;
   const { rows, columns } = question.gridOptions;
 
   // Initialize empty values for each row
   useEffect(() => {
     const initializedValue = { ...value };
-    let hasChanged = false;
     rows.forEach((row) => {
       if (!initializedValue[row]) {
         initializedValue[row] = type === "radio" ? "" : [];
-        hasChanged = true;
       }
     });
-    if (hasChanged) {
+    if (Object.keys(initializedValue).length > Object.keys(value).length) {
       onChange(initializedValue);
     }
   }, [rows, type, value, onChange]);
@@ -53,69 +48,54 @@ export default function GridQuestion({
   };
 
   return (
-    <div className={`overflow-x-auto rounded-2xl border transition-all duration-300 ${
-      darkMode ? 'border-slate-800 bg-slate-900/60' : 'border-slate-200 bg-white'
-    } ${
-      error ? "border-red-500/50 ring-4 ring-red-500/10" : ""
-    } shadow-sm`}>
-      <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
-        <thead className={darkMode ? 'bg-slate-900' : 'bg-slate-50'}>
+    <div className="overflow-x-auto">
+      <table className="min-w-full divide-y divide-gray-200">
+        <thead className="bg-gray-50 dark:bg-gray-800">
           <tr>
-            <th className="px-5 py-3.5 text-left text-xs font-bold text-slate-600 dark:text-slate-400">
-              {question.text || "Criteria"}
+            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-500 uppercase tracking-wider">
+              {t(question.text)}
             </th>
             {columns.map((col) => (
               <th
                 key={col}
-                className="px-4 py-3.5 text-center text-xs font-bold text-slate-600 dark:text-slate-400 whitespace-nowrap"
+                className="px-6 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-500 uppercase tracking-wider"
               >
-                {col}
+                {/* Translate column display label */}
+                {t(col)}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className={`divide-y ${darkMode ? 'divide-slate-800/80' : 'divide-slate-100'}`}>
-          {rows.map((row, idx) => (
-            <tr
-              key={row}
-              className={`transition-colors duration-150 ${
-                idx % 2 === 0
-                  ? darkMode ? 'bg-slate-900/30' : 'bg-white'
-                  : darkMode ? 'bg-slate-900/70' : 'bg-slate-50/50'
-              } hover:bg-blue-50/40 dark:hover:bg-blue-950/20`}
-            >
-              <td className="px-5 py-3.5 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200">
-                {row}
+        <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200">
+          {rows.map((row) => (
+            <tr key={row} className="hover:bg-gray-50 dark:hover:bg-gray-800 dark:bg-gray-800">
+              <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">
+                {/* Translate row display label */}
+                {t(row)}
               </td>
-              {columns.map((col) => {
-                const isSelected = type === "radio"
-                  ? value[row] === col
-                  : (value[row] as string[])?.includes(col);
-                  
-                return (
-                  <td
-                    key={col}
-                    onClick={() => !readOnly && handleChange(row, col, !isSelected)}
-                    className="px-4 py-3.5 whitespace-nowrap text-center cursor-pointer"
-                  >
-                    <div className="flex justify-center items-center">
-                      <input
-                        type={type}
-                        name={`${question.id}-${row}`}
-                        checked={isSelected}
-                        onChange={(e) => handleChange(row, col, e.target.checked)}
-                        disabled={readOnly}
-                        className={`h-4 w-4 text-blue-600 focus:ring-blue-500/20 border-slate-300 dark:border-slate-700 dark:bg-slate-900 ${
-                          readOnly ? "cursor-not-allowed opacity-50" : "cursor-pointer"
-                        } ${type === 'radio' ? 'rounded-full' : 'rounded'}`}
-                        required={
-                          question.required && type === "radio" && !value[row]
-                        }
-                      />
-                    </div>
-                  </td>
-                );
-              })}
+              {columns.map((col) => (
+                <td
+                  key={col}
+                  className="px-6 py-4 whitespace-nowrap text-center"
+                >
+                  <input
+                    type={type}
+                    name={`${question.id}-${row}`}
+                    checked={
+                      type === "radio"
+                        ? value[row] === col
+                        : (value[row] as string[])?.includes(col)
+                    }
+                    onChange={(e) => handleChange(row, col, e.target.checked)}
+                    disabled={readOnly}
+                    className={`h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 ${readOnly ? "cursor-not-allowed" : ""
+                      }`}
+                    required={
+                      question.required && type === "radio" && !value[row]
+                    }
+                  />
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>

@@ -18,6 +18,8 @@ import {
 // import { useFormPersistence } from "../hooks/useFormPersistence";
 import { useTheme } from "../context/ThemeContext";
 import { useNotification } from "../context/NotificationContext";
+import { useLanguage } from "../context/LanguageContext";
+import { LanguageToggle } from "./common/LanguageToggle";
 import { useQuestionLogic } from "../hooks/useQuestionLogic";
 import { useAuth } from "../context/AuthContext";
 import type { Question, Response, Section, FollowUpQuestion } from "../types";
@@ -36,6 +38,8 @@ interface Form {
   sections: any[];
   viewType?: "section-wise" | "question-wise";
   followUpQuestions?: any[];
+  vehicleType?: string;     // 👈 add
+  vehicle_type?: string;    // 👈 add
 }
 
 interface PreviewFormProps {
@@ -43,6 +47,7 @@ interface PreviewFormProps {
   onSubmit?: (response: Response) => Promise<void> | void;
   branchingRules?: any[];
   viewType?: "section-wise" | "question-wise";
+  vehicleType?: string;
 }
 
 export default function PreviewForm({
@@ -50,7 +55,10 @@ export default function PreviewForm({
   onSubmit: propOnSubmit,
   branchingRules: propBranchingRules = [],
   viewType = "section-wise",
+  vehicleType: propVehicleType,
 }: PreviewFormProps) {
+
+  const { t } = useLanguage();
   const { id: formId } = useParams<{ id: string }>();
   const { tenant } = useAuth();
   const tenantSlug = tenant?.slug;
@@ -116,7 +124,7 @@ export default function PreviewForm({
         if (parsed && parsed.url && parsed.location) {
           return !!parsed.url;
         }
-      } catch {}
+      } catch { }
       return value.trim().length > 0;
     }
 
@@ -310,16 +318,27 @@ export default function PreviewForm({
     const fetchForm = async () => {
       // If we have propQuestions, use them to build the form state
       if (propQuestions && propQuestions.length > 0) {
+        const firstQ: any = propQuestions[0];   // 👈 declared FIRST
+
         const mockForm: Form = {
           id: formId || "preview",
           title: "Preview Form",
           description: "This is a preview of your form",
           sections: [],
           viewType: viewType,
+          vehicleType: propVehicleType || firstQ?.vehicleType || firstQ?.vehicle_type,
         };
 
+        // Propagate vehicleType into every top-level section so the
+        // fallback chain in the render site below can resolve it from
+        // any subsection instead of only from the first question.
+        mockForm.sections = mockForm.sections.map((section: any) => ({
+          ...section,
+          vehicleType: (section as any)?.vehicleType || mockForm.vehicleType,
+          vehicle_type: (section as any)?.vehicle_type || mockForm.vehicleType,
+        }));
+
         // If the first question has sections, use them
-        const firstQ = propQuestions[0];
         if (firstQ.sections && firstQ.sections.length > 0) {
           mockForm.title = firstQ.title;
           mockForm.description = firstQ.description;
@@ -419,6 +438,19 @@ export default function PreviewForm({
 
             flattenQuestions(section.questions || []);
 
+            // Propagate vehicleType into every section so the render-site
+            // fallback chain can resolve it from any subsection, not only
+            // from the first question of the first section.
+            return {
+              ...section,
+              id: section.id || section._id,
+              nextSectionId:
+                section.nextSectionId || (section as any)._nextSectionId,
+              questions: allQuestions,
+              vehicleType: (section as any)?.vehicleType || fetchedForm.vehicleType || (section as any)?.vehicle_type,
+              vehicle_type: (section as any)?.vehicle_type || fetchedForm.vehicle_type || (section as any)?.vehicleType,
+            };
+
             return {
               ...section,
               id: section.id || section._id,
@@ -429,7 +461,12 @@ export default function PreviewForm({
           });
         }
 
-        setForm(fetchedForm);
+        console.log("🔥 [API RESPONSE] vehicleType:", fetchedForm?.vehicleType);
+
+        setForm({
+          ...fetchedForm,
+          vehicleType: fetchedForm.vehicleType || fetchedForm.vehicle_type || propVehicleType || "2W_BIKE"
+        });
 
         // Fetch branching rules
         try {
@@ -850,7 +887,7 @@ export default function PreviewForm({
     const isAlreadySuggested =
       currentMatchingSuggestion !== null &&
       String(currentMatchingSuggestion).trim().toLowerCase() ===
-        String(value).trim().toLowerCase();
+      String(value).trim().toLowerCase();
 
     if (isTrackingEnabled && isMeaningful && formId && !isAlreadySuggested) {
       console.log(
@@ -897,7 +934,7 @@ export default function PreviewForm({
       lastSuggestionSource === `${questionId}:${value}` ||
       (currentMatchingSuggestion !== null &&
         String(currentMatchingSuggestion).trim().toLowerCase() ===
-          String(value).trim().toLowerCase())
+        String(value).trim().toLowerCase())
     ) {
       console.log(
         "[PreviewForm] Skipping fetch: already have this match or same source",
@@ -1603,12 +1640,12 @@ export default function PreviewForm({
               r.questionId === q.id &&
               (Array.isArray(answer)
                 ? answer.some(
-                    (v) =>
-                      v?.toString().toLowerCase() ===
-                      r.optionLabel?.toLowerCase(),
-                  )
+                  (v) =>
+                    v?.toString().toLowerCase() ===
+                    r.optionLabel?.toLowerCase(),
+                )
                 : answer.toString().toLowerCase() ===
-                  r.optionLabel?.toLowerCase()),
+                r.optionLabel?.toLowerCase()),
           );
 
           if (
@@ -1761,11 +1798,10 @@ export default function PreviewForm({
               </h2>
               <button
                 onClick={toggleDarkMode}
-                className={`p-2 rounded-full transition-all duration-300 ${
-                  darkMode
-                    ? "bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-700/50"
-                    : "bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200"
-                }`}
+                className={`p-2 rounded-full transition-all duration-300 ${darkMode
+                  ? "bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-700/50"
+                  : "bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200"
+                  }`}
                 title={
                   darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"
                 }
@@ -1844,11 +1880,10 @@ export default function PreviewForm({
                   <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                     <button
                       onClick={handleRefreshLocation}
-                      className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all duration-200 ${
-                        darkMode
-                          ? "bg-slate-800/50 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
-                          : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-                      }`}
+                      className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all duration-200 ${darkMode
+                        ? "bg-slate-800/50 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+                        }`}
                     >
                       <RefreshCw className="h-3 w-3" />
                       Refresh
@@ -1877,11 +1912,10 @@ export default function PreviewForm({
                         ? window.location.reload()
                         : handleRefreshLocation()
                     }
-                    className={`mt-4 w-full inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all duration-200 ${
-                      darkMode
-                        ? "bg-red-500/10 text-red-400 hover:bg-red-500/20"
-                        : "bg-red-50 text-red-700 hover:bg-red-100"
-                    }`}
+                    className={`mt-4 w-full inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all duration-200 ${darkMode
+                      ? "bg-red-500/10 text-red-400 hover:bg-red-500/20"
+                      : "bg-red-50 text-red-700 hover:bg-red-100"
+                      }`}
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     {locationError.includes("refresh")
@@ -1924,7 +1958,7 @@ export default function PreviewForm({
 
       {/* Header Section */}
       <div
-        className={`sticky top-0 z-40 border-b ${darkMode ? "border-slate-800 bg-slate-950/90" : "border-slate-200 bg-white/90"} backdrop-blur-xl transition-colors duration-300`}
+        className={`sticky top-16 -mt-16 z-50 border-b ${darkMode ? "border-slate-800 bg-slate-950/90" : "border-slate-200 bg-white/90"} backdrop-blur-xl transition-colors duration-300`}
       >
         <div className="w-full max-w-full mx-auto px-4 sm:px-8 lg:px-12 py-3">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-6">
@@ -1933,17 +1967,17 @@ export default function PreviewForm({
                 <h1
                   className={`text-sm sm:text-base md:text-lg font-black tracking-tight ${darkMode ? "text-white" : "text-slate-900"} truncate`}
                 >
-                  {form.title}
+                  {t(form.title)}
                 </h1>
                 <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20 text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] whitespace-nowrap animate-pulse">
-                  Preview Mode
+                  {t("Preview Mode")}
                 </span>
               </div>
               {form.description && (
                 <p
                   className={`text-xs font-medium leading-relaxed ${darkMode ? "text-slate-400" : "text-slate-500"} truncate sm:whitespace-normal`}
                 >
-                  {form.description}
+                  {t(form.description)}
                 </p>
               )}
             </div>
@@ -2003,25 +2037,24 @@ export default function PreviewForm({
               })()}
 
             <div className="flex items-center gap-2 self-end sm:self-center">
+              <LanguageToggle compact={true} />
               <button
                 onClick={handleLoadSampleData}
-                className={`p-2 rounded-full transition-all duration-300 ${
-                  darkMode
-                    ? "bg-blue-500/10 text-blue-400 hover:text-white hover:bg-blue-500/20"
-                    : "bg-blue-50 text-blue-600 hover:text-blue-700 hover:bg-blue-100"
-                }`}
-                title="Load Sample Data"
+                className={`p-2 rounded-full transition-all duration-300 ${darkMode
+                  ? "bg-blue-500/10 text-blue-400 hover:text-white hover:bg-blue-500/20"
+                  : "bg-blue-50 text-blue-600 hover:text-blue-700 hover:bg-blue-100"
+                  }`}
+                title={t("Load Sample Data")}
               >
                 <Database className="h-4 w-4" />
               </button>
 
               <button
                 onClick={toggleDarkMode}
-                className={`p-2 rounded-full transition-all duration-300 ${
-                  darkMode
-                    ? "bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-700/50"
-                    : "bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200"
-                }`}
+                className={`p-2 rounded-full transition-all duration-300 ${darkMode
+                  ? "bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-700/50"
+                  : "bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200"
+                  }`}
               >
                 {darkMode ? (
                   <Sun className="h-4 w-4" />
@@ -2063,104 +2096,104 @@ export default function PreviewForm({
                   {/* Suggestion Status Banner */}
                   {(fetchingSuggestionsForId ||
                     (suggestedAnswers && lastSuggestionSource)) && (
-                    <div className="animate-in fade-in slide-in-from-top-4 duration-500">
-                      {fetchingSuggestionsForId ? (
-                        <div
-                          className={`flex items-center justify-between p-6 rounded-2xl border-2 ${darkMode ? "bg-blue-950/40 border-blue-500/50" : "bg-blue-50 border-blue-200"} shadow-2xl backdrop-blur-xl animate-pulse`}
-                        >
-                          <div className="flex items-center gap-5">
-                            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-blue-500/20 ring-4 ring-blue-500/10">
-                              <RefreshCw className="h-6 w-6 text-blue-500 animate-spin" />
-                            </div>
-                            <div>
-                              <p
-                                className={`text-sm font-black uppercase tracking-[0.2em] ${darkMode ? "text-blue-400" : "text-blue-600"}`}
-                              >
-                                Searching Database...
-                              </p>
-                              <p
-                                className={`text-[11px] font-bold ${darkMode ? "text-slate-400" : "text-slate-500"}`}
-                              >
-                                Checking for matching historical records
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      ) : suggestedAnswers?._no_match ? (
-                        <div
-                          className={`flex items-center justify-between p-6 rounded-2xl border-2 ${darkMode ? "bg-slate-900/60 border-slate-700" : "bg-slate-100 border-slate-200"} shadow-xl backdrop-blur-md`}
-                        >
-                          <div className="flex items-center gap-5">
-                            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-slate-500/10">
-                              <AlertTriangle className="h-6 w-6 text-slate-400" />
-                            </div>
-                            <div>
-                              <p
-                                className={`text-sm font-black uppercase tracking-[0.2em] ${darkMode ? "text-slate-400" : "text-slate-600"}`}
-                              >
-                                No Match Found
-                              </p>
-                              <p
-                                className={`text-[11px] font-bold ${darkMode ? "text-slate-500" : "text-slate-500"}`}
-                              >
-                                No previous data matches your entry
-                              </p>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSuggestedAnswers(null);
-                              setLastSuggestionSource(null);
-                            }}
-                            className={`px-4 py-2 rounded-xl bg-slate-200/50 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition-all font-black uppercase tracking-widest text-[10px] text-slate-500 dark:text-slate-400`}
+                      <div className="animate-in fade-in slide-in-from-top-4 duration-500">
+                        {fetchingSuggestionsForId ? (
+                          <div
+                            className={`flex items-center justify-between p-6 rounded-2xl border-2 ${darkMode ? "bg-blue-950/40 border-blue-500/50" : "bg-blue-50 border-blue-200"} shadow-2xl backdrop-blur-xl animate-pulse`}
                           >
-                            Dismiss
-                          </button>
-                        </div>
-                      ) : (
-                        <div
-                          className={`flex items-center justify-between p-6 rounded-2xl border-2 ${darkMode ? "bg-emerald-950/40 border-emerald-500/50" : "bg-emerald-50 border-emerald-200"} shadow-2xl shadow-emerald-500/10 backdrop-blur-xl animate-in zoom-in-95 duration-500`}
-                        >
-                          <div className="flex items-center gap-5">
-                            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-500/40 ring-4 ring-emerald-500/10">
-                              <CheckCircle2 className="h-6 w-6" />
-                            </div>
-                            <div>
-                              <p
-                                className={`text-sm font-black uppercase tracking-[0.2em] ${darkMode ? "text-emerald-400" : "text-emerald-600"}`}
-                              >
-                                Match Found!
-                              </p>
-                              <p
-                                className={`text-[11px] font-bold ${darkMode ? "text-emerald-500/70" : "text-emerald-600/70"}`}
-                              >
-                                We found previous records for this keyword
-                              </p>
+                            <div className="flex items-center gap-5">
+                              <div className="flex items-center justify-center w-12 h-12 rounded-full bg-blue-500/20 ring-4 ring-blue-500/10">
+                                <RefreshCw className="h-6 w-6 text-blue-500 animate-spin" />
+                              </div>
+                              <div>
+                                <p
+                                  className={`text-sm font-black uppercase tracking-[0.2em] ${darkMode ? "text-blue-400" : "text-blue-600"}`}
+                                >
+                                  Searching Database...
+                                </p>
+                                <p
+                                  className={`text-[11px] font-bold ${darkMode ? "text-slate-400" : "text-slate-500"}`}
+                                >
+                                  Checking for matching historical records
+                                </p>
+                              </div>
                             </div>
                           </div>
-                          <div className="flex items-center gap-3">
+                        ) : suggestedAnswers?._no_match ? (
+                          <div
+                            className={`flex items-center justify-between p-6 rounded-2xl border-2 ${darkMode ? "bg-slate-900/60 border-slate-700" : "bg-slate-100 border-slate-200"} shadow-xl backdrop-blur-md`}
+                          >
+                            <div className="flex items-center gap-5">
+                              <div className="flex items-center justify-center w-12 h-12 rounded-full bg-slate-500/10">
+                                <AlertTriangle className="h-6 w-6 text-slate-400" />
+                              </div>
+                              <div>
+                                <p
+                                  className={`text-sm font-black uppercase tracking-[0.2em] ${darkMode ? "text-slate-400" : "text-slate-600"}`}
+                                >
+                                  No Match Found
+                                </p>
+                                <p
+                                  className={`text-[11px] font-bold ${darkMode ? "text-slate-500" : "text-slate-500"}`}
+                                >
+                                  No previous data matches your entry
+                                </p>
+                              </div>
+                            </div>
                             <button
                               type="button"
-                              onClick={() => setSuggestedAnswers(null)}
-                              className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest ${darkMode ? "text-slate-500 hover:text-slate-300" : "text-slate-400 hover:text-slate-600"} transition-colors`}
+                              onClick={() => {
+                                setSuggestedAnswers(null);
+                                setLastSuggestionSource(null);
+                              }}
+                              className={`px-4 py-2 rounded-xl bg-slate-200/50 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition-all font-black uppercase tracking-widest text-[10px] text-slate-500 dark:text-slate-400`}
                             >
                               Dismiss
                             </button>
-                            {suggestedAnswers?._is_substantial && (
+                          </div>
+                        ) : (
+                          <div
+                            className={`flex items-center justify-between p-6 rounded-2xl border-2 ${darkMode ? "bg-emerald-950/40 border-emerald-500/50" : "bg-emerald-50 border-emerald-200"} shadow-2xl shadow-emerald-500/10 backdrop-blur-xl animate-in zoom-in-95 duration-500`}
+                          >
+                            <div className="flex items-center gap-5">
+                              <div className="flex items-center justify-center w-12 h-12 rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-500/40 ring-4 ring-emerald-500/10">
+                                <CheckCircle2 className="h-6 w-6" />
+                              </div>
+                              <div>
+                                <p
+                                  className={`text-sm font-black uppercase tracking-[0.2em] ${darkMode ? "text-emerald-400" : "text-emerald-600"}`}
+                                >
+                                  Match Found!
+                                </p>
+                                <p
+                                  className={`text-[11px] font-bold ${darkMode ? "text-emerald-500/70" : "text-emerald-600/70"}`}
+                                >
+                                  We found previous records for this keyword
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-3">
                               <button
                                 type="button"
-                                onClick={applySuggestions}
-                                className="px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-[0.15em] bg-emerald-600 text-white hover:bg-emerald-700 shadow-xl shadow-emerald-600/20 transition-all duration-300 transform active:scale-95 hover:-translate-y-0.5"
+                                onClick={() => setSuggestedAnswers(null)}
+                                className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest ${darkMode ? "text-slate-500 hover:text-slate-300" : "text-slate-400 hover:text-slate-600"} transition-colors`}
                               >
-                                Auto-Fill Everything
+                                Dismiss
                               </button>
-                            )}
+                              {suggestedAnswers?._is_substantial && (
+                                <button
+                                  type="button"
+                                  onClick={applySuggestions}
+                                  className="px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-[0.15em] bg-emerald-600 text-white hover:bg-emerald-700 shadow-xl shadow-emerald-600/20 transition-all duration-300 transform active:scale-95 hover:-translate-y-0.5"
+                                >
+                                  Auto-Fill Everything
+                                </button>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
+                        )}
+                      </div>
+                    )}
 
                   <div
                     className={`rounded-xl border ${darkMode ? "border-slate-800 bg-slate-900/40" : "border-slate-200 bg-white shadow-sm shadow-slate-200/50"} overflow-hidden backdrop-blur-sm`}
@@ -2179,7 +2212,7 @@ export default function PreviewForm({
                                 className={`text-[8px] font-black uppercase tracking-[0.25em] ${darkMode ? "text-slate-600" : "text-slate-400"}`}
                               >
                                 {effectiveViewType === "question-wise" &&
-                                currentMainSection.isVirtual
+                                  currentMainSection.isVirtual
                                   ? `Section ${currentMainSection.originalSectionIndex + 1}`
                                   : "Current Phase"}
                               </span>
@@ -2187,7 +2220,7 @@ export default function PreviewForm({
                                 className={`text-[10px] font-bold ${darkMode ? "text-blue-400" : "text-blue-600"}`}
                               >
                                 {effectiveViewType === "question-wise" &&
-                                currentMainSection.isVirtual ? (
+                                  currentMainSection.isVirtual ? (
                                   <>
                                     Question{" "}
                                     {currentMainSection.questionIndex + 1} of{" "}
@@ -2212,7 +2245,7 @@ export default function PreviewForm({
                           )}
                           {currentMainSection.description &&
                             currentMainSection.description !==
-                              form.description && (
+                            form.description && (
                               <p
                                 className={`mt-1 text-xs ${darkMode ? "text-slate-500" : "text-slate-500"}`}
                               >
@@ -2256,7 +2289,9 @@ export default function PreviewForm({
                             lastSuggestionSource={lastSuggestionSource}
                             onApplyFullSuggestion={applySuggestions}
                             fetchingSuggestionsForId={fetchingSuggestionsForId}
+                            vehicleType={form?.vehicleType || form?.vehicle_type || propVehicleType || "2W_BIKE"}
                           />
+
                         </div>
                       ))}
                     </div>
@@ -2277,12 +2312,12 @@ export default function PreviewForm({
             <div className="flex items-center justify-between sm:justify-start gap-3">
               <button
                 type="button"
-                onClick={() => navigate(`/${tenantSlug}`)}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 sm:px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all duration-200 ${
-                  darkMode
-                    ? "bg-slate-800/50 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
-                    : "bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
-                }`}
+                onClick={() => navigate(-1)}
+
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 sm:px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all duration-200 ${darkMode
+                  ? "bg-slate-800/50 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+                  : "bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+                  }`}
               >
                 Back to Portal
               </button>
@@ -2307,7 +2342,7 @@ export default function PreviewForm({
                   >
                     <AlertTriangle className="h-3.5 w-3.5" />
                     <span className="text-[10px] font-black uppercase tracking-tight">
-                      Location Disabled
+                      {t("Location Disabled")}
                     </span>
                   </div>
                 ) : (
@@ -2316,7 +2351,7 @@ export default function PreviewForm({
                   >
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     <span className="text-[10px] font-black uppercase tracking-tight">
-                      Capturing...
+                      {t("Capturing...")}
                     </span>
                   </div>
                 )}
@@ -2328,14 +2363,13 @@ export default function PreviewForm({
                 <button
                   type="button"
                   onClick={handlePrevSection}
-                  className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition-all duration-200 ${
-                    darkMode
-                      ? "bg-slate-800/50 text-slate-300 hover:bg-slate-800 hover:text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-                  }`}
+                  className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition-all duration-200 ${darkMode
+                    ? "bg-slate-800/50 text-slate-300 hover:bg-slate-800 hover:text-white"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+                    }`}
                 >
                   <ChevronUp className="h-4 w-4" />
-                  <span>Previous</span>
+                  <span>{t("Previous")}</span>
                 </button>
               )}
 
@@ -2349,12 +2383,12 @@ export default function PreviewForm({
                   {sectionSubmitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Saving...</span>
+                      <span>{t("Saving...")}</span>
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="h-4 w-4" />
-                      <span>Next Section</span>
+                      <span>{t("Next Section")}</span>
                     </>
                   )}
                 </button>
@@ -2369,12 +2403,12 @@ export default function PreviewForm({
                   {submitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Submitting...</span>
+                      <span>{t("Submitting...")}</span>
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="h-4 w-4" />
-                      <span>Submit Response</span>
+                      <span>{t("Submit Response")}</span>
                     </>
                   )}
                 </button>

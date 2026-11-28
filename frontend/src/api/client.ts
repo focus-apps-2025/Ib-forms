@@ -51,6 +51,8 @@ class ApiClient {
   private pendingRequests = new Map<string, Promise<any>>();
   private cache = new Map<string, { data: any; timestamp: number }>();
   private readonly CACHE_DURATION = 10000; // 10 seconds
+  private formDefinitionCache = new Map<string, { form: any; timestamp: number }>();
+  private readonly FORM_CACHE_TTL = 10 * 60 * 1000; // 10 minutes cache for form structure
 
   constructor(baseUrl: string = API_BASE_URL) {
     this.baseUrl = baseUrl;
@@ -141,9 +143,13 @@ class ApiClient {
           this.cache.set(cacheKey, { data: data.data, timestamp: Date.now() });
         }
         
-        return data.data as T;
+        return (data.data !== undefined ? data.data : data) as T;
       } catch (error) {
-        if (error instanceof ApiError) {
+        if (
+          error instanceof ApiError ||
+          (error instanceof DOMException && error.name === "AbortError") ||
+          (error as any)?.name === "AbortError"
+        ) {
           throw error;
         }
         throw new ApiError(500, null, "Network error or server unavailable");
@@ -300,12 +306,63 @@ class ApiClient {
     return this.request<{ forms: any[] }>(endpoint);
   }
 
-  async getForm(id: string) {
-    return this.request<{ form: any }>(`/forms/${id}`);
+  async getForm(
+    id: string,
+    options?: { signal?: AbortSignal; forceRefresh?: boolean; onRevalidate?: (form: any) => void }
+  ) {
+    const sessionKey = `focusforms_form_${id}`;
+
+    if (!options?.forceRefresh) {
+      // 1. In-memory cache check
+      const mem = this.formDefinitionCache.get(id);
+      if (mem && Date.now() - mem.timestamp < this.FORM_CACHE_TTL) {
+        return { form: mem.form };
+      }
+
+      // 2. SessionStorage cache check
+      try {
+        const item = sessionStorage.getItem(sessionKey);
+        if (item) {
+          const parsed = JSON.parse(item);
+          if (parsed && Date.now() - parsed.timestamp < this.FORM_CACHE_TTL) {
+            this.formDefinitionCache.set(id, parsed);
+            // SWR background revalidate
+            if (options?.onRevalidate) {
+              this.request<{ form: any }>(`/forms/${id}`, { signal: options?.signal })
+                .then((res) => {
+                  if (res?.form) {
+                    const fresh = { form: res.form, timestamp: Date.now() };
+                    this.formDefinitionCache.set(id, fresh);
+                    try {
+                      sessionStorage.setItem(sessionKey, JSON.stringify(fresh));
+                    } catch (e) {}
+                    options.onRevalidate!(res.form);
+                  }
+                })
+                .catch(() => {});
+            }
+            return { form: parsed.form };
+          }
+        }
+      } catch (e) {}
+    }
+
+    const res = await this.request<{ form: any }>(`/forms/${id}`, { signal: options?.signal });
+    if (res?.form) {
+      const entry = { form: res.form, timestamp: Date.now() };
+      this.formDefinitionCache.set(id, entry);
+      try {
+        sessionStorage.setItem(sessionKey, JSON.stringify(entry));
+      } catch (e) {}
+    }
+    return res;
   }
 
-  async getFormById(id: string) {
-    return this.request<{ form: any }>(`/forms/${id}`);
+  async getFormById(
+    id: string,
+    options?: { signal?: AbortSignal; forceRefresh?: boolean; onRevalidate?: (form: any) => void }
+  ) {
+    return this.getForm(id, options);
   }
 
   async getPublicForm(id: string, tenantSlug?: string) {
@@ -453,11 +510,35 @@ class ApiClient {
     );
   }
 
-  async getFormResponses(formId: string, options?: { analytics?: boolean }) {
-    const query = options?.analytics ? "?analytics=true" : "";
-    return this.request<{ responses: any[] }>(
-      `/responses/form/${formId}${query}`,
-    );
+  async getFormResponses(
+    formId: string,
+    options?: {
+      analytics?: boolean;
+      page?: number;
+      limit?: number;
+      filters?: Record<string, any>;
+      signal?: AbortSignal;
+    }
+  ) {
+    const params = new URLSearchParams();
+    if (options?.analytics) params.set("analytics", "true");
+    if (options?.page) params.set("page", String(options.page));
+    if (options?.limit) params.set("limit", String(options.limit));
+    if (options?.filters) {
+      Object.entries(options.filters).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") {
+          params.set(k, typeof v === "object" ? JSON.stringify(v) : String(v));
+        }
+      });
+    }
+    const query = params.toString() ? `?${params.toString()}` : "";
+    return this.request<{
+      responses: any[];
+      total?: number;
+      page?: number;
+      pages?: number;
+      pagination?: any;
+    }>(`/responses/form/${formId}${query}`, { signal: options?.signal });
   }
 
   async getResponse(id: string) {
@@ -580,8 +661,85 @@ class ApiClient {
     return this.request<any>("/analytics/dashboard");
   }
 
-  async getFormAnalytics(formId: string) {
-    return this.request<any>(`/analytics/form/${formId}`);
+  async getFormAnalytics(
+    formId: string,
+    filters?: Record<string, any>,
+    options?: { signal?: AbortSignal; forceRefresh?: boolean }
+  ) {
+    const params = new URLSearchParams();
+    if (filters) {
+      Object.entries(filters).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") {
+          params.set(k, typeof v === "object" ? JSON.stringify(v) : String(v));
+        }
+      });
+    }
+    const query = params.toString() ? `?${params.toString()}` : "";
+    return this.request<{
+      summary: {
+        total: number;
+        pending: number;
+        verified: number;
+        rejected: number;
+        lastUpdated: string;
+      };
+      trend: {
+        last7Days: string[];
+        countData: number[];
+        percentageData: number[];
+        totalLast7Days: number;
+        responseTrend: Record<string, number>;
+      };
+      sectionStats: Array<{
+        id: string;
+        title: string;
+        yes: number;
+        no: number;
+        na: number;
+        total: number;
+        weightage: number;
+      }>;
+      overallQuality: {
+        totalYes: number;
+        totalNo: number;
+        totalNA: number;
+        totalResponses: number;
+        percentages: {
+          yes: string;
+          no: string;
+          na: string;
+        };
+      };
+      quiz: {
+        totalCorrect: number;
+        totalWrong: number;
+        accuracy: string;
+        totalQuizQuestions: number;
+      };
+      locations: Array<{
+        city: string;
+        country: string;
+        count: number;
+        latitude: number;
+        longitude: number;
+      }>;
+      qualityBreakdown: Record<string, Array<{
+        parameterName: string;
+        yes: number;
+        no: number;
+        na: number;
+        total: number;
+      }>>;
+      questionStats: Record<string, {
+        total: number;
+        yes: number;
+        no: number;
+        na: number;
+        counts: Record<string, number>;
+      }>;
+      globalStats?: any[];
+      form: any;
+    }>(`/forms/${formId}/analytics${query}`, { signal: options?.signal });
   }
 
   // Rank tracking
@@ -1311,6 +1469,21 @@ class ApiClient {
       success: true,
       message: "SMS invites processed successfully",
       data: response,
+    };
+  }
+
+  // Translation API
+  async translate(texts: string[], target: string, options?: { signal?: AbortSignal }) {
+    const response = await this.request<any>("/translate", {
+      method: "POST",
+      body: JSON.stringify({ texts, target }),
+      signal: options?.signal,
+    });
+
+    const translations = response?.translations || response?.data?.translations || texts;
+    return {
+      success: true,
+      translations: Array.isArray(translations) ? translations : texts,
     };
   }
 }

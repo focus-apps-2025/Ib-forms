@@ -102,7 +102,7 @@ export default function FormsAnalytics() {
   );
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isSavingForm, setIsSavingForm] = useState(false);
-   // Add these states for template dropdown
+  // Add these states for template dropdown
   const [isTemplateDropdownOpen, setIsTemplateDropdownOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateOption | null>(null);
 
@@ -119,7 +119,7 @@ export default function FormsAnalytics() {
     }
   ];
 
-    useEffect(() => {
+  useEffect(() => {
     if (templateOptions.length > 0 && !selectedTemplate) {
       setSelectedTemplate(templateOptions[0]);
     }
@@ -128,10 +128,10 @@ export default function FormsAnalytics() {
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (templateDropdownRef.current && 
-          !templateDropdownRef.current.contains(event.target as Node) &&
-          menuRef.current && 
-          !menuRef.current.contains(event.target as Node)) {
+      if (templateDropdownRef.current &&
+        !templateDropdownRef.current.contains(event.target as Node) &&
+        menuRef.current &&
+        !menuRef.current.contains(event.target as Node)) {
         setIsTemplateDropdownOpen(false);
       }
     };
@@ -148,14 +148,15 @@ export default function FormsAnalytics() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const templateDropdownRef = useRef<HTMLDivElement>(null); 
+  const templateDropdownRef = useRef<HTMLDivElement>(null);
 
   const {
     data: formsData,
     loading,
     error,
     execute: refetchForms,
-  } = useForms(!isAnswerTemplateOpen, { skipCounts: true });
+  } = useForms(!isAnswerTemplateOpen, { skipCounts: false });
+
 
   const {
     data: responsesData,
@@ -352,15 +353,14 @@ export default function FormsAnalytics() {
   });
 
   const responseCounts = useMemo(() => {
-    const allResponses =
-      (responsesData as ResponseData | undefined)?.responses || [];
-    return allResponses.reduce<Record<string, number>>((acc, response: any) => {
-      if (response.questionId) {
-        acc[response.questionId] = (acc[response.questionId] || 0) + 1;
-      }
-      return acc;
-    }, {});
-  }, [responsesData]);
+    const counts: Record<string, number> = {};
+    forms.forEach((form: FormItem) => {
+      const formId = form.id || form._id;
+      if (!formId) return;
+      counts[formId] = form.responseCount ?? 0;
+    });
+    return counts;
+  }, [forms]);
 
   const groupedForms = useMemo(() => {
     const result = filteredForms.reduce((acc, form) => {
@@ -501,7 +501,7 @@ export default function FormsAnalytics() {
     console.log("Toggling view type for ID:", id, "current:", currentViewType);
     const nextViewType =
       currentViewType === "question-wise" ? "section-wise" : "question-wise";
-    
+
     viewTypeMutation.mutate({
       id,
       viewType: nextViewType,
@@ -510,7 +510,7 @@ export default function FormsAnalytics() {
 
   const handleExportTemplate = (templateId?: "flat" | "nested") => {
     const templateToUse = templateId || (selectedTemplate?.id as "flat" | "nested");
-    
+
     if (templateToUse === "nested") {
       // Call the nested template download function
       // You'll need to create downloadNestedFormImportTemplate() in your exportUtils
@@ -521,11 +521,11 @@ export default function FormsAnalytics() {
       downloadFormImportTemplate();
       showSuccess("Follow-up Only template downloaded", "Success");
     }
-    
+
     setIsTemplateDropdownOpen(false);
   };
-  
-   // Handle template selection
+
+  // Handle template selection
   const handleTemplateSelect = (template: TemplateOption) => {
     setSelectedTemplate(template);
     handleExportTemplate(template.id);
@@ -547,7 +547,7 @@ export default function FormsAnalytics() {
     }
     const isValidType =
       file.type ===
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
       file.name.toLowerCase().endsWith(".xlsx");
     if (!isValidType) {
       showError("Please select a valid .xlsx file", "Invalid File");
@@ -699,7 +699,7 @@ export default function FormsAnalytics() {
     );
   }
 
- return (
+  return (
     <div className="p-6 space-y-6">
       <input
         ref={fileInputRef}
@@ -719,7 +719,7 @@ export default function FormsAnalytics() {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-2 w-full lg:w-auto">
           {/* Updated Template Download Button with Dropdown */}
-          <div 
+          <div
             className="relative w-full lg:w-auto"
             ref={templateDropdownRef}
           >
@@ -731,14 +731,14 @@ export default function FormsAnalytics() {
               <span className="truncate">{selectedTemplate ? `${t("Download")} ${selectedTemplate.label}` : t("Download Template")}</span>
               <ChevronDown className={`w-4 h-4 ml-2 shrink-0 transition-transform ${isTemplateDropdownOpen ? 'rotate-180' : ''}`} />
             </button>
-            
+
             {/* Dropdown Menu */}
             {isTemplateDropdownOpen && (
               <div className="absolute top-full left-0 mt-1 w-full sm:w-64 max-w-[90vw] bg-white dark:bg-gray-900 rounded-lg shadow-xl border border-primary-200 py-2 z-50 animate-fadeIn">
                 <div className="px-4 py-2 border-b border-primary-100">
                   <p className="text-xs font-medium text-primary-700">Select Template Type:</p>
                 </div>
-                
+
                 {templateOptions.map((template) => (
                   <button
                     key={template.id}
@@ -767,18 +767,18 @@ export default function FormsAnalytics() {
                     </div>
                   </button>
                 ))}
-                
+
                 <div className="px-4 py-2 border-t border-primary-100 mt-1">
                   <p className="text-xs text-primary-500">
-                    {selectedTemplate?.id === "flat" 
-                      ? "Each question can have unlimited main-level follow-ups" 
+                    {selectedTemplate?.id === "flat"
+                      ? "Each question can have unlimited main-level follow-ups"
                       : "Supports hierarchical follow-up questions with nesting"}
                   </p>
                 </div>
               </div>
             )}
           </div>
-          
+
           <button
             onClick={handleImportClick}
             className="btn-secondary flex items-center justify-center w-full text-xs sm:text-sm py-2 px-3"
@@ -1084,30 +1084,27 @@ export default function FormsAnalytics() {
                       </span>
                     )}
                     <span
-                      className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-                        parent.isVisible
-                          ? "bg-green-100 text-green-800"
-                          : "bg-yellow-100 text-yellow-800"
-                      }`}
+                      className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${parent.isVisible
+                        ? "bg-green-100 text-green-800"
+                        : "bg-yellow-100 text-yellow-800"
+                        }`}
                     >
                       {t(parent.isVisible ? "Public" : "Private")}
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${
-                        isLocationEnabled
-                          ? "bg-blue-100 text-blue-800"
-                          : "bg-neutral-200 text-neutral-700"
-                      }`}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${isLocationEnabled
+                        ? "bg-blue-100 text-blue-800"
+                        : "bg-neutral-200 text-neutral-700"
+                        }`}
                     >
                       <MapPin className="w-3 h-3" />
                       {t(isLocationEnabled ? "Location Enabled" : "Location Disabled")}
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-medium border ${
-                        parent.viewType === "question-wise"
-                          ? "bg-orange-100 text-orange-800 border-orange-200"
-                          : "bg-blue-100 text-blue-800 border-blue-200"
-                      }`}
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-medium border ${parent.viewType === "question-wise"
+                        ? "bg-orange-100 text-orange-800 border-orange-200"
+                        : "bg-blue-100 text-blue-800 border-blue-200"
+                        }`}
                     >
                       {parent.viewType === "question-wise" ? (
                         <>
@@ -1128,15 +1125,13 @@ export default function FormsAnalytics() {
                         handleToggleVisibility(formId, parent.isVisible)
                       }
                       disabled={visibilityMutation.loading}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 ${
-                        parent.isVisible
-                          ? "bg-green-500 focus:ring-green-500"
-                          : "bg-red-500 focus:ring-red-500"
-                      } ${
-                        visibilityMutation.loading
+                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 ${parent.isVisible
+                        ? "bg-green-500 focus:ring-green-500"
+                        : "bg-red-500 focus:ring-red-500"
+                        } ${visibilityMutation.loading
                           ? "opacity-50 cursor-not-allowed"
                           : "cursor-pointer"
-                      }`}
+                        }`}
                       title={
                         parent.isVisible
                           ? "Active - Click to deactivate"
@@ -1144,9 +1139,8 @@ export default function FormsAnalytics() {
                       }
                     >
                       <span
-                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                          parent.isVisible ? "translate-x-6" : "translate-x-1"
-                        }`}
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${parent.isVisible ? "translate-x-6" : "translate-x-1"
+                          }`}
                       />
                     </button>
                     <button
@@ -1154,15 +1148,13 @@ export default function FormsAnalytics() {
                         handleToggleLocation(formId, parent.locationEnabled)
                       }
                       disabled={locationMutation.loading}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 ${
-                        isLocationEnabled
-                          ? "bg-primary-600 focus:ring-primary-600"
-                          : "bg-neutral-400 focus:ring-neutral-400"
-                      } ${
-                        locationMutation.loading
+                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 ${isLocationEnabled
+                        ? "bg-primary-600 focus:ring-primary-600"
+                        : "bg-neutral-400 focus:ring-neutral-400"
+                        } ${locationMutation.loading
                           ? "opacity-50 cursor-not-allowed"
                           : "cursor-pointer"
-                      }`}
+                        }`}
                       title={
                         isLocationEnabled
                           ? "Location enabled - Click to disable"
@@ -1170,9 +1162,8 @@ export default function FormsAnalytics() {
                       }
                     >
                       <span
-                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                          isLocationEnabled ? "translate-x-6" : "translate-x-1"
-                        }`}
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${isLocationEnabled ? "translate-x-6" : "translate-x-1"
+                          }`}
                       />
                     </button>
                     <button
@@ -1180,15 +1171,13 @@ export default function FormsAnalytics() {
                         handleToggleViewType(parent._id, parent.viewType)
                       }
                       disabled={viewTypeMutation.loading}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 ${
-                        parent.viewType === "question-wise"
-                          ? "bg-orange-500 focus:ring-orange-500"
-                          : "bg-blue-500 focus:ring-blue-500"
-                      } ${
-                        viewTypeMutation.loading
+                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 ${parent.viewType === "question-wise"
+                        ? "bg-orange-500 focus:ring-orange-500"
+                        : "bg-blue-500 focus:ring-blue-500"
+                        } ${viewTypeMutation.loading
                           ? "opacity-50 cursor-not-allowed"
                           : "cursor-pointer"
-                      }`}
+                        }`}
                       title={
                         parent.viewType === "question-wise"
                           ? "Question-wise view - Click for Section-wise"
@@ -1196,11 +1185,10 @@ export default function FormsAnalytics() {
                       }
                     >
                       <span
-                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                          parent.viewType === "question-wise"
-                            ? "translate-x-6"
-                            : "translate-x-1"
-                        }`}
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${parent.viewType === "question-wise"
+                          ? "translate-x-6"
+                          : "translate-x-1"
+                          }`}
                       />
                     </button>
                   </div>
@@ -1549,7 +1537,7 @@ export default function FormsAnalytics() {
                                 Questions ({section.questions?.length || 0}):
                               </p>
                               {section.questions &&
-                              section.questions.length > 0 ? (
+                                section.questions.length > 0 ? (
                                 <ul className="space-y-1 ml-2">
                                   {section.questions.map((q, qIdx) => (
                                     <li

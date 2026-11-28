@@ -212,7 +212,7 @@ export default function FormCreator() {
   const { showSuccess, showError, showConfirm } = useNotification();
   const [isHierarchyModalOpen, setIsHierarchyModalOpen] = useState(false);
   const [activeHierarchyQuestion, setActiveHierarchyQuestion] = useState<{ sectionId: string; questionId: string; type: string; text: string; customHierarchy: any } | null>(null);
-
+  const [vehicleType, setVehicleType] = useState<"2W_BIKE" | "3W" | "2W_SCOOTER">("2W_BIKE");
   const allFormQuestions = useMemo(() => {
     if (!form || !form.sections) return [];
     return form.sections.flatMap((s) =>
@@ -297,11 +297,14 @@ export default function FormCreator() {
           if (backendForm.tenantId) {
             setSelectedTenantId(backendForm.tenantId);
           }
-          
+          if (backendForm.vehicleType) {
+            setVehicleType(backendForm.vehicleType);
+          }
+
           if (backendForm.isGlobal !== undefined) {
             setIsGlobal(backendForm.isGlobal);
           }
-          
+
           if (backendForm.sharedWithTenants) {
             const sanitized = (backendForm.sharedWithTenants || []).map((t: any) =>
               typeof t === 'object' && t !== null ? (t._id || t.id || t).toString() : String(t)
@@ -373,18 +376,18 @@ export default function FormCreator() {
                   q.branchingRules && q.branchingRules.length > 0
                     ? q.branchingRules
                     : allBranchingRules
-                        .filter(
-                          (rule: any) =>
-                            rule.questionId === q.id ||
-                            (rule.sectionId === currentSecId &&
-                              rule.optionLabel &&
-                              q.options?.includes(rule.optionLabel))
-                        )
-                        .map((rule: any) => ({
-                          optionLabel: rule.optionLabel,
-                          targetSectionId: rule.targetSectionId,
-                          isOtherOption: rule.isOtherOption || false,
-                        }));
+                      .filter(
+                        (rule: any) =>
+                          rule.questionId === q.id ||
+                          (rule.sectionId === currentSecId &&
+                            rule.optionLabel &&
+                            q.options?.includes(rule.optionLabel))
+                      )
+                      .map((rule: any) => ({
+                        optionLabel: rule.optionLabel,
+                        targetSectionId: rule.targetSectionId,
+                        isOtherOption: rule.isOtherOption || false,
+                      }));
 
                 // Initialize followUpConfig if not present
                 const followUpConfig = q.followUpConfig || {};
@@ -1041,6 +1044,7 @@ export default function FormCreator() {
       isGlobal: isGlobal,
       sharedWithTenants: sharedWithTenants,
       sectionBranching: formSectionBranching,
+      vehicleType: vehicleType,
       sections: form.sections.map((section) => {
         const allQuestions: Question[] = [];
 
@@ -2159,10 +2163,10 @@ export default function FormCreator() {
         suggestion: q.suggestion || "",
         followUpQuestions: q.followUpQuestions?.map(
           (fq) =>
-            ({
-              ...duplicateQuestionRecursive(fq),
-              parentId: crypto.randomUUID(),
-            } as FollowUpQuestion)
+          ({
+            ...duplicateQuestionRecursive(fq),
+            parentId: crypto.randomUUID(),
+          } as FollowUpQuestion)
         ),
       };
     };
@@ -2248,10 +2252,10 @@ export default function FormCreator() {
         suggestion: q.suggestion || "",
         followUpQuestions: q.followUpQuestions?.map(
           (fq) =>
-            ({
-              ...duplicateQuestionRecursive(fq),
-              parentId: crypto.randomUUID(), // Will be updated later
-            } as FollowUpQuestion)
+          ({
+            ...duplicateQuestionRecursive(fq),
+            parentId: crypto.randomUUID(), // Will be updated later
+          } as FollowUpQuestion)
         ),
       };
     };
@@ -3520,7 +3524,7 @@ export default function FormCreator() {
     if (newType === "file") {
       updates.allowedFileTypes =
         currentQuestion.allowedFileTypes &&
-        currentQuestion.allowedFileTypes.length > 0
+          currentQuestion.allowedFileTypes.length > 0
           ? [...currentQuestion.allowedFileTypes]
           : ["image", "pdf", "excel"];
     } else if (currentQuestion.allowedFileTypes) {
@@ -3707,11 +3711,10 @@ export default function FormCreator() {
                 {/* Visibility Status */}
                 <div className="flex items-center justify-between mb-4">
                   <span
-                    className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-                      form.isVisible
-                        ? "bg-green-100 text-green-800"
-                        : "bg-yellow-100 text-yellow-800"
-                    }`}
+                    className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${form.isVisible
+                      ? "bg-green-100 text-green-800"
+                      : "bg-yellow-100 text-yellow-800"
+                      }`}
                   >
                     {form.isVisible ? "Public" : "Private"}
                   </span>
@@ -3775,7 +3778,7 @@ export default function FormCreator() {
   }
 
   return (
-    <div className="w-full overflow-auto bg-gradient-to-br from-blue-50 via-white to-blue-50 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
+    <div className="w-full  bg-gradient-to-br from-blue-50 via-white to-blue-50 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
       {/* Header */}
       <div className="bg-white dark:bg-gray-900 shadow-sm border-b border-gray-200 dark:border-gray-700 sticky top-0 z-50 w-full">
         <div className="w-full px-4 sm:px-6 py-4">
@@ -4011,6 +4014,22 @@ export default function FormCreator() {
                   >
                     Make form publicly visible
                   </label>
+                </div><div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2 uppercase tracking-wide">
+                    Vehicle Type (for Product NPS Hierarchy)
+                  </label>
+                  <select
+                    value={vehicleType}
+                    onChange={(e) => setVehicleType(e.target.value as any)}
+                    className="w-full px-4 py-3 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm"
+                  >
+                    <option value="2W_BIKE">2 Wheeler (Bike)</option>
+                    <option value="3W">3 Wheeler</option>
+                    <option value="2W_SCOOTER">2 Wheeler (Scooter)</option>
+                  </select>
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    This determines which Product NPS TGW hierarchy tree is shown to respondents.
+                  </p>
                 </div>
 
                 <div className="flex items-center">
@@ -4089,11 +4108,10 @@ export default function FormCreator() {
                               <button
                                 key={pageIndex}
                                 onClick={() => handlePageChange(pageIndex)}
-                                className={`w-10 h-10 rounded-lg font-bold text-sm transition-all duration-200 ${
-                                  isActive
-                                    ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-lg scale-110"
-                                    : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
-                                }`}
+                                className={`w-10 h-10 rounded-lg font-bold text-sm transition-all duration-200 ${isActive
+                                  ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-lg scale-110"
+                                  : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+                                  }`}
                               >
                                 {pageIndex + 1}
                               </button>
@@ -4139,60 +4157,55 @@ export default function FormCreator() {
                 );
                 const sectionLabel = section.isSubsection
                   ? String.fromCharCode(
-                      65 +
-                        form.sections.findIndex(
-                          (s) => s.id === section.parentSectionId
-                        )
-                    ) +
-                    "." +
-                    indexInPage
+                    65 +
+                    form.sections.findIndex(
+                      (s) => s.id === section.parentSectionId
+                    )
+                  ) +
+                  "." +
+                  indexInPage
                   : String.fromCharCode(65 + currentPage); // A, B, C for main sections
 
                 return (
                   <div
                     key={section.id}
-                    className={`bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-sm hover:shadow-md transition-shadow duration-200 overflow-hidden ${
-                      section.isSubsection
-                        ? "border-l-4 border-l-green-500 ml-6"
-                        : "border-l-4 border-l-blue-500"
-                    }`}
+                    className={`bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-sm hover:shadow-md transition-shadow duration-200 overflow-hidden ${section.isSubsection
+                      ? "border-l-4 border-l-green-500 ml-6"
+                      : "border-l-4 border-l-blue-500"
+                      }`}
                   >
                     {/* Section Header */}
                     <div
-                      className={`px-6 py-4 border-b ${
-                        section.isSubsection
-                          ? "bg-gradient-to-r from-green-50 to-teal-50 border-green-100 dark:from-green-950/60 dark:to-teal-900/60 dark:border-green-900/60"
-                          : "bg-gradient-to-r from-blue-50 to-blue-50 border-blue-100 dark:from-blue-950/60 dark:to-blue-900/60 dark:border-blue-900/60"
-                      }`}
+                      className={`px-6 py-4 border-b ${section.isSubsection
+                        ? "bg-gradient-to-r from-green-50 to-teal-50 border-green-100 dark:from-green-950/60 dark:to-teal-900/60 dark:border-green-900/60"
+                        : "bg-gradient-to-r from-blue-50 to-blue-50 border-blue-100 dark:from-blue-950/60 dark:to-blue-900/60 dark:border-blue-900/60"
+                        }`}
                     >
                       <div className="flex items-start justify-between">
                         <div className="flex-1">
                           <div className="flex items-center gap-3 mb-2">
                             <div
-                              className={`flex items-center justify-center w-8 h-8 rounded-full text-white font-bold text-sm shadow-md ${
-                                section.isSubsection
-                                  ? "bg-green-600"
-                                  : "bg-blue-600"
-                              }`}
+                              className={`flex items-center justify-center w-8 h-8 rounded-full text-white font-bold text-sm shadow-md ${section.isSubsection
+                                ? "bg-green-600"
+                                : "bg-blue-600"
+                                }`}
                             >
                               {sectionLabel}
                             </div>
                             <h3
-                              className={`text-lg font-bold ${
-                                section.isSubsection
-                                  ? "text-green-900 dark:text-green-100"
-                                  : "text-blue-900 dark:text-blue-100"
-                              }`}
+                              className={`text-lg font-bold ${section.isSubsection
+                                ? "text-green-900 dark:text-green-100"
+                                : "text-blue-900 dark:text-blue-100"
+                                }`}
                             >
                               {section.isSubsection ? "Subsection" : "Section"}{" "}
                               {sectionLabel}
                               {section.title && (
                                 <span
-                                  className={`font-normal ml-2 ${
-                                    section.isSubsection
-                                      ? "text-green-600 dark:text-green-300"
-                                      : "text-blue-600 dark:text-blue-300"
-                                  }`}
+                                  className={`font-normal ml-2 ${section.isSubsection
+                                    ? "text-green-600 dark:text-green-300"
+                                    : "text-blue-600 dark:text-blue-300"
+                                    }`}
                                 >
                                   · {section.title}
                                 </span>
@@ -4201,11 +4214,10 @@ export default function FormCreator() {
                           </div>
                           {section.description && (
                             <p
-                              className={`text-sm ml-11 ${
-                                section.isSubsection
-                                  ? "text-green-700 dark:text-green-300"
-                                  : "text-blue-700 dark:text-blue-300"
-                              }`}
+                              className={`text-sm ml-11 ${section.isSubsection
+                                ? "text-green-700 dark:text-green-300"
+                                : "text-blue-700 dark:text-blue-300"
+                                }`}
                             >
                               {section.description}
                             </p>
@@ -4241,14 +4253,14 @@ export default function FormCreator() {
                             </button>
                             {form.sections.filter((s) => !s.isSubsection).length >
                               1 && (
-                              <button
-                                onClick={() => deleteSection(section.id)}
-                                className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
-                                title="Delete section"
-                              >
-                                <Trash2 className="w-5 h-5" />
-                              </button>
-                            )}
+                                <button
+                                  onClick={() => deleteSection(section.id)}
+                                  className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+                                  title="Delete section"
+                                >
+                                  <Trash2 className="w-5 h-5" />
+                                </button>
+                              )}
                           </div>
                         )}
                       </div>
@@ -4256,89 +4268,88 @@ export default function FormCreator() {
 
                     {/* Section Details (Optional) */}
                     <fieldset disabled={isGlobalReadOnly} className={isGlobalReadOnly ? "opacity-75 pointer-events-none" : ""}>
-                    <div className="px-6 py-4 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                      <div className="space-y-3">
-                        <div>
-                          <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5 uppercase tracking-wide">
-                            Section Title (Optional)
-                          </label>
-                          <input
-                            type="text"
-                            value={section.title}
-                            onChange={(e) =>
-                              updateSection(section.id, {
-                                title: e.target.value,
-                              })
-                            }
-                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-sm"
-                            placeholder="e.g., Personal Information, Contact Details"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5 uppercase tracking-wide">
-                            Section Description (Optional)
-                          </label>
-                          <textarea
-                            value={section.description}
-                            onChange={(e) =>
-                              updateSection(section.id, {
-                                description: e.target.value,
-                              })
-                            }
-                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-none text-sm"
-                            rows={2}
-                            placeholder="Brief description for respondents"
-                          />
-                        </div>
-
-                        {!section.isSubsection && (
+                      <div className="px-6 py-4 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+                        <div className="space-y-3">
                           <div>
                             <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5 uppercase tracking-wide">
-                              Section Weightage (%)
+                              Section Title (Optional)
                             </label>
-                            <div className="flex items-center gap-2">
-                              <input
-                                type="number"
-                                min={0}
-                                max={100}
-                                step={0.1}
-                                value={resolveSectionWeightageDraft(section)}
-                                onChange={(e) =>
-                                  setSectionWeightageDrafts((prev) => ({
-                                    ...prev,
-                                    [section.id]: e.target.value,
-                                  }))
-                                }
-                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-sm"
-                                placeholder="Enter weightage for this section"
-                              />
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleSaveSectionWeightage(section.id)
-                                }
-                                className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                                  hasPendingWeightageChange(section)
+                            <input
+                              type="text"
+                              value={section.title}
+                              onChange={(e) =>
+                                updateSection(section.id, {
+                                  title: e.target.value,
+                                })
+                              }
+                              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-sm"
+                              placeholder="e.g., Personal Information, Contact Details"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5 uppercase tracking-wide">
+                              Section Description (Optional)
+                            </label>
+                            <textarea
+                              value={section.description}
+                              onChange={(e) =>
+                                updateSection(section.id, {
+                                  description: e.target.value,
+                                })
+                              }
+                              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-none text-sm"
+                              rows={2}
+                              placeholder="Brief description for respondents"
+                            />
+                          </div>
+
+                          {!section.isSubsection && (
+                            <div>
+                              <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5 uppercase tracking-wide">
+                                Section Weightage (%)
+                              </label>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={100}
+                                  step={0.1}
+                                  value={resolveSectionWeightageDraft(section)}
+                                  onChange={(e) =>
+                                    setSectionWeightageDrafts((prev) => ({
+                                      ...prev,
+                                      [section.id]: e.target.value,
+                                    }))
+                                  }
+                                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-sm"
+                                  placeholder="Enter weightage for this section"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleSaveSectionWeightage(section.id)
+                                  }
+                                  className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${hasPendingWeightageChange(section)
                                     ? "bg-blue-600 text-white hover:bg-blue-700"
                                     : "bg-gray-200 text-gray-600 cursor-not-allowed"
-                                }`}
-                                disabled={!hasPendingWeightageChange(section)}
-                              >
-                                Save
-                              </button>
+                                    }`}
+                                  disabled={!hasPendingWeightageChange(section)}
+                                >
+                                  Save
+                                </button>
+                              </div>
+                              <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
+                                Saved:{" "}
+                                {formatWeightageDisplay(
+                                  getSavedSectionWeightage(section)
+                                )}
+                                %
+                              </p>
                             </div>
-                            <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                              Saved:{" "}
-                              {formatWeightageDisplay(
-                                getSavedSectionWeightage(section)
-                              )}
-                              %
-                            </p>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </div>
-                    </div>
                     </fieldset>
 
                     {/* Questions Container */}
@@ -4496,162 +4507,161 @@ export default function FormCreator() {
                               {/* Question Body */}
                               <div className="p-5">
                                 <div>
-                                {/* Parameter Display */}
-                                {question.subParam1 && (
-                                  <div className="mb-4">
-                                    <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-purple-100 to-purple-200 dark:from-purple-900/30 dark:to-purple-800/30 border border-purple-300 dark:border-purple-600 rounded-lg">
-                                      <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
-                                      <span className="text-sm font-semibold text-purple-800 dark:text-purple-200">
-                                        {question.subParam1}
-                                      </span>
+                                  {/* Parameter Display */}
+                                  {question.subParam1 && (
+                                    <div className="mb-4">
+                                      <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-purple-100 to-purple-200 dark:from-purple-900/30 dark:to-purple-800/30 border border-purple-300 dark:border-purple-600 rounded-lg">
+                                        <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
+                                        <span className="text-sm font-semibold text-purple-800 dark:text-purple-200">
+                                          {question.subParam1}
+                                        </span>
+                                      </div>
                                     </div>
-                                  </div>
-                                )}
+                                  )}
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                  <div>
-                                    <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2 uppercase tracking-wide">
-                                      Question Text (optional when using image)
-                                    </label>
-                                    <input
-                                      type="text"
-                                    value={question.text}
-                                    disabled={isGlobalReadOnly}
-                                    onChange={(e) =>
-                                      updateQuestion(
-                                        section.id,
-                                        question.id,
-                                        {
-                                          text: e.target.value,
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                      <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2 uppercase tracking-wide">
+                                        Question Text (optional when using image)
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={question.text}
+                                        disabled={isGlobalReadOnly}
+                                        onChange={(e) =>
+                                          updateQuestion(
+                                            section.id,
+                                            question.id,
+                                            {
+                                              text: e.target.value,
+                                            }
+                                          )
                                         }
-                                      )
-                                    }
-                                    className={`w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-800 cursor-not-allowed opacity-75" : ""}`}
-                                    placeholder="Enter your question"
-                                  />
-                                    <div className="mt-3 space-y-3">
-                                      {question.imageUrl ? (
-                                        <div className="flex items-center gap-4 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-3">
-                                          <img
-                                            src={question.imageUrl}
-                                            alt={`Question ${
-                                              questionIndex + 1
-                                            } image`}
-                                            className="h-20 w-20 object-contain rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"
-                                          />
-                                          {!isGlobalReadOnly && (
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                clearQuestionImage(
-                                                  section.id,
-                                                  question.id
-                                                )
-                                              }
-                                              className="px-3 py-2 text-sm font-semibold text-red-600 hover:text-white hover:bg-red-500 border border-red-200 rounded-lg transition-colors"
-                                            >
-                                              Remove Image
-                                            </button>
-                                          )}
-                                        </div>
-                                      ) : null}
-                                      {!isGlobalReadOnly && (
-                                        <div className="flex flex-col gap-2">
-                                          <label className="inline-flex items-center justify-center px-3 py-2 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg cursor-pointer text-sm font-medium text-blue-600 hover:border-blue-400 hover:text-blue-700 transition-colors">
-                                            <input
-                                              type="file"
-                                              accept="image/*"
-                                              className="hidden"
-                                              onChange={(e) => {
-                                                const file = e.target.files?.[0];
-                                                if (file) {
-                                                  void handleQuestionImageUpload(
-                                                    section.id,
-                                                    question.id,
-                                                    file
-                                                  );
-                                                  e.target.value = "";
-                                                }
-                                              }}
+                                        className={`w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-800 cursor-not-allowed opacity-75" : ""}`}
+                                        placeholder="Enter your question"
+                                      />
+                                      <div className="mt-3 space-y-3">
+                                        {question.imageUrl ? (
+                                          <div className="flex items-center gap-4 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-3">
+                                            <img
+                                              src={question.imageUrl}
+                                              alt={`Question ${questionIndex + 1
+                                                } image`}
+                                              className="h-20 w-20 object-contain rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"
                                             />
-                                            Upload Image
-                                          </label>
-                                          <p className="text-xs text-gray-500 dark:text-gray-500">
-                                            JPEG or PNG up to 50KB.
-                                          </p>
-                                        </div>
-                                      )}
+                                            {!isGlobalReadOnly && (
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  clearQuestionImage(
+                                                    section.id,
+                                                    question.id
+                                                  )
+                                                }
+                                                className="px-3 py-2 text-sm font-semibold text-red-600 hover:text-white hover:bg-red-500 border border-red-200 rounded-lg transition-colors"
+                                              >
+                                                Remove Image
+                                              </button>
+                                            )}
+                                          </div>
+                                        ) : null}
+                                        {!isGlobalReadOnly && (
+                                          <div className="flex flex-col gap-2">
+                                            <label className="inline-flex items-center justify-center px-3 py-2 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg cursor-pointer text-sm font-medium text-blue-600 hover:border-blue-400 hover:text-blue-700 transition-colors">
+                                              <input
+                                                type="file"
+                                                accept="image/*"
+                                                className="hidden"
+                                                onChange={(e) => {
+                                                  const file = e.target.files?.[0];
+                                                  if (file) {
+                                                    void handleQuestionImageUpload(
+                                                      section.id,
+                                                      question.id,
+                                                      file
+                                                    );
+                                                    e.target.value = "";
+                                                  }
+                                                }}
+                                              />
+                                              Upload Image
+                                            </label>
+                                            <p className="text-xs text-gray-500 dark:text-gray-500">
+                                              JPEG or PNG up to 50KB.
+                                            </p>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <div>
+                                      <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2 uppercase tracking-wide">
+                                        Question Type
+                                      </label>
+                                      <select
+                                        value={question.type}
+                                        onChange={(e) =>
+                                          handleQuestionTypeChange(
+                                            section.id,
+                                            question.id,
+                                            question,
+                                            e.target.value
+                                          )
+                                        }
+                                        className="w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm cursor-pointer"
+                                      >
+                                        {questionTypes.map((type) => (
+                                          <option
+                                            key={type.value}
+                                            value={type.value}
+                                          >
+                                            {type.label}
+                                          </option>
+                                        ))}
+                                      </select>
                                     </div>
                                   </div>
 
-                                  <div>
-                                    <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2 uppercase tracking-wide">
-                                      Question Type
-                                    </label>
-                                    <select
-                                      value={question.type}
-                                      onChange={(e) =>
-                                        handleQuestionTypeChange(
-                                          section.id,
-                                          question.id,
-                                          question,
-                                          e.target.value
-                                        )
-                                      }
-                                      className="w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm cursor-pointer"
-                                    >
-                                      {questionTypes.map((type) => (
-                                        <option
-                                          key={type.value}
-                                          value={type.value}
-                                        >
-                                          {type.label}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </div>
-                                </div>
-
-                                {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets" || question.type === "custom-hierarchy" || question.type === "hierarchical-choice") && (
-                                   <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900 border border-blue-200 dark:border-blue-700 rounded-lg">
-                                     <div className="flex items-center justify-between mb-3">
-                                       <div>
-                                         <h4 className="font-semibold text-blue-900 dark:text-blue-100">Hierarchy Levels (Cascading)</h4>
-                                         <span className="text-xs font-medium text-blue-700 dark:text-blue-300">Up to 6 levels</span>
-                                       </div>
-                                       <div className="flex items-center gap-2">
-                                         {allFormQuestions.filter(q => q.id !== question.id).length > 0 && (
-                                           <div className="relative">
-                                             <select
-                                               disabled={isGlobalReadOnly}
-                                               onChange={(e) => {
-                                                 if (e.target.value) {
-                                                   const sourceQ = allFormQuestions.find(sq => sq.id === e.target.value);
-                                                   if (sourceQ) {
-                                                     const copiedH = sourceQ.customHierarchy 
-                                                       ? JSON.parse(JSON.stringify(sourceQ.customHierarchy)) 
-                                                       : undefined;
-                                                     updateQuestion(section.id, question.id, {
-                                                       customHierarchy: copiedH
-                                                     });
-                                                     showSuccess(`Copied hierarchy customization from "${sourceQ.text || 'selected question'}"`, "Copy Customization");
-                                                   }
-                                                   e.target.value = "";
-                                                 }
-                                               }}
-                                               className="px-2.5 py-1.5 bg-white dark:bg-gray-800 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-700 rounded-lg text-xs font-bold shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer max-w-[180px] truncate"
-                                               defaultValue=""
-                                             >
-                                               <option value="" disabled>📋 Copy from Q...</option>
-                                               {allFormQuestions.filter(q => q.id !== question.id).map((q, idx) => (
-                                                 <option key={q.id || idx} value={q.id} className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
-                                                   {q.text ? `"${q.text.substring(0, 25)}${q.text.length > 25 ? '...' : ''}"` : `Question ${idx + 1}`} ({q.customHierarchy ? "Customized" : "Default"})
-                                                 </option>
-                                               ))}
-                                             </select>
-                                           </div>
-                                         )}
-                                         <button
+                                  {(question.type === "productNPSTGWBuckets" || question.type === "productNPSTGRBuckets" || question.type === "serviceNPSTGRBuckets" || question.type === "serviceNPSTGWBuckets" || question.type === "custom-hierarchy" || question.type === "hierarchical-choice") && (
+                                    <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900 border border-blue-200 dark:border-blue-700 rounded-lg">
+                                      <div className="flex items-center justify-between mb-3">
+                                        <div>
+                                          <h4 className="font-semibold text-blue-900 dark:text-blue-100">Hierarchy Levels (Cascading)</h4>
+                                          <span className="text-xs font-medium text-blue-700 dark:text-blue-300">Up to 6 levels</span>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                          {allFormQuestions.filter(q => q.id !== question.id).length > 0 && (
+                                            <div className="relative">
+                                              <select
+                                                disabled={isGlobalReadOnly}
+                                                onChange={(e) => {
+                                                  if (e.target.value) {
+                                                    const sourceQ = allFormQuestions.find(sq => sq.id === e.target.value);
+                                                    if (sourceQ) {
+                                                      const copiedH = sourceQ.customHierarchy
+                                                        ? JSON.parse(JSON.stringify(sourceQ.customHierarchy))
+                                                        : undefined;
+                                                      updateQuestion(section.id, question.id, {
+                                                        customHierarchy: copiedH
+                                                      });
+                                                      showSuccess(`Copied hierarchy customization from "${sourceQ.text || 'selected question'}"`, "Copy Customization");
+                                                    }
+                                                    e.target.value = "";
+                                                  }
+                                                }}
+                                                className="px-2.5 py-1.5 bg-white dark:bg-gray-800 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-700 rounded-lg text-xs font-bold shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer max-w-[180px] truncate"
+                                                defaultValue=""
+                                              >
+                                                <option value="" disabled>📋 Copy from Q...</option>
+                                                {allFormQuestions.filter(q => q.id !== question.id).map((q, idx) => (
+                                                  <option key={q.id || idx} value={q.id} className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
+                                                    {q.text ? `"${q.text.substring(0, 25)}${q.text.length > 25 ? '...' : ''}"` : `Question ${idx + 1}`} ({q.customHierarchy ? "Customized" : "Default"})
+                                                  </option>
+                                                ))}
+                                              </select>
+                                            </div>
+                                          )}
+                                          <button
                                             type="button"
                                             onClick={() => {
                                               setActiveHierarchyQuestion({
@@ -4668,676 +4678,674 @@ export default function FormCreator() {
                                             <Edit2 className="w-3 h-3" />
                                             Edit Options Tree
                                           </button>
-                                       </div>
-                                     </div>
-                                     <div className="space-y-3">
-                                       {(() => {
-                                         const customH = question.customHierarchy;
-                                         const level1Options = getLevel1Options(customH, question.type);
-                                         let selectedValues = question.selectedHierarchyValues || {};
-                                         
-                                         if (!selectedValues.level1 && level1Options.length > 0) {
-                                           const defaultLevel1 = level1Options[0];
-                                           const level2Options = getLevel2Options(defaultLevel1, customH, question.type);
-                                         selectedValues = {
-                                             level1: defaultLevel1,
-                                             level2: level2Options.length > 0 ? level2Options[0] : undefined,
-                                           };
-                                         }
-                                         
-                                         const defaultLabels = (question.type === "serviceNPSTGRBuckets" || question.type === "productNPSTGRBuckets")
-                                           ? [
-                                               "Positive driver group (L2)",
-                                               "Sub driver (L3)",
-                                               "L4 Probing Questions",
-                                               "L5 Probing Questions",
-                                               "L6 Probing Questions",
-                                               "L6 Probing Questions"
-                                             ]
-                                           : [
-                                               "Complaint group (L2)",
-                                               "Sub Complaint (L3)",
-                                               "L4 Probing questions",
-                                               "L5 Probing Questions",
-                                               "L6 Probing Questions",
-                                               "L6 Probing Questions"
-                                             ];
-
-                                         const handleLevelChange = (levelNum: number, value: string) => {
-                                           const newValues = { ...selectedValues };
-                                           newValues[`level${levelNum}` as keyof typeof selectedValues] = value;
-                                           
-                                           for (let i = levelNum + 1; i <= 6; i++) {
-                                             newValues[`level${i}` as keyof typeof selectedValues] = undefined;
-                                           }
-                                           
-                                           updateQuestion(section.id, question.id, { selectedHierarchyValues: newValues });
-                                         };
-
-                                         return (
-                                           <>
-                                             {/* Level 1 */}
-                                             <div>
-                                               <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">{defaultLabels[0]}</label>
-                                               <select
-                                                 value={selectedValues.level1 || ""}
-                                                 disabled={isGlobalReadOnly}
-                                                 onChange={(e) => handleLevelChange(1, e.target.value)}
-                                                 className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
-                                               >
-                                                 <option value="">Select Level 1</option>
-                                                 {getLevel1Options(customH, question.type).map((opt: string) => (
-                                                   <option key={opt} value={opt}>{opt}</option>
-                                                 ))}
-                                               </select>
-                                             </div>
-
-                                             {/* Level 2 */}
-                                             <div>
-                                               <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L2: {defaultLabels[1]}</label>
-                                               <select
-                                                 value={selectedValues.level2 || ""}
-                                                 disabled={isGlobalReadOnly}
-                                                 onChange={(e) => handleLevelChange(2, e.target.value)}
-                                                 className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
-                                               >
-                                                 <option value="">Select Level 2</option>
-                                                 {getLevel2Options(selectedValues.level1 || "", customH, question.type).map((opt: string) => (
-                                                   <option key={opt} value={opt}>{opt}</option>
-                                                 ))}
-                                               </select>
-                                             </div>
-
-                                             {/* Level 3 */}
-                                             <div>
-                                               <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L3: {defaultLabels[2]}</label>
-                                               <select
-                                                 value={selectedValues.level3 || ""}
-                                                 disabled={isGlobalReadOnly}
-                                                 onChange={(e) => handleLevelChange(3, e.target.value)}
-                                                 className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
-                                               >
-                                                 <option value="">Select Level 3</option>
-                                                 {getLevel3Options(selectedValues.level1 || "", selectedValues.level2 || "", customH, question.type).map((opt: string) => (
-                                                   <option key={opt} value={opt}>{opt}</option>
-                                                 ))}
-                                               </select>
-                                             </div>
-
-                                             {/* Level 4 */}
-                                             <div>
-                                               <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L4: {defaultLabels[3]}</label>
-                                               <select
-                                                 value={selectedValues.level4 || ""}
-                                                 disabled={isGlobalReadOnly}
-                                                 onChange={(e) => handleLevelChange(4, e.target.value)}
-                                                 className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
-                                               >
-                                                 <option value="">Select Level 4</option>
-                                                 {getLevel4Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", customH, question.type).map((opt: string) => (
-                                                   <option key={opt} value={opt}>{opt}</option>
-                                                 ))}
-                                               </select>
-                                             </div>
-
-                                             {/* Level 5 */}
-                                             <div>
-                                               <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L5: {defaultLabels[4]}</label>
-                                               <select
-                                                 value={selectedValues.level5 || ""}
-                                                 disabled={isGlobalReadOnly}
-                                                 onChange={(e) => handleLevelChange(5, e.target.value)}
-                                                 className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
-                                               >
-                                                 <option value="">Select Level 5</option>
-                                                 {getLevel5Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4 || "", customH, question.type).map((opt: string) => (
-                                                   <option key={opt} value={opt}>{opt}</option>
-                                                 ))}
-                                               </select>
-                                             </div>
-
-                                             {/* Level 6 */}
-                                             <div>
-                                               <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L6: {defaultLabels[5]}</label>
-                                               <select
-                                                 value={selectedValues.level6 || ""}
-                                                 disabled={isGlobalReadOnly}
-                                                 onChange={(e) => handleLevelChange(6, e.target.value)}
-                                                 className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
-                                               >
-                                                 <option value="">Select Level 6</option>
-                                                 {getLevel6Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4 || "", selectedValues.level5 || "", customH, question.type).map((opt: string) => (
-                                                   <option key={opt} value={opt}>{opt}</option>
-                                                 ))}
-                                               </select>
-                                             </div>
-                                           </>
-                                         );
-                                       })()}
-                                     </div>
-                                     <p className="text-xs text-blue-700 dark:text-blue-300 mt-3 italic">Select Level 1 first, then each subsequent level will show only available options based on your selection.</p>
-                                   </div>
-                                  )}
-
-                                {question.type === "file" ? (
-                                  <div className="mt-4">
-                                    <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2 uppercase tracking-wide">
-                                      Allowed file type
-                                    </label>
-                                    <select
-                                      value={selectedFileType}
-                                      disabled={isGlobalReadOnly}
-                                      onChange={(e) =>
-                                        updateQuestion(
-                                          section.id,
-                                          question.id,
-                                          {
-                                            allowedFileTypes:
-                                              e.target.value === "any"
-                                                ? undefined
-                                                : [e.target.value],
-                                          }
-                                        )
-                                      }
-                                      className={`w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-800 cursor-not-allowed opacity-75" : ""}`}
-                                    >
-                                      {fileTypeOptions.map((option) => (
-                                        <option
-                                          key={`${question.id}-file-type-${option.value}`}
-                                          value={option.value}
-                                        >
-                                          {option.label}
-                                        </option>
-                                      ))}
-                                    </select>
-                                    <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                                      {selectedFileType === "any"
-                                        ? "Respondents can upload any file type."
-                                        : `Respondents must upload files matching ${selectedFileTypeOption?.label}.`}
-                                    </p>
-                                  </div>
-                                ) : null}
-
-                                <div className="mt-4">
-                                  <label className="flex items-center cursor-pointer group">
-                                    <input
-                                      type="checkbox"
-                                      checked={question.required}
-                                      disabled={isGlobalReadOnly}
-                                      onChange={(e) =>
-                                        updateQuestion(
-                                          section.id,
-                                          question.id,
-                                          {
-                                            required: e.target.checked,
-                                          }
-                                        )
-                                      }
-                                      className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 transition-all disabled:opacity-75"
-                                    />
-                                    <span className="ml-1.5 text-sm text-gray-700 dark:text-gray-300 group-hover:text-blue-700 font-small transition-colors">
-                                      Required question
-                                    </span>
-                                  </label>
-                                </div>
-                                <div className="mb-4">
-                                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2 uppercase tracking-wide">
-                                    Suggestion
-                                  </label>
-                                  <textarea
-                                    value={question.suggestion || ""}
-                                    disabled={isGlobalReadOnly}
-                                    onChange={(e) =>
-                                      updateQuestion(section.id, question.id, {
-                                        suggestion: e.target.value,
-                                      })
-                                    }
-                                    placeholder="Suggestions or recommendations for this question"
-                                    className={`w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-800 dark:text-gray-100 ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-900 cursor-not-allowed opacity-75" : ""}`}
-                                    rows={3}
-                                  />
-                                </div>
-
-                                <div className="mt-4 grid grid-cols-2 gap-3">
-                                  <div>
-                                    <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2 uppercase tracking-wide">
-                                      Sub Parameter 1
-                                    </label>
-                                    <select
-                                      value={question.subParam1 || ""}
-                                      disabled={isGlobalReadOnly}
-                                      onChange={(e) =>
-                                        updateQuestion(
-                                          section.id,
-                                          question.id,
-                                          {
-                                            subParam1: e.target.value,
-                                          }
-                                        )
-                                      }
-                                      className={`w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm dark:bg-gray-800 dark:text-gray-100 ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-900 cursor-not-allowed opacity-75" : ""}`}
-                                    >
-                                      <option value="">
-                                        -- Select Parameter --
-                                      </option>
-                                      {parameters
-                                        .filter(
-                                          (param) => param.type === "main"
-                                        )
-                                        .map((param) => (
-                                          <option
-                                            key={param.id}
-                                            value={param.name}
-                                          >
-                                            {param.name} ({param.type})
-                                          </option>
-                                        ))}
-                                    </select>
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2 uppercase tracking-wide">
-                                      Sub Parameter 2
-                                    </label>
-                                    <select
-                                      value={question.subParam2 || ""}
-                                      disabled={isGlobalReadOnly}
-                                      onChange={(e) =>
-                                        updateQuestion(
-                                          section.id,
-                                          question.id,
-                                          {
-                                            subParam2: e.target.value,
-                                          }
-                                        )
-                                      }
-                                      className={`w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm dark:bg-gray-800 dark:text-gray-100 ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-900 cursor-not-allowed opacity-75" : ""}`}
-                                    >
-                                      <option value="">
-                                        -- Select Parameter --
-                                      </option>
-                                      {parameters
-                                        .filter(
-                                          (param) => param.type === "followup"
-                                        )
-                                        .map((param) => (
-                                          <option
-                                            key={param.id}
-                                            value={param.name}
-                                          >
-                                            {param.name} ({param.type})
-                                          </option>
-                                        ))}
-                                    </select>
-                                  </div>
-                                </div>
-
-                                {(question.type === "radio" ||
-                                  question.type === "yesNoNA" ||
-                                  question.type === "checkbox" ||
-                                  question.type === "select" ||
-                                  question.type === "search-select") && (
-                                  <div className="mt-5 p-4 bg-blue-50 rounded-lg border border-blue-200 shadow-sm transition-all hover:shadow-md">
-                                    {/* Active Config Status Indicators (Badges) */}
-                                    <div className="flex flex-wrap gap-2 mb-4 empty:hidden">
-                                      {question.branchingRules &&
-                                        question.branchingRules.length > 0 && (
-                                          <div className="group relative flex items-center gap-2 px-3 py-1.5 bg-purple-100 text-purple-700 rounded-lg text-[10px] font-bold border border-purple-200 shadow-sm">
-                                            <span className="text-xs">🔀</span>
-                                            <span>Routing Active ({question.branchingRules.length})</span>
-                                          </div>
-                                        )}
-                                      {question.followUpConfig &&
-                                        Object.values(
-                                          question.followUpConfig
-                                        ).some((c) => c.linkedFormId) && (
-                                          <div className="group relative flex items-center gap-2 px-3 py-1.5 bg-green-100 text-green-700 rounded-lg text-[10px] font-bold border border-green-200 shadow-sm">
-                                            <span className="text-xs">🔗</span>
-                                            <span>Forms Linked</span>
-                                          </div>
-                                        )}
-                                      {question.correctAnswer && (
-                                        <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg text-[10px] font-bold border border-blue-200 shadow-sm">
-                                          <span className="text-xs">✅</span>
-                                          <span>Key: {question.correctAnswer}</span>
                                         </div>
-                                      )}
-                                    </div>
+                                      </div>
+                                      <div className="space-y-3">
+                                        {(() => {
+                                          const customH = question.customHierarchy;
+                                          const level1Options = getLevel1Options(customH, question.type);
+                                          let selectedValues = question.selectedHierarchyValues || {};
 
-                                    <label className="block text-xs font-semibold text-blue-800 mb-3 uppercase tracking-wide opacity-70">
-                                      Options
-                                    </label>
-                                    <div className="space-y-2.5">
-                                      {(question.options || []).map(
-                                        (option, index) => {
-                                          const menuKey = `${section.id}-${question.id}-${index}`;
-                                          const isMenuOpen =
-                                            openOptionMenu === menuKey;
-                                          const isYesNoNa =
-                                            question.type === "yesNoNA";
+                                          if (!selectedValues.level1 && level1Options.length > 0) {
+                                            const defaultLevel1 = level1Options[0];
+                                            const level2Options = getLevel2Options(defaultLevel1, customH, question.type);
+                                            selectedValues = {
+                                              level1: defaultLevel1,
+                                              level2: level2Options.length > 0 ? level2Options[0] : undefined,
+                                            };
+                                          }
+
+                                          const defaultLabels = (question.type === "serviceNPSTGRBuckets" || question.type === "productNPSTGRBuckets")
+                                            ? [
+                                              "Positive driver group (L2)",
+                                              "Sub driver (L3)",
+                                              "L4 Probing Questions",
+                                              "L5 Probing Questions",
+                                              "L6 Probing Questions",
+                                              "L6 Probing Questions"
+                                            ]
+                                            : [
+                                              "Complaint group (L2)",
+                                              "Sub Complaint (L3)",
+                                              "L4 Probing questions",
+                                              "L5 Probing Questions",
+                                              "L6 Probing Questions",
+                                              "L6 Probing Questions"
+                                            ];
+
+                                          const handleLevelChange = (levelNum: number, value: string) => {
+                                            const newValues = { ...selectedValues };
+                                            newValues[`level${levelNum}` as keyof typeof selectedValues] = value;
+
+                                            for (let i = levelNum + 1; i <= 6; i++) {
+                                              newValues[`level${i}` as keyof typeof selectedValues] = undefined;
+                                            }
+
+                                            updateQuestion(section.id, question.id, { selectedHierarchyValues: newValues });
+                                          };
 
                                           return (
-                                            <div
-                                              key={index}
-                                              className="flex items-center gap-2 group"
-                                            >
-                                              <div className="flex items-center justify-center w-6 h-6 rounded-full bg-blue-200 text-blue-700 font-bold text-xs">
-                                                {index + 1}
+                                            <>
+                                              {/* Level 1 */}
+                                              <div>
+                                                <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">{defaultLabels[0]}</label>
+                                                <select
+                                                  value={selectedValues.level1 || ""}
+                                                  disabled={isGlobalReadOnly}
+                                                  onChange={(e) => handleLevelChange(1, e.target.value)}
+                                                  className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
+                                                >
+                                                  <option value="">Select Level 1</option>
+                                                  {getLevel1Options(customH, question.type).map((opt: string) => (
+                                                    <option key={opt} value={opt}>{opt}</option>
+                                                  ))}
+                                                </select>
                                               </div>
-                                              <input
-                                                type="text"
-                                                value={option}
-                                                disabled={isGlobalReadOnly}
-                                                onChange={(e) =>
-                                                  updateOption(
-                                                    section.id,
-                                                    question.id,
-                                                    index,
-                                                    e.target.value
-                                                  )
-                                                }
-                                                className={`flex-1 px-3 py-2 border-2 border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-800 cursor-not-allowed" : ""}`}
-                                                placeholder={`Option ${
-                                                  index + 1
-                                                }`}
-                                              />
-                                              {!isGlobalReadOnly && !isYesNoNa && (
-                                                <>
-                                                  <button
-                                                    onClick={() =>
-                                                      duplicateOption(
-                                                        section.id,
-                                                        question.id,
-                                                        index
-                                                      )
-                                                    }
-                                                    className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-100 rounded-lg transition-all"
-                                                    title="Duplicate option"
-                                                  >
-                                                    <Clipboard className="w-5 h-5" />
-                                                  </button>
-                                                  <button
-                                                    onClick={() =>
-                                                      removeOption(
-                                                        section.id,
-                                                        question.id,
-                                                        index
-                                                      )
-                                                    }
-                                                    className="p-2 text-red-600 hover:text-red-800 hover:bg-red-100 rounded-lg transition-all"
-                                                    title="Delete option"
-                                                  >
-                                                    <X className="w-5 h-5" />
-                                                  </button>
-                                                </>
-                                              )}
 
-                                              {!isGlobalReadOnly && (
-                                                <div className="relative">
-                                                  <button
-                                                    onClick={() =>
-                                                      setOpenOptionMenu(
-                                                        isMenuOpen
-                                                          ? null
-                                                          : menuKey
-                                                      )
-                                                    }
-                                                    className="p-2 text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 dark:bg-gray-700 rounded-lg transition-all"
-                                                    title="Follow-up options"
-                                                  >
-                                                    <MoreVertical className="w-5 h-5" />
-                                                  </button>
+                                              {/* Level 2 */}
+                                              <div>
+                                                <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L2: {defaultLabels[1]}</label>
+                                                <select
+                                                  value={selectedValues.level2 || ""}
+                                                  disabled={isGlobalReadOnly}
+                                                  onChange={(e) => handleLevelChange(2, e.target.value)}
+                                                  className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
+                                                >
+                                                  <option value="">Select Level 2</option>
+                                                  {getLevel2Options(selectedValues.level1 || "", customH, question.type).map((opt: string) => (
+                                                    <option key={opt} value={opt}>{opt}</option>
+                                                  ))}
+                                                </select>
+                                              </div>
 
-                                                  {isMenuOpen && (
-                                                    <>
-                                                      <div
-                                                        className="fixed inset-0 z-10"
-                                                        onClick={() =>
-                                                          setOpenOptionMenu(
-                                                            null
-                                                          )
-                                                        }
-                                                      />
+                                              {/* Level 3 */}
+                                              <div>
+                                                <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L3: {defaultLabels[2]}</label>
+                                                <select
+                                                  value={selectedValues.level3 || ""}
+                                                  disabled={isGlobalReadOnly}
+                                                  onChange={(e) => handleLevelChange(3, e.target.value)}
+                                                  className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
+                                                >
+                                                  <option value="">Select Level 3</option>
+                                                  {getLevel3Options(selectedValues.level1 || "", selectedValues.level2 || "", customH, question.type).map((opt: string) => (
+                                                    <option key={opt} value={opt}>{opt}</option>
+                                                  ))}
+                                                </select>
+                                              </div>
 
-                                                      <div className="absolute right-0 mt-1 w-56 bg-white dark:bg-gray-800 rounded-lg shadow-xl border border-gray-200 dark:border-gray-700 z-20 overflow-hidden">
-                                                        <div className="py-1">
-                                                          <button
-                                                            onClick={() => {
-                                                              addFollowUpQuestion(
-                                                                section.id,
-                                                                question.id,
-                                                                option
-                                                              );
-                                                              setOpenOptionMenu(
-                                                                null
-                                                              );
-                                                            }}
-                                                            className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-gray-700 flex items-center gap-2"
-                                                          >
-                                                            <span className="text-base">📝</span>
-                                                            Follow-up Question
-                                                          </button>
+                                              {/* Level 4 */}
+                                              <div>
+                                                <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L4: {defaultLabels[3]}</label>
+                                                <select
+                                                  value={selectedValues.level4 || ""}
+                                                  disabled={isGlobalReadOnly}
+                                                  onChange={(e) => handleLevelChange(4, e.target.value)}
+                                                  className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
+                                                >
+                                                  <option value="">Select Level 4</option>
+                                                  {getLevel4Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", customH, question.type).map((opt: string) => (
+                                                    <option key={opt} value={opt}>{opt}</option>
+                                                  ))}
+                                                </select>
+                                              </div>
 
-                                                          <button
-                                                            onClick={() => {
-                                                              openBranchingConfig(
-                                                                section.id,
-                                                                question.id,
-                                                                question.options || []
-                                                              );
-                                                              setOpenOptionMenu(
-                                                                null
-                                                              );
-                                                            }}
-                                                            className="w-full text-left px-4 py-2 text-sm text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-gray-700 flex items-center gap-2"
-                                                          >
-                                                            <span className="text-base">🔀</span>
-                                                            Section Routing
-                                                          </button>
+                                              {/* Level 5 */}
+                                              <div>
+                                                <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L5: {defaultLabels[4]}</label>
+                                                <select
+                                                  value={selectedValues.level5 || ""}
+                                                  disabled={isGlobalReadOnly}
+                                                  onChange={(e) => handleLevelChange(5, e.target.value)}
+                                                  className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
+                                                >
+                                                  <option value="">Select Level 5</option>
+                                                  {getLevel5Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4 || "", customH, question.type).map((opt: string) => (
+                                                    <option key={opt} value={opt}>{opt}</option>
+                                                  ))}
+                                                </select>
+                                              </div>
 
-                                                          <button
-                                                            onClick={() => {
-                                                              openFormRoutingConfig(
-                                                                section.id,
-                                                                question.id,
-                                                                question.options || []
-                                                              );
-                                                              setOpenOptionMenu(
-                                                                null
-                                                              );
-                                                            }}
-                                                            className="w-full text-left px-4 py-2 text-sm text-green-700 dark:text-green-300 hover:bg-green-50 dark:hover:bg-gray-700 flex items-center gap-2"
-                                                          >
-                                                            <span className="text-base">🔗</span>
-                                                            Form Routing
-                                                          </button>
-
-                                                          <button
-                                                            onClick={() => {
-                                                              updateQuestion(
-                                                                section.id,
-                                                                question.id,
-                                                                {
-                                                                  correctAnswer:
-                                                                    question.correctAnswer ===
-                                                                    option
-                                                                      ? undefined
-                                                                      : option,
-                                                                }
-                                                              );
-                                                              setOpenOptionMenu(
-                                                                null
-                                                              );
-                                                            }}
-                                                            className={`w-full text-left px-4 py-2 text-sm flex items-center gap-2 ${
-                                                              question.correctAnswer ===
-                                                              option
-                                                                ? "text-green-600 bg-green-50 dark:bg-green-900/30"
-                                                                : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
-                                                            }`}
-                                                          >
-                                                            <span className="text-base">
-                                                              {question.correctAnswer ===
-                                                              option
-                                                                ? "✅"
-                                                                : "✔️"}
-                                                            </span>
-                                                            {question.correctAnswer ===
-                                                            option
-                                                              ? "Correct Answer"
-                                                              : "Mark as Correct"}
-                                                          </button>
-                                                        </div>
-                                                      </div>
-                                                    </>
-                                                  )}
-                                                </div>
-                                              )}
-                                            </div>
+                                              {/* Level 6 */}
+                                              <div>
+                                                <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 mb-1">L6: {defaultLabels[5]}</label>
+                                                <select
+                                                  value={selectedValues.level6 || ""}
+                                                  disabled={isGlobalReadOnly}
+                                                  onChange={(e) => handleLevelChange(6, e.target.value)}
+                                                  className={`w-full px-2 py-1 text-xs border border-blue-300 dark:border-blue-600 rounded bg-white dark:bg-blue-800 text-blue-900 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 ${isGlobalReadOnly ? "cursor-not-allowed" : ""}`}
+                                                >
+                                                  <option value="">Select Level 6</option>
+                                                  {getLevel6Options(selectedValues.level1 || "", selectedValues.level2 || "", selectedValues.level3 || "", selectedValues.level4 || "", selectedValues.level5 || "", customH, question.type).map((opt: string) => (
+                                                    <option key={opt} value={opt}>{opt}</option>
+                                                  ))}
+                                                </select>
+                                              </div>
+                                            </>
                                           );
+                                        })()}
+                                      </div>
+                                      <p className="text-xs text-blue-700 dark:text-blue-300 mt-3 italic">Select Level 1 first, then each subsequent level will show only available options based on your selection.</p>
+                                    </div>
+                                  )}
+
+                                  {question.type === "file" ? (
+                                    <div className="mt-4">
+                                      <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2 uppercase tracking-wide">
+                                        Allowed file type
+                                      </label>
+                                      <select
+                                        value={selectedFileType}
+                                        disabled={isGlobalReadOnly}
+                                        onChange={(e) =>
+                                          updateQuestion(
+                                            section.id,
+                                            question.id,
+                                            {
+                                              allowedFileTypes:
+                                                e.target.value === "any"
+                                                  ? undefined
+                                                  : [e.target.value],
+                                            }
+                                          )
                                         }
-                                      )}
-                                      {!isGlobalReadOnly && question.type !== "yesNoNA" && (
-                                        <button
-                                          onClick={() =>
-                                            addOption(section.id, question.id)
-                                          }
-                                          className="flex items-center gap-2 px-4 py-2 text-blue-700 hover:text-blue-900 hover:bg-blue-100 rounded-lg text-sm font-medium transition-all"
-                                        >
-                                          <Plus className="w-5 h-5" />
-                                          Add Option
-                                        </button>
-                                      )}
+                                        className={`w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-800 cursor-not-allowed opacity-75" : ""}`}
+                                      >
+                                        {fileTypeOptions.map((option) => (
+                                          <option
+                                            key={`${question.id}-file-type-${option.value}`}
+                                            value={option.value}
+                                          >
+                                            {option.label}
+                                          </option>
+                                        ))}
+                                      </select>
+                                      <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
+                                        {selectedFileType === "any"
+                                          ? "Respondents can upload any file type."
+                                          : `Respondents must upload files matching ${selectedFileTypeOption?.label}.`}
+                                      </p>
+                                    </div>
+                                  ) : null}
+
+                                  <div className="mt-4">
+                                    <label className="flex items-center cursor-pointer group">
+                                      <input
+                                        type="checkbox"
+                                        checked={question.required}
+                                        disabled={isGlobalReadOnly}
+                                        onChange={(e) =>
+                                          updateQuestion(
+                                            section.id,
+                                            question.id,
+                                            {
+                                              required: e.target.checked,
+                                            }
+                                          )
+                                        }
+                                        className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 transition-all disabled:opacity-75"
+                                      />
+                                      <span className="ml-1.5 text-sm text-gray-700 dark:text-gray-300 group-hover:text-blue-700 font-small transition-colors">
+                                        Required question
+                                      </span>
+                                    </label>
+                                  </div>
+                                  <div className="mb-4">
+                                    <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2 uppercase tracking-wide">
+                                      Suggestion
+                                    </label>
+                                    <textarea
+                                      value={question.suggestion || ""}
+                                      disabled={isGlobalReadOnly}
+                                      onChange={(e) =>
+                                        updateQuestion(section.id, question.id, {
+                                          suggestion: e.target.value,
+                                        })
+                                      }
+                                      placeholder="Suggestions or recommendations for this question"
+                                      className={`w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-800 dark:text-gray-100 ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-900 cursor-not-allowed opacity-75" : ""}`}
+                                      rows={3}
+                                    />
+                                  </div>
+
+                                  <div className="mt-4 grid grid-cols-2 gap-3">
+                                    <div>
+                                      <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2 uppercase tracking-wide">
+                                        Sub Parameter 1
+                                      </label>
+                                      <select
+                                        value={question.subParam1 || ""}
+                                        disabled={isGlobalReadOnly}
+                                        onChange={(e) =>
+                                          updateQuestion(
+                                            section.id,
+                                            question.id,
+                                            {
+                                              subParam1: e.target.value,
+                                            }
+                                          )
+                                        }
+                                        className={`w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm dark:bg-gray-800 dark:text-gray-100 ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-900 cursor-not-allowed opacity-75" : ""}`}
+                                      >
+                                        <option value="">
+                                          -- Select Parameter --
+                                        </option>
+                                        {parameters
+                                          .filter(
+                                            (param) => param.type === "main"
+                                          )
+                                          .map((param) => (
+                                            <option
+                                              key={param.id}
+                                              value={param.name}
+                                            >
+                                              {param.name} ({param.type})
+                                            </option>
+                                          ))}
+                                      </select>
+                                    </div>
+                                    <div>
+                                      <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2 uppercase tracking-wide">
+                                        Sub Parameter 2
+                                      </label>
+                                      <select
+                                        value={question.subParam2 || ""}
+                                        disabled={isGlobalReadOnly}
+                                        onChange={(e) =>
+                                          updateQuestion(
+                                            section.id,
+                                            question.id,
+                                            {
+                                              subParam2: e.target.value,
+                                            }
+                                          )
+                                        }
+                                        className={`w-full px-3 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm dark:bg-gray-800 dark:text-gray-100 ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-900 cursor-not-allowed opacity-75" : ""}`}
+                                      >
+                                        <option value="">
+                                          -- Select Parameter --
+                                        </option>
+                                        {parameters
+                                          .filter(
+                                            (param) => param.type === "followup"
+                                          )
+                                          .map((param) => (
+                                            <option
+                                              key={param.id}
+                                              value={param.name}
+                                            >
+                                              {param.name} ({param.type})
+                                            </option>
+                                          ))}
+                                      </select>
                                     </div>
                                   </div>
-                                )}
 
-                                {/* Follow-up Questions Section - Now with Unlimited Nesting */}
-                                {question.followUpQuestions &&
-                                  question.followUpQuestions.length > 0 && (
-                                    <div className="mt-6">
-                                      <NestedFollowUpRenderer
-                                        followUpQuestions={
-                                          question.followUpQuestions || []
-                                        }
-                                        sectionId={section.id}
-                                        parentQuestion={{
-                                          id: question.id,
-                                          options: question.options,
-                                        }}
-                                        path={[question.id]}
-                                        parameters={parameters}
-                                        onUpdate={(
-                                          nestedSectionId,
-                                          followUpQuestionId,
-                                          updates,
-                                          nestedPath
-                                        ) =>
-                                          updateNestedFollowUpQuestion(
+                                  {(question.type === "radio" ||
+                                    question.type === "yesNoNA" ||
+                                    question.type === "checkbox" ||
+                                    question.type === "select" ||
+                                    question.type === "search-select") && (
+                                      <div className="mt-5 p-4 bg-blue-50 rounded-lg border border-blue-200 shadow-sm transition-all hover:shadow-md">
+                                        {/* Active Config Status Indicators (Badges) */}
+                                        <div className="flex flex-wrap gap-2 mb-4 empty:hidden">
+                                          {question.branchingRules &&
+                                            question.branchingRules.length > 0 && (
+                                              <div className="group relative flex items-center gap-2 px-3 py-1.5 bg-purple-100 text-purple-700 rounded-lg text-[10px] font-bold border border-purple-200 shadow-sm">
+                                                <span className="text-xs">🔀</span>
+                                                <span>Routing Active ({question.branchingRules.length})</span>
+                                              </div>
+                                            )}
+                                          {question.followUpConfig &&
+                                            Object.values(
+                                              question.followUpConfig
+                                            ).some((c) => c.linkedFormId) && (
+                                              <div className="group relative flex items-center gap-2 px-3 py-1.5 bg-green-100 text-green-700 rounded-lg text-[10px] font-bold border border-green-200 shadow-sm">
+                                                <span className="text-xs">🔗</span>
+                                                <span>Forms Linked</span>
+                                              </div>
+                                            )}
+                                          {question.correctAnswer && (
+                                            <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg text-[10px] font-bold border border-blue-200 shadow-sm">
+                                              <span className="text-xs">✅</span>
+                                              <span>Key: {question.correctAnswer}</span>
+                                            </div>
+                                          )}
+                                        </div>
+
+                                        <label className="block text-xs font-semibold text-blue-800 mb-3 uppercase tracking-wide opacity-70">
+                                          Options
+                                        </label>
+                                        <div className="space-y-2.5">
+                                          {(question.options || []).map(
+                                            (option, index) => {
+                                              const menuKey = `${section.id}-${question.id}-${index}`;
+                                              const isMenuOpen =
+                                                openOptionMenu === menuKey;
+                                              const isYesNoNa =
+                                                question.type === "yesNoNA";
+
+                                              return (
+                                                <div
+                                                  key={index}
+                                                  className="flex items-center gap-2 group"
+                                                >
+                                                  <div className="flex items-center justify-center w-6 h-6 rounded-full bg-blue-200 text-blue-700 font-bold text-xs">
+                                                    {index + 1}
+                                                  </div>
+                                                  <input
+                                                    type="text"
+                                                    value={option}
+                                                    disabled={isGlobalReadOnly}
+                                                    onChange={(e) =>
+                                                      updateOption(
+                                                        section.id,
+                                                        question.id,
+                                                        index,
+                                                        e.target.value
+                                                      )
+                                                    }
+                                                    className={`flex-1 px-3 py-2 border-2 border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all ${isGlobalReadOnly ? "bg-gray-100 dark:bg-gray-800 cursor-not-allowed" : ""}`}
+                                                    placeholder={`Option ${index + 1
+                                                      }`}
+                                                  />
+                                                  {!isGlobalReadOnly && !isYesNoNa && (
+                                                    <>
+                                                      <button
+                                                        onClick={() =>
+                                                          duplicateOption(
+                                                            section.id,
+                                                            question.id,
+                                                            index
+                                                          )
+                                                        }
+                                                        className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-100 rounded-lg transition-all"
+                                                        title="Duplicate option"
+                                                      >
+                                                        <Clipboard className="w-5 h-5" />
+                                                      </button>
+                                                      <button
+                                                        onClick={() =>
+                                                          removeOption(
+                                                            section.id,
+                                                            question.id,
+                                                            index
+                                                          )
+                                                        }
+                                                        className="p-2 text-red-600 hover:text-red-800 hover:bg-red-100 rounded-lg transition-all"
+                                                        title="Delete option"
+                                                      >
+                                                        <X className="w-5 h-5" />
+                                                      </button>
+                                                    </>
+                                                  )}
+
+                                                  {!isGlobalReadOnly && (
+                                                    <div className="relative">
+                                                      <button
+                                                        onClick={() =>
+                                                          setOpenOptionMenu(
+                                                            isMenuOpen
+                                                              ? null
+                                                              : menuKey
+                                                          )
+                                                        }
+                                                        className="p-2 text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 dark:bg-gray-700 rounded-lg transition-all"
+                                                        title="Follow-up options"
+                                                      >
+                                                        <MoreVertical className="w-5 h-5" />
+                                                      </button>
+
+                                                      {isMenuOpen && (
+                                                        <>
+                                                          <div
+                                                            className="fixed inset-0 z-10"
+                                                            onClick={() =>
+                                                              setOpenOptionMenu(
+                                                                null
+                                                              )
+                                                            }
+                                                          />
+
+                                                          <div className="absolute right-0 mt-1 w-56 bg-white dark:bg-gray-800 rounded-lg shadow-xl border border-gray-200 dark:border-gray-700 z-20 overflow-hidden">
+                                                            <div className="py-1">
+                                                              <button
+                                                                onClick={() => {
+                                                                  addFollowUpQuestion(
+                                                                    section.id,
+                                                                    question.id,
+                                                                    option
+                                                                  );
+                                                                  setOpenOptionMenu(
+                                                                    null
+                                                                  );
+                                                                }}
+                                                                className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-gray-700 flex items-center gap-2"
+                                                              >
+                                                                <span className="text-base">📝</span>
+                                                                Follow-up Question
+                                                              </button>
+
+                                                              <button
+                                                                onClick={() => {
+                                                                  openBranchingConfig(
+                                                                    section.id,
+                                                                    question.id,
+                                                                    question.options || []
+                                                                  );
+                                                                  setOpenOptionMenu(
+                                                                    null
+                                                                  );
+                                                                }}
+                                                                className="w-full text-left px-4 py-2 text-sm text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-gray-700 flex items-center gap-2"
+                                                              >
+                                                                <span className="text-base">🔀</span>
+                                                                Section Routing
+                                                              </button>
+
+                                                              <button
+                                                                onClick={() => {
+                                                                  openFormRoutingConfig(
+                                                                    section.id,
+                                                                    question.id,
+                                                                    question.options || []
+                                                                  );
+                                                                  setOpenOptionMenu(
+                                                                    null
+                                                                  );
+                                                                }}
+                                                                className="w-full text-left px-4 py-2 text-sm text-green-700 dark:text-green-300 hover:bg-green-50 dark:hover:bg-gray-700 flex items-center gap-2"
+                                                              >
+                                                                <span className="text-base">🔗</span>
+                                                                Form Routing
+                                                              </button>
+
+                                                              <button
+                                                                onClick={() => {
+                                                                  updateQuestion(
+                                                                    section.id,
+                                                                    question.id,
+                                                                    {
+                                                                      correctAnswer:
+                                                                        question.correctAnswer ===
+                                                                          option
+                                                                          ? undefined
+                                                                          : option,
+                                                                    }
+                                                                  );
+                                                                  setOpenOptionMenu(
+                                                                    null
+                                                                  );
+                                                                }}
+                                                                className={`w-full text-left px-4 py-2 text-sm flex items-center gap-2 ${question.correctAnswer ===
+                                                                  option
+                                                                  ? "text-green-600 bg-green-50 dark:bg-green-900/30"
+                                                                  : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                                                                  }`}
+                                                              >
+                                                                <span className="text-base">
+                                                                  {question.correctAnswer ===
+                                                                    option
+                                                                    ? "✅"
+                                                                    : "✔️"}
+                                                                </span>
+                                                                {question.correctAnswer ===
+                                                                  option
+                                                                  ? "Correct Answer"
+                                                                  : "Mark as Correct"}
+                                                              </button>
+                                                            </div>
+                                                          </div>
+                                                        </>
+                                                      )}
+                                                    </div>
+                                                  )}
+                                                </div>
+                                              );
+                                            }
+                                          )}
+                                          {!isGlobalReadOnly && question.type !== "yesNoNA" && (
+                                            <button
+                                              onClick={() =>
+                                                addOption(section.id, question.id)
+                                              }
+                                              className="flex items-center gap-2 px-4 py-2 text-blue-700 hover:text-blue-900 hover:bg-blue-100 rounded-lg text-sm font-medium transition-all"
+                                            >
+                                              <Plus className="w-5 h-5" />
+                                              Add Option
+                                            </button>
+                                          )}
+                                        </div>
+                                      </div>
+                                    )}
+
+                                  {/* Follow-up Questions Section - Now with Unlimited Nesting */}
+                                  {question.followUpQuestions &&
+                                    question.followUpQuestions.length > 0 && (
+                                      <div className="mt-6">
+                                        <NestedFollowUpRenderer
+                                          followUpQuestions={
+                                            question.followUpQuestions || []
+                                          }
+                                          sectionId={section.id}
+                                          parentQuestion={{
+                                            id: question.id,
+                                            options: question.options,
+                                          }}
+                                          path={[question.id]}
+                                          parameters={parameters}
+                                          onUpdate={(
                                             nestedSectionId,
                                             followUpQuestionId,
                                             updates,
                                             nestedPath
-                                          )
-                                        }
-                                        onImageUpload={(
-                                          nestedSectionId,
-                                          followUpQuestionId,
-                                          file,
-                                          nestedPath
-                                        ) =>
-                                          handleNestedFollowUpImageUpload(
+                                          ) =>
+                                            updateNestedFollowUpQuestion(
+                                              nestedSectionId,
+                                              followUpQuestionId,
+                                              updates,
+                                              nestedPath
+                                            )
+                                          }
+                                          onImageUpload={(
                                             nestedSectionId,
                                             followUpQuestionId,
                                             file,
                                             nestedPath
-                                          )
-                                        }
-                                        onImageRemove={(
-                                          nestedSectionId,
-                                          followUpQuestionId,
-                                          nestedPath
-                                        ) =>
-                                          clearNestedFollowUpImage(
+                                          ) =>
+                                            handleNestedFollowUpImageUpload(
+                                              nestedSectionId,
+                                              followUpQuestionId,
+                                              file,
+                                              nestedPath
+                                            )
+                                          }
+                                          onImageRemove={(
                                             nestedSectionId,
                                             followUpQuestionId,
                                             nestedPath
-                                          )
-                                        }
-                                        onDelete={(
-                                          nestedSectionId,
-                                          followUpQuestionId,
-                                          nestedPath
-                                        ) =>
-                                          deleteNestedFollowUpQuestion(
+                                          ) =>
+                                            clearNestedFollowUpImage(
+                                              nestedSectionId,
+                                              followUpQuestionId,
+                                              nestedPath
+                                            )
+                                          }
+                                          onDelete={(
                                             nestedSectionId,
                                             followUpQuestionId,
                                             nestedPath
-                                          )
-                                        }
-                                        onAddNested={(
-                                          nestedSectionId,
-                                          parentFollowUpId,
-                                          triggerValue,
-                                          nestedPath
-                                        ) =>
-                                          addNestedFollowUpQuestion(
+                                          ) =>
+                                            deleteNestedFollowUpQuestion(
+                                              nestedSectionId,
+                                              followUpQuestionId,
+                                              nestedPath
+                                            )
+                                          }
+                                          onAddNested={(
                                             nestedSectionId,
                                             parentFollowUpId,
                                             triggerValue,
                                             nestedPath
-                                          )
-                                        }
-                                        onAddOption={(
-                                          nestedSectionId,
-                                          followUpQuestionId,
-                                          nestedPath
-                                        ) =>
-                                          addNestedFollowUpOption(
+                                          ) =>
+                                            addNestedFollowUpQuestion(
+                                              nestedSectionId,
+                                              parentFollowUpId,
+                                              triggerValue,
+                                              nestedPath
+                                            )
+                                          }
+                                          onAddOption={(
                                             nestedSectionId,
                                             followUpQuestionId,
                                             nestedPath
-                                          )
-                                        }
-                                        onUpdateOption={(
-                                          nestedSectionId,
-                                          followUpQuestionId,
-                                          optionIndex,
-                                          value,
-                                          nestedPath
-                                        ) =>
-                                          updateNestedFollowUpOption(
+                                          ) =>
+                                            addNestedFollowUpOption(
+                                              nestedSectionId,
+                                              followUpQuestionId,
+                                              nestedPath
+                                            )
+                                          }
+                                          onUpdateOption={(
                                             nestedSectionId,
                                             followUpQuestionId,
                                             optionIndex,
                                             value,
                                             nestedPath
-                                          )
-                                        }
-                                        onRemoveOption={(
-                                          nestedSectionId,
-                                          followUpQuestionId,
-                                          optionIndex,
-                                          nestedPath
-                                        ) =>
-                                          removeNestedFollowUpOption(
+                                          ) =>
+                                            updateNestedFollowUpOption(
+                                              nestedSectionId,
+                                              followUpQuestionId,
+                                              optionIndex,
+                                              value,
+                                              nestedPath
+                                            )
+                                          }
+                                          onRemoveOption={(
                                             nestedSectionId,
                                             followUpQuestionId,
                                             optionIndex,
                                             nestedPath
-                                          )
-                                        }
-                                        onAddFollowUpSection={
-                                          handleAddFollowUpSection
-                                        }
-                                        onAddFollowUpForm={
-                                          handleAddFollowUpForm
-                                        }
-                                        questionTypes={questionTypes}
-                                        readOnly={isGlobalReadOnly}
-                                      />
-                                    </div>
-                                  )}
-                                 </div>
+                                          ) =>
+                                            removeNestedFollowUpOption(
+                                              nestedSectionId,
+                                              followUpQuestionId,
+                                              optionIndex,
+                                              nestedPath
+                                            )
+                                          }
+                                          onAddFollowUpSection={
+                                            handleAddFollowUpSection
+                                          }
+                                          onAddFollowUpForm={
+                                            handleAddFollowUpForm
+                                          }
+                                          questionTypes={questionTypes}
+                                          readOnly={isGlobalReadOnly}
+                                        />
+                                      </div>
+                                    )}
+                                </div>
                               </div>
                             </div>
                           </React.Fragment>
@@ -5348,97 +5356,91 @@ export default function FormCreator() {
                       {!section.isSubsection && (
                         <div className="mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
                           <fieldset disabled={isGlobalReadOnly} className={isGlobalReadOnly ? "opacity-75 pointer-events-none" : ""}>
-                          <div className="flex items-center gap-2 mb-4">
-                            <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center">
-                              <LinkIcon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                            <div className="flex items-center gap-2 mb-4">
+                              <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center">
+                                <LinkIcon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                              </div>
+                              <h4 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider">
+                                After Section Action
+                              </h4>
                             </div>
-                            <h4 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider">
-                              After Section Action
-                            </h4>
-                          </div>
 
-                          {hasSectionBranching(section.id) ? (
-                            <div className="p-4 bg-orange-50 border border-orange-200 rounded-xl">
-                              <p className="text-sm text-orange-800 flex items-center gap-2">
-                                <span className="w-2 h-2 bg-orange-500 rounded-full animate-pulse"></span>
-                                <strong>Direct Link Disabled:</strong> This section has options linked to other sections via branching. Direct linking is only available when no options have custom routing.
-                              </p>
-                            </div>
-                          ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                              <button
-                                onClick={() => updateSection(section.id, { nextSectionId: undefined })}
-                                className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${
-                                  !section.nextSectionId
+                            {hasSectionBranching(section.id) ? (
+                              <div className="p-4 bg-orange-50 border border-orange-200 rounded-xl">
+                                <p className="text-sm text-orange-800 flex items-center gap-2">
+                                  <span className="w-2 h-2 bg-orange-500 rounded-full animate-pulse"></span>
+                                  <strong>Direct Link Disabled:</strong> This section has options linked to other sections via branching. Direct linking is only available when no options have custom routing.
+                                </p>
+                              </div>
+                            ) : (
+                              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <button
+                                  onClick={() => updateSection(section.id, { nextSectionId: undefined })}
+                                  className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${!section.nextSectionId
                                     ? "bg-blue-50 border-blue-500 text-blue-700 shadow-sm"
                                     : "bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800 text-gray-500 hover:border-blue-200"
-                                }`}
-                              >
-                                <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                                  !section.nextSectionId ? "bg-blue-600 text-white" : "bg-gray-100 dark:bg-gray-800"
-                                }`}>
-                                  <ChevronDown className="w-5 h-5" />
-                                </div>
-                                <span className="text-xs font-bold uppercase tracking-wide">Continue to Next</span>
-                              </button>
+                                    }`}
+                                >
+                                  <div className={`w-10 h-10 rounded-full flex items-center justify-center ${!section.nextSectionId ? "bg-blue-600 text-white" : "bg-gray-100 dark:bg-gray-800"
+                                    }`}>
+                                    <ChevronDown className="w-5 h-5" />
+                                  </div>
+                                  <span className="text-xs font-bold uppercase tracking-wide">Continue to Next</span>
+                                </button>
 
-                              <button
-                                onClick={() => updateSection(section.id, { nextSectionId: "end" })}
-                                className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${
-                                  section.nextSectionId === "end"
+                                <button
+                                  onClick={() => updateSection(section.id, { nextSectionId: "end" })}
+                                  className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${section.nextSectionId === "end"
                                     ? "bg-red-50 border-red-500 text-red-700 shadow-sm"
                                     : "bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800 text-gray-500 hover:border-red-200"
-                                }`}
-                              >
-                                <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                                  section.nextSectionId === "end" ? "bg-red-600 text-white" : "bg-gray-100 dark:bg-gray-800"
-                                }`}>
-                                  <X className="w-5 h-5" />
-                                </div>
-                                <span className="text-xs font-bold uppercase tracking-wide">End Form</span>
-                              </button>
+                                    }`}
+                                >
+                                  <div className={`w-10 h-10 rounded-full flex items-center justify-center ${section.nextSectionId === "end" ? "bg-red-600 text-white" : "bg-gray-100 dark:bg-gray-800"
+                                    }`}>
+                                    <X className="w-5 h-5" />
+                                  </div>
+                                  <span className="text-xs font-bold uppercase tracking-wide">End Form</span>
+                                </button>
 
-                              <div className={`relative flex flex-col gap-2 p-4 rounded-xl border-2 transition-all ${
-                                !!section.nextSectionId && section.nextSectionId !== "end"
+                                <div className={`relative flex flex-col gap-2 p-4 rounded-xl border-2 transition-all ${!!section.nextSectionId && section.nextSectionId !== "end"
                                   ? "bg-purple-50 border-purple-500 text-purple-700 shadow-sm"
                                   : "bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800 text-gray-500 hover:border-purple-200"
-                              }`}>
-                                <div className="flex flex-col items-center gap-2 cursor-pointer" 
-                                     onClick={() => {
-                                       const firstAvailable = form.sections.find(s => s.id !== section.id && !s.isSubsection);
-                                       if (firstAvailable) {
-                                         updateSection(section.id, { nextSectionId: firstAvailable.id });
-                                       }
-                                     }}>
-                                  <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                                    !!section.nextSectionId && section.nextSectionId !== "end" ? "bg-purple-600 text-white" : "bg-gray-100 dark:bg-gray-800"
                                   }`}>
-                                    <LinkIcon className="w-5 h-5" />
+                                  <div className="flex flex-col items-center gap-2 cursor-pointer"
+                                    onClick={() => {
+                                      const firstAvailable = form.sections.find(s => s.id !== section.id && !s.isSubsection);
+                                      if (firstAvailable) {
+                                        updateSection(section.id, { nextSectionId: firstAvailable.id });
+                                      }
+                                    }}>
+                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${!!section.nextSectionId && section.nextSectionId !== "end" ? "bg-purple-600 text-white" : "bg-gray-100 dark:bg-gray-800"
+                                      }`}>
+                                      <LinkIcon className="w-5 h-5" />
+                                    </div>
+                                    <span className="text-xs font-bold uppercase tracking-wide">Jump to Section</span>
                                   </div>
-                                  <span className="text-xs font-bold uppercase tracking-wide">Jump to Section</span>
+
+                                  {!!section.nextSectionId && section.nextSectionId !== "end" && (
+                                    <select
+                                      value={section.nextSectionId}
+                                      onChange={(e) => updateSection(section.id, { nextSectionId: e.target.value })}
+                                      className="mt-2 w-full px-2 py-1 text-xs border border-purple-200 rounded bg-white dark:bg-gray-800 focus:ring-2 focus:ring-purple-500 outline-none font-semibold"
+                                    >
+                                      {form.sections
+                                        .filter((s) => s.id !== section.id && !s.isSubsection)
+                                        .map((s, idx) => (
+                                          <option key={s.id} value={s.id}>
+                                            Section {String.fromCharCode(65 + form.sections.indexOf(s))}: {s.title || "Untitled"}
+                                          </option>
+                                        ))}
+                                    </select>
+                                  )}
                                 </div>
-                                
-                                {!!section.nextSectionId && section.nextSectionId !== "end" && (
-                                  <select
-                                    value={section.nextSectionId}
-                                    onChange={(e) => updateSection(section.id, { nextSectionId: e.target.value })}
-                                    className="mt-2 w-full px-2 py-1 text-xs border border-purple-200 rounded bg-white dark:bg-gray-800 focus:ring-2 focus:ring-purple-500 outline-none font-semibold"
-                                  >
-                                    {form.sections
-                                      .filter((s) => s.id !== section.id && !s.isSubsection)
-                                      .map((s, idx) => (
-                                        <option key={s.id} value={s.id}>
-                                          Section {String.fromCharCode(65 + form.sections.indexOf(s))}: {s.title || "Untitled"}
-                                        </option>
-                                      ))}
-                                  </select>
-                                )}
                               </div>
-                            </div>
-                          )}
-                          <p className="mt-3 text-[10px] text-gray-500 dark:text-gray-400 font-medium">
-                            * This setting determines where respondents go after completing all questions in this section.
-                          </p>
+                            )}
+                            <p className="mt-3 text-[10px] text-gray-500 dark:text-gray-400 font-medium">
+                              * This setting determines where respondents go after completing all questions in this section.
+                            </p>
                           </fieldset>
                         </div>
                       )}
@@ -5489,69 +5491,69 @@ export default function FormCreator() {
 
             {/* Add Section Button */}
             {!isGlobalReadOnly && (
-            <div className="mt-8">
-              <button
-                onClick={() => {
-                  addSection();
-                  handlePageChange(totalPages, totalPages + 1);
-                }}
-                className="w-full group relative overflow-hidden p-6 border-2 border-dashed border-blue-300 rounded-xl text-blue-700 hover:border-blue-500 hover:bg-gradient-to-r hover:from-blue-50 hover:to-blue-50 transition-all duration-200 shadow-sm hover:shadow-md"
-              >
-                <div className="flex items-center justify-center gap-3">
-                  <div className="flex items-center justify-center w-10 h-10 rounded-full bg-blue-600 text-white shadow-md group-hover:scale-110 transition-transform">
-                    <Plus className="w-6 h-6" />
+              <div className="mt-8">
+                <button
+                  onClick={() => {
+                    addSection();
+                    handlePageChange(totalPages, totalPages + 1);
+                  }}
+                  className="w-full group relative overflow-hidden p-6 border-2 border-dashed border-blue-300 rounded-xl text-blue-700 hover:border-blue-500 hover:bg-gradient-to-r hover:from-blue-50 hover:to-blue-50 transition-all duration-200 shadow-sm hover:shadow-md"
+                >
+                  <div className="flex items-center justify-center gap-3">
+                    <div className="flex items-center justify-center w-10 h-10 rounded-full bg-blue-600 text-white shadow-md group-hover:scale-110 transition-transform">
+                      <Plus className="w-6 h-6" />
+                    </div>
+                    <span className="text-lg font-bold">
+                      Add New Page (Section)
+                    </span>
                   </div>
-                  <span className="text-lg font-bold">
-                    Add New Page (Section)
-                  </span>
-                </div>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
-                  Create a new main section on a separate page
-                </p>
-              </button>
-            </div>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
+                    Create a new main section on a separate page
+                  </p>
+                </button>
+              </div>
             )}
 
-              {/* Child Forms Manager - Only show when editing existing form */}
-              {id ? (
-                <div className="mt-6">
-                  <ChildFormsManager
-                    parentFormId={id}
-                    onUpdate={() => {
-                      // Optionally refresh form data if needed
-                      console.log("Child forms updated");
-                    }}
-                  />
-                </div>
-              ) : (
-                <div className="mt-6 bg-blue-50 border-2 border-blue-200 rounded-xl p-6">
-                  <div className="flex items-start space-x-3">
-                    <LinkIcon className="w-6 h-6 text-blue-600 flex-shrink-0 mt-1" />
-                    <div>
-                      <h3 className="text-lg font-semibold text-blue-900 mb-2">
-                        🔗 Create Follow-Up Forms (Child Forms)
-                      </h3>
-                      <p className="text-sm text-blue-800 mb-3">
-                        Want to link follow-up forms that appear after users
-                        complete this form?
-                      </p>
-                      <div className="bg-white dark:bg-gray-900 border border-blue-200 rounded-lg p-4 text-sm text-blue-900">
-                        <p className="font-medium mb-2">📝 How it works:</p>
-                        <ol className="list-decimal list-inside space-y-1 text-blue-800">
-                          <li>Save this form first</li>
-                          <li>Come back to edit it</li>
-                          <li>Link existing forms as "child forms"</li>
-                          <li>
-                            Child forms will appear to users after completing
-                            this parent form
-                          </li>
-                        </ol>
-                      </div>
+            {/* Child Forms Manager - Only show when editing existing form */}
+            {id ? (
+              <div className="mt-6">
+                <ChildFormsManager
+                  parentFormId={id}
+                  onUpdate={() => {
+                    // Optionally refresh form data if needed
+                    console.log("Child forms updated");
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="mt-6 bg-blue-50 border-2 border-blue-200 rounded-xl p-6">
+                <div className="flex items-start space-x-3">
+                  <LinkIcon className="w-6 h-6 text-blue-600 flex-shrink-0 mt-1" />
+                  <div>
+                    <h3 className="text-lg font-semibold text-blue-900 mb-2">
+                      🔗 Create Follow-Up Forms (Child Forms)
+                    </h3>
+                    <p className="text-sm text-blue-800 mb-3">
+                      Want to link follow-up forms that appear after users
+                      complete this form?
+                    </p>
+                    <div className="bg-white dark:bg-gray-900 border border-blue-200 rounded-lg p-4 text-sm text-blue-900">
+                      <p className="font-medium mb-2">📝 How it works:</p>
+                      <ol className="list-decimal list-inside space-y-1 text-blue-800">
+                        <li>Save this form first</li>
+                        <li>Come back to edit it</li>
+                        <li>Link existing forms as "child forms"</li>
+                        <li>
+                          Child forms will appear to users after completing
+                          this parent form
+                        </li>
+                      </ol>
                     </div>
                   </div>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
+          </div>
 
           {/* Sidebar */}
           <div className="w-full lg:w-80 flex-shrink-0 space-y-6">
@@ -5579,7 +5581,7 @@ export default function FormCreator() {
 
                           const sectionWeightage =
                             typeof mainSection?.weightage === "number" &&
-                            !Number.isNaN(mainSection.weightage)
+                              !Number.isNaN(mainSection.weightage)
                               ? mainSection.weightage
                               : null;
 
@@ -5590,10 +5592,9 @@ export default function FormCreator() {
                               onClick={() => handlePageChange(pageIndex)}
                               className={`
                                 w-full p-3 rounded-lg text-left transition-all duration-200
-                                ${
-                                  isCurrent
-                                    ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md scale-105"
-                                    : "bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200"
+                                ${isCurrent
+                                  ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md scale-105"
+                                  : "bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200"
                                 }
                               `}
                               title={
@@ -5606,10 +5607,9 @@ export default function FormCreator() {
                                 <div
                                   className={`
                                     flex items-center justify-center w-8 h-8 rounded-full font-bold text-sm flex-shrink-0
-                                    ${
-                                      isCurrent
-                                        ? "bg-white text-blue-600"
-                                        : "bg-blue-600 text-white"
+                                    ${isCurrent
+                                      ? "bg-white text-blue-600"
+                                      : "bg-blue-600 text-white"
                                     }
                                   `}
                                 >
@@ -5617,20 +5617,18 @@ export default function FormCreator() {
                                 </div>
                                 <div className="flex-1 min-w-0">
                                   <p
-                                    className={`text-sm font-bold truncate ${
-                                      isCurrent ? "text-white" : "text-blue-900"
-                                    }`}
+                                    className={`text-sm font-bold truncate ${isCurrent ? "text-white" : "text-blue-900"
+                                      }`}
                                   >
                                     {mainSection?.title?.trim().length
                                       ? mainSection.title
                                       : `Page ${pageIndex + 1}`}
                                   </p>
                                   <p
-                                    className={`text-xs ${
-                                      isCurrent
-                                        ? "text-blue-100"
-                                        : "text-blue-600"
-                                    }`}
+                                    className={`text-xs ${isCurrent
+                                      ? "text-blue-100"
+                                      : "text-blue-600"
+                                      }`}
                                   >
                                     {questionCount}{" "}
                                     {questionCount === 1
@@ -5639,11 +5637,10 @@ export default function FormCreator() {
                                   </p>
                                   {sectionWeightage !== null && (
                                     <p
-                                      className={`text-xs font-medium ${
-                                        isCurrent
-                                          ? "text-blue-100"
-                                          : "text-blue-500"
-                                      }`}
+                                      className={`text-xs font-medium ${isCurrent
+                                        ? "text-blue-100"
+                                        : "text-blue-500"
+                                        }`}
                                     >
                                       Weightage:{" "}
                                       {Number(sectionWeightage)
@@ -5654,38 +5651,35 @@ export default function FormCreator() {
                                   )}
                                   {page.filter((s) => s.isSubsection).length >
                                     0 && (
-                                    <div
-                                      className={`text-xs mt-2 pt-2 border-t ${
-                                        isCurrent
+                                      <div
+                                        className={`text-xs mt-2 pt-2 border-t ${isCurrent
                                           ? "border-blue-400"
                                           : "border-blue-200"
-                                      }`}
-                                    >
-                                      <p
-                                        className={`font-semibold mb-1 ${
-                                          isCurrent
+                                          }`}
+                                      >
+                                        <p
+                                          className={`font-semibold mb-1 ${isCurrent
                                             ? "text-blue-100"
                                             : "text-green-700"
-                                        }`}
-                                      >
-                                        Merged:
-                                      </p>
-                                      {page
-                                        .filter((s) => s.isSubsection)
-                                        .map((subsection) => (
-                                          <p
-                                            key={subsection.id}
-                                            className={`ml-2 ${
-                                              isCurrent
+                                            }`}
+                                        >
+                                          Merged:
+                                        </p>
+                                        {page
+                                          .filter((s) => s.isSubsection)
+                                          .map((subsection) => (
+                                            <p
+                                              key={subsection.id}
+                                              className={`ml-2 ${isCurrent
                                                 ? "text-blue-100"
                                                 : "text-green-600"
-                                            }`}
-                                          >
-                                            • {subsection.title || "Subsection"}
-                                          </p>
-                                        ))}
-                                    </div>
-                                  )}
+                                                }`}
+                                            >
+                                              • {subsection.title || "Subsection"}
+                                            </p>
+                                          ))}
+                                      </div>
+                                    )}
                                   {(() => {
                                     const routings = [];
                                     page.forEach((section) => {
@@ -5721,29 +5715,26 @@ export default function FormCreator() {
 
                                     return routings.length > 0 ? (
                                       <div
-                                        className={`text-xs mt-2 pt-2 border-t ${
-                                          isCurrent
-                                            ? "border-blue-400"
-                                            : "border-purple-200"
-                                        }`}
+                                        className={`text-xs mt-2 pt-2 border-t ${isCurrent
+                                          ? "border-blue-400"
+                                          : "border-purple-200"
+                                          }`}
                                       >
                                         <p
-                                          className={`font-semibold mb-1 ${
-                                            isCurrent
-                                              ? "text-blue-100"
-                                              : "text-purple-700"
-                                          }`}
+                                          className={`font-semibold mb-1 ${isCurrent
+                                            ? "text-blue-100"
+                                            : "text-purple-700"
+                                            }`}
                                         >
                                           🔀 Routes:
                                         </p>
                                         {routings.map((routing, idx) => (
                                           <p
                                             key={idx}
-                                            className={`ml-2 text-xs leading-tight ${
-                                              isCurrent
-                                                ? "text-blue-100"
-                                                : "text-purple-600"
-                                            }`}
+                                            className={`ml-2 text-xs leading-tight ${isCurrent
+                                              ? "text-blue-100"
+                                              : "text-purple-600"
+                                              }`}
                                           >
                                             "{routing.option}" → {routing.to}
                                           </p>
@@ -5921,6 +5912,9 @@ export default function FormCreator() {
           }}
           questionType={activeHierarchyQuestion.type}
           questionText={activeHierarchyQuestion.text}
+          vehicleType={vehicleType}  // 👈 ADD THIS
+          availableQuestions={allFormQuestions}
+          currentQuestionId={activeHierarchyQuestion.questionId}
         />
       )}
     </div>

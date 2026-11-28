@@ -13,6 +13,7 @@ import {
   updateFormActiveStatus,
   duplicateForm,
   getFormAnalytics,
+  getFormResponsesPaginated,
   createFormWithFollowUp,
   updateFollowUpConfig,
   getFollowUpConfig,
@@ -63,8 +64,9 @@ router.patch('/:id/view-type', updateFormViewType);
 router.patch('/:id/active', updateFormActiveStatus);
 router.post('/:id/duplicate', duplicateForm);
 
-// Analytics
+// Analytics & Responses
 router.get('/:id/analytics', getFormAnalytics);
+router.get('/:id/responses', getFormResponsesPaginated);
 router.get('/:id/global-stats', superAdminOnly, getGlobalFormStats);
 
 // Follow-up question management

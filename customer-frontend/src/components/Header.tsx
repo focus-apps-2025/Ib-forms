@@ -13,9 +13,8 @@ export default function Header() {
   return (
     <>
       <header
-        className={`fixed top-0 right-0 left-0 h-16 bg-white border-b border-neutral-200 z-30 transition-all duration-300 ${
-          isCollapsed ? "lg:pl-16" : "lg:pl-64"
-        }`}
+        className={`fixed top-0 right-0 left-0 h-16 bg-white border-b border-neutral-200 z-50 transition-all duration-300 ${isCollapsed ? "lg:pl-16" : "lg:pl-64"
+          }`}
       >
         <div className="flex items-center justify-between h-full px-6">
           {/* Left side - mobile toggle and logo */}
@@ -26,7 +25,7 @@ export default function Header() {
             >
               <Menu className="w-6 h-6" />
             </button>
-            
+
             {/* Mobile logo when sidebar is closed */}
             <div className="lg:hidden flex items-center">
               <img

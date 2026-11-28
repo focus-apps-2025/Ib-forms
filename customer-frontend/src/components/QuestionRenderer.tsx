@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { RefreshCw, Check, CheckCircle2, AlertCircle } from "lucide-react";
+import { RefreshCw, CheckCircle2, AlertTriangle } from "lucide-react";
 import type { FollowUpQuestion } from "../types";
+import { useTheme } from "../context/ThemeContext";
+import { useLanguage, TranslatedText } from "../context/LanguageContext";
 import { questionTypes } from "../utils/questionTypes";
 import DateTimeInput from "./QuestionTypes/DateTimeInput";
 import FileInput from "./QuestionTypes/FileInput";
@@ -16,11 +18,23 @@ import SliderFeedback from "./QuestionTypes/SliderFeedback";
 import EmojiStarFeedback from "./QuestionTypes/EmojiStarFeedback";
 import EmojiReactionFeedback from "./QuestionTypes/EmojiReactionFeedback";
 import ProductNPSBuckets from "./forms/ProductNPSBuckets";
-import { useTheme } from "../context/ThemeContext";
 import { apiClient } from "../api/client";
-import { useLanguage, TranslatedText } from "../context/LanguageContext";
 
-const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O"];
+interface QuestionRendererProps {
+  question: FollowUpQuestion;
+  value: any;
+  onChange?: (value: any) => void;
+  readOnly?: boolean;
+  isFollowUp?: boolean;
+  error?: string;
+  formId?: string;
+  tenantSlug?: string;
+  suggestedAnswers?: Record<string, any> | null;
+  lastSuggestionSource?: string | null;
+  onApplyFullSuggestion?: (specificAnswers?: Record<string, any>) => void;
+  fetchingSuggestionsForId?: string | null;
+  vehicleType?: string;
+}
 
 const getRankStyle = (answer: any, darkMode: boolean = false) => {
   if (answer === null || answer === undefined) return "";
@@ -46,23 +60,9 @@ const getRankStyle = (answer: any, darkMode: boolean = false) => {
   return darkMode ? color.d : color.l;
 };
 
-interface QuestionRendererProps {
-  question: FollowUpQuestion;
-  value: any;
-  onChange?: (value: any) => void;
-  readOnly?: boolean;
-  error?: string;
-  formId?: string;
-  tenantSlug?: string;
-  suggestedAnswers?: Record<string, any> | null;
-  lastSuggestionSource?: string | null;
-  onApplyFullSuggestion?: (specificAnswers?: Record<string, any>) => void;
-  fetchingSuggestionsForId?: string | null;
-}
-
 const getGoogleDriveDirectLink = (url: string) => {
   if (!url) return url;
-  
+
   // Handle Google Drive sharing links
   if (url.includes('drive.google.com/file/d/')) {
     const fileId = url.split('/d/')[1]?.split('/')[0];
@@ -70,7 +70,7 @@ const getGoogleDriveDirectLink = (url: string) => {
       return `https://docs.google.com/uc?export=download&id=${fileId}`;
     }
   }
-  
+
   // Handle Google Drive open links
   if (url.includes('drive.google.com/open?id=')) {
     const fileId = url.split('id=')[1]?.split('&')[0];
@@ -92,13 +92,15 @@ export default function QuestionRenderer({
   value,
   onChange,
   readOnly = false,
-  error,
+  isFollowUp = false,
   formId,
   tenantSlug,
   suggestedAnswers,
   lastSuggestionSource,
   onApplyFullSuggestion,
   fetchingSuggestionsForId = null,
+  error,
+  vehicleType,
 }: QuestionRendererProps) {
   const { darkMode } = useTheme();
   const { t } = useLanguage();
@@ -110,7 +112,16 @@ export default function QuestionRenderer({
 
   const imageUrl = getGoogleDriveDirectLink(question.imageUrl || "");
 
-  const isTrackingEnabled = question.trackResponseRank === true || String(question.trackResponseRank) === 'true';
+  const isTrackingEnabled =
+    question.trackResponseRank === true ||
+    String(question.trackResponseRank) === "true";
+
+  // Use a more robust check for suggested answers - even if tracking is disabled for this specific question,
+  // we might want to show suggestions if a full record was found via another field
+  const hasGlobalSuggestions =
+    suggestedAnswers &&
+    !suggestedAnswers._no_match &&
+    !suggestedAnswers._is_loading;
 
   useEffect(() => {
     const fetchRank = async () => {
@@ -125,11 +136,11 @@ export default function QuestionRenderer({
           setLoadingRank(true);
           const response = await apiClient.getResponseRank(
             formId,
-            question.id,
+            question.id || (question as any)._id,
             value,
-            tenantSlug
+            tenantSlug,
           );
-          if (response && typeof response.rank === 'number') {
+          if (response && typeof response.rank === "number") {
             setRank(response.rank);
           }
         } catch (err) {
@@ -143,24 +154,29 @@ export default function QuestionRenderer({
     };
 
     fetchRank();
-  }, [isTrackingEnabled, value, question.id, formId, tenantSlug]);
+  }, [
+    isTrackingEnabled,
+    value,
+    question.id,
+    (question as any)._id,
+    formId,
+    tenantSlug,
+  ]);
 
   useEffect(() => {
     const fetchPreviousAnswers = async () => {
       if (isTrackingEnabled && formId) {
         try {
-          console.log(`[SUGGESTIONS] Fetching for question: ${question.id}, form: ${formId}`);
           setLoadingSuggestions(true);
           const response = await apiClient.getQuestionPreviousAnswers(
             formId,
-            question.id,
-            tenantSlug
+            question.id || (question as any)._id,
+            tenantSlug,
           );
-          console.log(`[SUGGESTIONS] Response for ${question.id}:`, response);
           if (response && Array.isArray(response.answers)) {
-            // Filter out empty or null answers and only show if they contain current value
-            const filteredAnswers = response.answers.filter(a => 
-              a && typeof a === 'string' && a.trim() !== ''
+            // Filter out empty or null answers
+            const filteredAnswers = response.answers.filter(
+              (a) => a && typeof a === "string" && a.trim() !== "",
             );
             setPreviousAnswers(filteredAnswers);
           }
@@ -173,48 +189,72 @@ export default function QuestionRenderer({
     };
 
     fetchPreviousAnswers();
-  }, [isTrackingEnabled, question.id, formId, tenantSlug]);
+  }, [
+    isTrackingEnabled,
+    question.id,
+    (question as any)._id,
+    formId,
+    tenantSlug,
+  ]);
 
   const getSuggestedValue = (qId: string) => {
     if (!suggestedAnswers) return null;
     if (suggestedAnswers[qId] !== undefined) return suggestedAnswers[qId];
+
     // Check with _ prefix
     const prefixedId = qId.startsWith("_") ? qId : `_${qId}`;
-    if (suggestedAnswers[prefixedId] !== undefined) return suggestedAnswers[prefixedId];
+    if (suggestedAnswers[prefixedId] !== undefined)
+      return suggestedAnswers[prefixedId];
+
     // Check without _ prefix
     const unprefixedId = qId.startsWith("_") ? qId.substring(1) : qId;
-    if (suggestedAnswers[unprefixedId] !== undefined) return suggestedAnswers[unprefixedId];
-    return null;
+    if (suggestedAnswers[unprefixedId] !== undefined)
+      return suggestedAnswers[unprefixedId];
+
+    // Try a fuzzy match on key if it's an object from API
+    const match = Object.keys(suggestedAnswers).find(
+      (key) =>
+        key.toLowerCase() === qId.toLowerCase() ||
+        key.toLowerCase().replace(/^_/, "") === qId.toLowerCase().replace(/^_/, ""),
+    );
+
+    return match ? suggestedAnswers[match] : null;
   };
 
   const renderSuggestions = () => {
-    // Show suggestion pills ONLY if tracking is enabled for this specific question
-    if (!isTrackingEnabled || readOnly) {
+    // Show suggestions if tracking is enabled OR if we have global suggestions from another field
+    if (readOnly) {
       return null;
     }
 
-    // Check if historical value should be shown for this specific question
-    const suggestedValue = getSuggestedValue(question.id);
-    const hasHistoricalValue = suggestedAnswers && 
-                              !suggestedAnswers._no_match && 
-                              suggestedValue !== undefined && 
-                              suggestedValue !== null &&
-                              String(suggestedValue).trim() !== "";
+    const qId = question.id || (question as any)._id;
+    const suggestedValue = getSuggestedValue(qId);
+    const hasHistoricalValue =
+      isTrackingEnabled &&
+      hasGlobalSuggestions &&
+      suggestedValue !== undefined &&
+      suggestedValue !== null &&
+      String(suggestedValue).trim() !== "";
 
     // Filter suggestions based on current value if something is typed
-    const currentVal = String(value || '').toLowerCase();
-    const suggestionsToShow = isTrackingEnabled 
-      ? (currentVal.length > 0 || (suggestedAnswers && !suggestedAnswers._no_match)
-          ? (currentVal.length > 0 ? previousAnswers.filter(a => String(a).toLowerCase().includes(currentVal)) : previousAnswers)
-          : [])
+    const currentVal = String(value || "").toLowerCase();
+    const suggestionsToShow = isTrackingEnabled
+      ? currentVal.length > 0 || (suggestedAnswers && !suggestedAnswers._no_match)
+        ? currentVal.length > 0
+          ? previousAnswers.filter((a) =>
+            String(a).toLowerCase().includes(currentVal),
+          )
+          : previousAnswers
+        : []
       : [];
 
     // Check if historical value should be shown (don't show if it matches current value)
     let historicalToShow = null;
     if (hasHistoricalValue) {
       const histVal = suggestedValue;
-      const matchesCurrent = String(histVal).trim().toLowerCase() === currentVal.trim();
-      
+      const matchesCurrent =
+        String(histVal).trim().toLowerCase() === currentVal.trim();
+
       if (!matchesCurrent) {
         historicalToShow = histVal;
       }
@@ -224,10 +264,12 @@ export default function QuestionRenderer({
 
     return (
       <div className="mt-2 flex flex-wrap gap-2 animate-in fade-in slide-in-from-top-1 duration-300">
-        <span className={`text-[10px] font-bold uppercase tracking-wider ${darkMode ? 'text-slate-500' : 'text-slate-400'} w-full mb-1`}>
+        <span
+          className={`text-[10px] font-bold uppercase tracking-wider ${darkMode ? "text-slate-500" : "text-slate-400"} w-full mb-1`}
+        >
           Suggested Answers:
         </span>
-        
+
         {/* Priority 1: Historical match from keyword search */}
         {historicalToShow && (
           <button
@@ -241,16 +283,17 @@ export default function QuestionRenderer({
                 onChange(historicalToShow);
               }
             }}
-            className={`px-3 py-1.5 rounded-lg text-[11px] font-black border transition-all duration-300 flex items-center gap-2 group relative overflow-hidden ${
-              darkMode
-                ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30 shadow-lg shadow-emerald-500/10"
-                : "bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700 shadow-lg shadow-emerald-500/20"
-            }`}
+            className={`px-3 py-1.5 rounded-lg text-[11px] font-black border transition-all duration-300 flex items-center gap-2 group relative overflow-hidden ${darkMode
+              ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30 shadow-lg shadow-emerald-500/10"
+              : "bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700 shadow-lg shadow-emerald-500/20"
+              }`}
           >
             <div className="absolute inset-0 bg-white/10 translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
             <RefreshCw className="h-3 w-3 relative z-10 animate-pulse" />
             <span className="relative z-10">{String(historicalToShow)}</span>
-            <span className={`relative z-10 text-[9px] px-1.5 py-0.5 rounded bg-black/20 font-bold ml-1`}>
+            <span
+              className={`relative z-10 text-[9px] px-1.5 py-0.5 rounded bg-black/20 font-bold ml-1`}
+            >
               PREVIOUS ANSWER
             </span>
           </button>
@@ -259,18 +302,22 @@ export default function QuestionRenderer({
         {/* Priority 2: General previous answers for this specific question */}
         {suggestionsToShow.slice(0, 5).map((answer, index) => {
           // Don't show if it's the same as historical
-          if (historicalToShow && String(answer).trim().toLowerCase() === String(historicalToShow).trim().toLowerCase()) return null;
-          
+          if (
+            historicalToShow &&
+            String(answer).trim().toLowerCase() ===
+            String(historicalToShow).trim().toLowerCase()
+          )
+            return null;
+
           return (
             <button
               key={index}
               type="button"
               onClick={() => onChange && onChange(answer)}
-              className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all duration-200 ${
-                darkMode
-                  ? 'bg-slate-800/50 border-slate-700 text-slate-300 hover:bg-blue-900/30 hover:border-blue-800 hover:text-blue-400'
-                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600'
-              }`}
+              className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all duration-200 ${darkMode
+                ? "bg-slate-800/50 border-slate-700 text-slate-300 hover:bg-blue-900/30 hover:border-blue-800 hover:text-blue-400"
+                : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600"
+                }`}
             >
               {answer}
             </button>
@@ -298,15 +345,15 @@ export default function QuestionRenderer({
     if (!isTrackingEnabled || !suggestedAnswers || !suggestedAnswers._no_match || !lastSuggestionSource || readOnly) {
       return null;
     }
-    
+
     const [sourceId, sourceValue] = lastSuggestionSource.split(":");
     if (sourceId !== (question.id || question._id)) return null;
-    
+
     // Only show if the source value (what was searched) matches current input
     if (String(value || "").trim().toLowerCase() !== String(sourceValue || "").trim().toLowerCase()) {
       return null;
     }
-    
+
     return (
       <div className="mt-2 flex items-center gap-1.5 animate-in fade-in duration-300">
         <div className="h-1.5 w-1.5 bg-slate-400 rounded-full"></div>
@@ -330,7 +377,7 @@ export default function QuestionRenderer({
 
     const qId = question.id || (question as any)._id;
     const suggestedValue = getSuggestedValue(qId);
-    
+
     // Only show if we HAVE a suggestion for this specific field
     if (suggestedValue === undefined || suggestedValue === null || String(suggestedValue).trim() === "") {
       return null;
@@ -349,11 +396,10 @@ export default function QuestionRenderer({
             e.preventDefault();
             onApplyFullSuggestion();
           }}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-all shadow-sm ${
-            darkMode
-              ? 'bg-blue-500/10 text-blue-400 border-blue-500/20 hover:bg-blue-500/20 hover:border-blue-500/30'
-              : 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100 hover:border-blue-300'
-          }`}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-all shadow-sm ${darkMode
+            ? 'bg-blue-500/10 text-blue-400 border-blue-500/20 hover:bg-blue-500/20 hover:border-blue-500/30'
+            : 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100 hover:border-blue-300'
+            }`}
         >
           <RefreshCw className="h-3 w-3" />
           Show the filled answer
@@ -370,7 +416,7 @@ export default function QuestionRenderer({
             <ParagraphInput
               question={question}
               value={value}
-              onChange={onChange || (() => {})}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -385,11 +431,12 @@ export default function QuestionRenderer({
           <div className="space-y-1">
             <SearchSelect
               options={
-                question.options?.map((opt) => ({ value: opt, label: opt })) || []
+                // value={opt} with {t(opt)} as the label
+                question.options?.map((opt) => ({ value: opt, label: t(opt) })) || []
               }
               value={value || ""}
               onChange={onChange}
-              placeholder="Select an option..."
+              placeholder={t("Select an option...")}
               required={question.required}
               readOnly={readOnly}
               error={!!error}
@@ -402,24 +449,23 @@ export default function QuestionRenderer({
 
       case "select":
         return (
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <select
               value={value || ""}
               onChange={(e) => !readOnly && onChange && onChange(e.target.value)}
               required={question.required}
               disabled={readOnly}
-              className={`w-full px-4 py-2.5 sm:py-3 border rounded-xl text-sm font-medium transition-all duration-200 ${
-                darkMode 
-                  ? 'bg-slate-900 border-slate-800 text-slate-100 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/20' 
-                  : 'bg-white border-slate-200 text-slate-900 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10'
-              } ${readOnly ? "opacity-50 cursor-not-allowed" : ""} ${
-                error ? "border-red-500 ring-4 ring-red-500/10" : ""
-              }`}
+              className={`w-full px-3 py-1.5 border rounded-xl text-[11px] font-medium transition-all duration-300 ${darkMode
+                ? 'bg-slate-900/50 border-slate-800 text-slate-200 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10'
+                : 'bg-white/50 border-slate-200 text-slate-900 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10'
+                } ${readOnly ? "opacity-50 cursor-not-allowed" : ""} ${error ? "border-red-500 ring-4 ring-red-500/10" : ""
+                }`}
             >
-              <option value="">Select an option...</option>
+              <option value="">{t("Select an option")}</option>
               {question.options?.map((option) => (
+                // value={option} with {t(option)} as the label
                 <option key={option} value={option}>
-                  {option}
+                  {t(option)}
                 </option>
               ))}
             </select>
@@ -436,78 +482,61 @@ export default function QuestionRenderer({
           question.options && question.options.length > 0
             ? question.options
             : question.type === "yesNoNA"
-            ? ["Yes", "No", "N/A"]
-            : [];
+              ? ["Yes", "No", "N/A"]
+              : [];
         const inputType = question.type === "checkbox" ? "checkbox" : "radio";
         return (
-          <div className="space-y-2">
-            <div className="grid gap-2 sm:gap-2.5">
-              {options.map((option, idx) => {
-                const isChecked = question.type === "checkbox"
-                  ? Array.isArray(value) && value.includes(option)
-                  : value === option;
-                return (
-                  <label
-                    key={option}
-                    className={`group flex items-center justify-between p-3 sm:p-3.5 rounded-xl border transition-all duration-200 cursor-pointer ${
-                      isChecked
-                        ? 'border-blue-500 bg-blue-50/80 dark:bg-blue-950/40 dark:border-blue-500 ring-2 ring-blue-500/15 shadow-sm'
-                        : error 
-                          ? 'border-red-300 dark:border-red-900/60 bg-red-50/30 dark:bg-red-950/20'
-                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/60 dark:hover:bg-slate-800/50'
-                    } ${readOnly ? 'cursor-not-allowed opacity-60' : ''}`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className={`w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center shrink-0 transition-colors ${
-                        isChecked
-                          ? 'bg-blue-600 text-white shadow-sm'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-blue-50 dark:group-hover:bg-blue-950 group-hover:text-blue-600'
-                      }`}>
-                        {OPTION_LETTERS[idx] || (idx + 1)}
-                      </div>
-                      <input
-                        type={inputType}
-                        name={question.id}
-                        value={option}
-                        checked={isChecked}
-                        onChange={(e) => {
-                          if (readOnly) return;
-                          if (question.type === "checkbox") {
-                            const newValue = Array.isArray(value) ? [...value] : [];
-                            if (e.target.checked) {
-                              newValue.push(option);
-                            } else {
-                              const index = newValue.indexOf(option);
-                              if (index > -1) {
-                                newValue.splice(index, 1);
-                              }
-                            }
-                            onChange && onChange(newValue);
+          <div className="space-y-1">
+            <div className="grid gap-2">
+              {options.map((option) => (
+                <label
+                  key={option}
+                  className={`flex items-center space-x-3 cursor-pointer p-2 rounded-lg border transition-all duration-200 ${(question.type === "checkbox" ? Array.isArray(value) && value.includes(option) : value === option)
+                    ? 'border-blue-500/50 bg-blue-500/5 dark:bg-blue-500/10'
+                    : error
+                      ? 'border-red-500 bg-red-50/50 dark:bg-red-500/5'
+                      : 'border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    }`}
+                >
+                  <div className="relative flex items-center">
+                    <input
+                      type={inputType}
+                      name={question.id}
+                      value={option} // value={option} keeps stored data untranslated
+                      checked={
+                        question.type === "checkbox"
+                          ? Array.isArray(value) && value.includes(option)
+                          : value === option
+                      }
+                      onChange={(e) => {
+                        if (readOnly) return;
+                        if (question.type === "checkbox") {
+                          const newValue = Array.isArray(value) ? [...value] : [];
+                          if (e.target.checked) {
+                            newValue.push(option);
                           } else {
-                            onChange && onChange(option);
+                            const index = newValue.indexOf(option);
+                            if (index > -1) {
+                              newValue.splice(index, 1);
+                            }
                           }
-                        }}
-                        required={question.required && !value}
-                        disabled={readOnly}
-                        className="sr-only"
-                      />
-                      <span className={`text-xs sm:text-sm font-semibold transition-colors ${
-                        isChecked ? 'text-blue-900 dark:text-blue-200 font-bold' : 'text-slate-700 dark:text-slate-300'
-                      }`}>
-                        {option}
-                      </span>
-                    </div>
-
-                    <div className={`w-5 h-5 rounded-${question.type === 'radio' ? 'full' : 'md'} border flex items-center justify-center shrink-0 transition-all ml-2 ${
-                      isChecked
-                        ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
-                        : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 group-hover:border-blue-400'
-                    }`}>
-                      {isChecked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                    </div>
-                  </label>
-                );
-              })}
+                          onChange && onChange(newValue);
+                        } else {
+                          onChange && onChange(option);
+                        }
+                      }}
+                      required={question.required && !value}
+                      disabled={readOnly}
+                      className={`h-3.5 w-3.5 text-blue-600 focus:ring-blue-500/20 border-slate-300 dark:border-slate-700 dark:bg-slate-900 ${readOnly ? "cursor-not-allowed" : ""
+                        } ${question.type === 'radio' ? 'rounded-full' : 'rounded'}`}
+                    />
+                  </div>
+                  {/* value={option} with {t(option)} as the label */}
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 transition-colors group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                    {t(option)}
+                  </span>
+                </label>
+              ))}
             </div>
             {renderLoadingIndicator()}
             {renderNoMatchIndicator()}
@@ -523,7 +552,7 @@ export default function QuestionRenderer({
             <GridQuestion
               question={question}
               value={value || {}}
-              onChange={onChange}
+              onChange={onChange || (() => { })}
               type={question.type === "radio-grid" ? "radio" : "checkbox"}
               readOnly={readOnly}
               error={!!error}
@@ -540,7 +569,7 @@ export default function QuestionRenderer({
             <RadioImageQuestion
               question={question}
               value={value}
-              onChange={onChange}
+              onChange={onChange || (() => { })}
               error={!!error}
             />
             {renderLoadingIndicator()}
@@ -555,7 +584,7 @@ export default function QuestionRenderer({
             <RatingQuestion
               question={question}
               value={value}
-              onChange={onChange}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -564,14 +593,14 @@ export default function QuestionRenderer({
             {renderSuggestions()}
           </div>
         );
-      
+
       case "rating-number":
         return (
           <div className="space-y-1">
             <RatingNumberQuestion
               question={question}
               value={value}
-              onChange={onChange}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -580,14 +609,30 @@ export default function QuestionRenderer({
             {renderSuggestions()}
           </div>
         );
-      
+
       case "satisfaction-rating":
         return (
           <div className="space-y-1">
             <SatisfactionRatingQuestion
               question={question}
               value={value}
-              onChange={onChange}
+              onChange={onChange || (() => { })}
+              readOnly={readOnly}
+              error={!!error}
+            />
+            {renderLoadingIndicator()}
+            {renderNoMatchIndicator()}
+            {renderSuggestions()}
+          </div>
+        );
+
+      case "scale":
+        return (
+          <div className="space-y-1">
+            <ScaleQuestion
+              question={question}
+              value={value}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -603,7 +648,7 @@ export default function QuestionRenderer({
             <SliderFeedback
               question={question}
               value={value}
-              onChange={onChange}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -619,7 +664,7 @@ export default function QuestionRenderer({
             <EmojiStarFeedback
               question={question}
               value={value}
-              onChange={onChange}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -635,7 +680,7 @@ export default function QuestionRenderer({
             <EmojiReactionFeedback
               question={question}
               value={value}
-              onChange={onChange}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -658,27 +703,13 @@ export default function QuestionRenderer({
           <div className="space-y-1">
             <ProductNPSBuckets
               value={value}
-              onChange={onChange}
+              onChange={onChange || (() => { })}
               disabled={readOnly}
               error={!!error}
               questionType={question.type as any}
-              customHierarchy={question.customHierarchy}
-            />
-            {renderLoadingIndicator()}
-            {renderNoMatchIndicator()}
-            {renderSuggestions()}
-          </div>
-        );
+              customHierarchy={question.customHierarchy}    // 👈 HERE
 
-      case "scale":
-        return (
-          <div className="space-y-1">
-            <ScaleQuestion
-              question={question}
-              value={value}
-              onChange={onChange}
-              readOnly={readOnly}
-              error={!!error}
+              vehicleType={vehicleType}
             />
             {renderLoadingIndicator()}
             {renderNoMatchIndicator()}
@@ -692,7 +723,7 @@ export default function QuestionRenderer({
             <FileInput
               question={question}
               value={value}
-              onChange={onChange}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               isValidationError={!!error}
             />
@@ -709,7 +740,7 @@ export default function QuestionRenderer({
             <DateTimeInput
               question={question}
               value={value}
-              onChange={onChange}
+              onChange={onChange || (() => { })}
               readOnly={readOnly}
               error={!!error}
             />
@@ -728,14 +759,12 @@ export default function QuestionRenderer({
               onChange={(e) => !readOnly && onChange && onChange(e.target.value)}
               required={question.required}
               disabled={readOnly}
-              className={`w-full px-3 py-1.5 border rounded-xl text-[11px] font-medium transition-all duration-300 ${
-                darkMode 
-                  ? 'bg-slate-900/50 border-slate-800 text-slate-200 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 placeholder-slate-700' 
-                  : 'bg-white/50 border-slate-200 text-slate-900 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 placeholder-slate-400'
-              } ${readOnly ? "opacity-50 cursor-not-allowed" : ""} ${
-                error ? "border-red-500 ring-4 ring-red-500/10" : ""
-              }`}
-              placeholder={`Enter ${question.type === 'email' ? 'email' : (question.type === 'number' ? 'number' : 'response')}...`}
+              className={`w-full px-3 py-1.5 border rounded-xl text-[11px] font-medium transition-all duration-300 ${darkMode
+                ? 'bg-slate-900/50 border-slate-800 text-slate-200 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 placeholder-slate-700'
+                : 'bg-white/50 border-slate-200 text-slate-900 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 placeholder-slate-400'
+                } ${readOnly ? "opacity-50 cursor-not-allowed" : ""} ${error ? "border-red-500 ring-4 ring-red-500/10" : ""
+                }`}
+              placeholder={t(`Enter ${question.type === 'email' ? 'email' : (question.type === 'number' ? 'number' : 'response')}...`)}
             />
             {renderLoadingIndicator()}
             {renderNoMatchIndicator()}
@@ -749,9 +778,6 @@ export default function QuestionRenderer({
   const showLabel = questionText.length > 0;
 
   const activeError = error || validationError;
-  const isAnswered = value !== undefined && value !== null && (
-    Array.isArray(value) ? value.length > 0 : String(value).trim() !== ""
-  );
 
   return (
     <div className="space-y-3" data-error={!!activeError}>
@@ -768,43 +794,27 @@ export default function QuestionRenderer({
         </div>
       ) : null}
       {showLabel ? (
-        <div className="flex items-start justify-between gap-3 mb-1.5">
-          <label className="block text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight leading-snug">
-            <TranslatedText text={questionText} />
-            {question.required ? (
-              <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-900">
-                {t("Required")}
-              </span>
-            ) : (
-              <span className="ml-2 inline-flex items-center text-[11px] font-medium text-slate-400 dark:text-slate-500">
-                ({t("Optional")})
-              </span>
-            )}
-            {loadingRank && (
-              <span className="ml-2 inline-flex items-center">
-                <span className="animate-spin h-3 w-3 border-2 border-blue-500 border-t-transparent rounded-full"></span>
-              </span>
-            )}
-            {rank !== null && !loadingRank && (
-              <span className="inline-flex items-center gap-1.5 ml-2">
-                <span className={`inline-flex items-center px-1.5 min-w-[22px] h-5 rounded-full border text-[10px] justify-center font-bold ${getRankStyle(value, darkMode)}`}>
-                  #{rank}
-                </span>
-                {rank > 1 && (
-                  <span className={`text-[10px] font-bold ${darkMode ? 'text-blue-400' : 'text-blue-600'} animate-fade-in`}>
-                    ({t("Match Found")})
-                  </span>
-                )}
-              </span>
-            )}
-          </label>
-          {isAnswered && (
-            <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 animate-fade-in">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{t("Answered")}</span>
+        <label className={`block font-bold text-[13px] tracking-tight ${darkMode ? 'text-white/90' : 'text-slate-900'}`}>
+          <TranslatedText text={questionText} />
+          {question.required && <span className="text-red-500 ml-1.5">*</span>}
+          {loadingRank && (
+            <span className="ml-2 inline-flex items-center">
+              <span className="animate-spin h-3 w-3 border-2 border-blue-500 border-t-transparent rounded-full"></span>
             </span>
           )}
-        </div>
+          {rank !== null && !loadingRank && (
+            <div className="flex items-center gap-1.5 ml-2">
+              <span className={`inline-flex items-center px-1.5 min-w-[22px] h-5 rounded-full border text-[10px] justify-center font-bold ${getRankStyle(value, darkMode)}`}>
+                #{rank}
+              </span>
+              {rank > 1 && (
+                <span className={`text-[10px] font-bold ${darkMode ? 'text-blue-400' : 'text-blue-600'} animate-in fade-in duration-300`}>
+                  ({t("Match Found")})
+                </span>
+              )}
+            </div>
+          )}
+        </label>
       ) : null}
       {question.description ? (
         <p className={`text-[10px] font-medium leading-relaxed mb-3 ${darkMode ? 'text-slate-500' : 'text-slate-500'}`}>
@@ -830,10 +840,9 @@ export default function QuestionRenderer({
         {renderFullSuggestionPrompt()}
       </div>
       {activeError && (
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-red-500 mt-2 animate-fade-in">
-          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-          <span>{activeError}</span>
-        </div>
+        <p className="text-[10px] font-bold text-red-500 mt-1 animate-in fade-in slide-in-from-top-1">
+          {activeError}
+        </p>
       )}
     </div>
   );

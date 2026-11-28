@@ -9,6 +9,8 @@ import { responsesApi } from "../api/storage";
 import ParentResponseSelector from "./ParentResponseSelector";
 import { apiClient } from "../api/client";
 import { reverseGeocodeCoordinates } from "../utils/locationUtils";
+import { useLanguage } from "../context/LanguageContext";
+import { LanguageToggle } from "./common/LanguageToggle";
 
 const SAMPLE_IMAGE_DATA =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==";
@@ -149,6 +151,7 @@ export default function ResponseForm({
   questions: propQuestions,
   onSubmit,
 }: ResponseFormProps) {
+  const { t } = useLanguage();
   const { id, tenantSlug } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -783,7 +786,7 @@ export default function ResponseForm({
           <div className="bg-white rounded-2xl shadow-xl border border-neutral-200 p-12">
             <div className="flex flex-col items-center justify-center">
               <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary-200 border-t-primary-600 mb-4"></div>
-              <span className="text-primary-600 font-medium">Loading form...</span>
+              <span className="text-primary-600 font-medium">{t("Loading form...")}</span>
             </div>
           </div>
         </div>
@@ -799,12 +802,12 @@ export default function ResponseForm({
             <div className="inline-flex items-center justify-center w-16 h-16 bg-red-100 rounded-full mb-6">
               <AlertCircle className="w-8 h-8 text-red-600" />
             </div>
-            <h2 className="text-2xl font-bold text-primary-800 mb-4">Form Not Found</h2>
+            <h2 className="text-2xl font-bold text-primary-800 mb-4">{t("Form Not Found")}</h2>
             <p className="text-primary-600 mb-8 max-w-md mx-auto">
-              {error || "The form you're looking for doesn't exist or has been removed."}
+              {error ? t(error) : t("The form you're looking for doesn't exist or has been removed.")}
             </p>
             <button onClick={() => navigate("/forms")} className="btn-primary">
-              Return to Forms
+              {t("Return to Forms")}
             </button>
           </div>
         </div>
@@ -827,22 +830,25 @@ export default function ResponseForm({
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary-50 via-white to-primary-50 py-12 px-4">
       <div className="max-w-4xl mx-auto">
-        <button
-          onClick={() => navigate(-1)}
-          className="group flex items-center text-primary-600 hover:text-primary-800 mb-8 transition-colors font-medium"
-        >
-          <ArrowLeft className="w-5 h-5 mr-2 group-hover:-translate-x-1 transition-transform" />
-          Back to Forms
-        </button>
+        <div className="flex items-center justify-between mb-8">
+          <button
+            onClick={() => navigate(-1)}
+            className="group flex items-center text-primary-600 hover:text-primary-800 transition-colors font-medium"
+          >
+            <ArrowLeft className="w-5 h-5 mr-2 group-hover:-translate-x-1 transition-transform" />
+            {t("Back to Forms")}
+          </button>
+          <LanguageToggle compact={true} />
+        </div>
 
         <div className="bg-white rounded-2xl shadow-xl border border-neutral-200 overflow-hidden">
           <div className="p-8 border-b border-neutral-100 bg-white/50 backdrop-blur-sm">
             <h1 className="text-3xl font-bold text-primary-900 mb-4">
-              {question.title}
+              {t(question.title)}
             </h1>
             {question.description && (
               <p className="text-primary-600 text-lg leading-relaxed">
-                {question.description}
+                {t(question.description)}
               </p>
             )}
           </div>
@@ -853,10 +859,10 @@ export default function ResponseForm({
               <div className="mb-12 pb-6 border-b border-neutral-100">
                 <div className="flex items-center justify-between mb-4">
                   <span className="text-sm font-bold text-primary-700">
-                    Section {currentSectionIndex + 1} of {formSections.length}
+                    {t("Section")} {currentSectionIndex + 1} {t("of")} {formSections.length}
                   </span>
                   <span className="text-sm font-bold text-primary-600">
-                    {Math.round(((currentSectionIndex + 1) / formSections.length) * 100)}% Complete
+                    {Math.round(((currentSectionIndex + 1) / formSections.length) * 100)}% {t("Complete")}
                   </span>
                 </div>
                 <div className="flex items-center space-x-2">
@@ -879,7 +885,7 @@ export default function ResponseForm({
                 </div>
                 {formSections.length > 1 && (
                   <p className="text-xs text-primary-500 mt-3 font-medium italic">
-                    Note: Subsections are grouped within their parent sections for a better experience.
+                    {t("Note: Subsections are grouped within their parent sections for a better experience.")}
                   </p>
                 )}
               </div>
@@ -891,7 +897,7 @@ export default function ResponseForm({
                 onClick={handleLoadSampleAnswers}
                 className="inline-flex items-center px-4 py-2 bg-primary-100 text-primary-700 rounded-lg hover:bg-primary-200 transition-colors font-medium text-sm border border-primary-200"
               >
-                Load Sample Answers
+                {t("Load Sample Answers")}
               </button>
             </div>
 
@@ -901,11 +907,11 @@ export default function ResponseForm({
               {currentSection.title !== question.title && (
                 <div className="mb-8 pb-6 border-b border-neutral-100">
                   <h2 className="text-2xl font-bold text-primary-800 mb-2">
-                    {currentSection.title}
+                    {t(currentSection.title)}
                   </h2>
                   {currentSection.description && (
                     <p className="text-primary-600 leading-relaxed">
-                      {currentSection.description}
+                      {t(currentSection.description)}
                     </p>
                   )}
                 </div>
@@ -944,11 +950,11 @@ export default function ResponseForm({
                   <div key={sub.id} className="mt-12 pt-8 border-t border-neutral-200">
                     <div className="mb-8">
                       <h3 className="text-xl font-bold text-primary-800 mb-2">
-                        {sub.title}
+                        {t(sub.title)}
                       </h3>
                       {sub.description && (
                         <p className="text-primary-600 text-sm leading-relaxed">
-                          {sub.description}
+                          {t(sub.description)}
                         </p>
                       )}
                     </div>
@@ -989,7 +995,7 @@ export default function ResponseForm({
                   className="flex items-center px-6 py-3 bg-neutral-100 text-primary-700 rounded-xl hover:bg-neutral-200 transition-colors font-medium border border-neutral-200"
                 >
                   <ArrowLeft className="w-5 h-5 mr-2" />
-                  Previous
+                  {t("Previous")}
                 </button>
               ) : (
                 <div />
@@ -1001,7 +1007,7 @@ export default function ResponseForm({
                   onClick={handleNext}
                   className="flex items-center px-8 py-3 bg-primary-600 text-white rounded-xl hover:bg-primary-700 transition-all font-bold shadow-lg shadow-primary-600/30 hover:shadow-primary-600/40 active:scale-95"
                 >
-                  Next Section
+                  {t("Next Section")}
                   <ArrowLeft className="w-5 h-5 ml-2 rotate-180" />
                 </button>
               ) : (
@@ -1010,7 +1016,7 @@ export default function ResponseForm({
                   className="flex items-center px-10 py-3 bg-green-600 text-white rounded-xl hover:bg-green-700 transition-all font-bold shadow-lg shadow-green-600/30 hover:shadow-green-600/40 active:scale-95"
                 >
                   <Send className="w-5 h-5 mr-2" />
-                  Submit Response
+                  {t("Submit Response")}
                 </button>
               )}
             </div>

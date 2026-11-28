@@ -195,20 +195,97 @@ const MarkerLayer = ({ locations }: MarkerLayerProps) => {
 };
 
 interface LocationHeatmapProps {
-  responses: Response[];
+  responses?: Response[];
+  locations?: Array<{
+    city?: string;
+    country?: string;
+    region?: string;
+    count?: number;
+    latitude: number;
+    longitude: number;
+  }>;
   title?: string;
   id?: string;
-
 }
 
 export default function LocationHeatmap({
-  responses,
+  responses = [],
+  locations,
   title = "Response Locations",
   id
 }: LocationHeatmapProps) {
   const mapRef = useRef(null);
 
   const { heatmapData, locationStats, markerLocations } = useMemo(() => {
+    if (locations && locations.length > 0) {
+      const allLocations: LocationData[] = [];
+      const cityMap: Record<string, { lat: number; lng: number; count: number; region?: string; country?: string }> = {};
+      const countryMap: Record<string, number> = {};
+      let totalLat = 0;
+      let totalLng = 0;
+      let totalLocationsCount = 0;
+
+      locations.forEach((loc) => {
+        if (!loc.latitude || !loc.longitude || isNaN(loc.latitude) || isNaN(loc.longitude)) return;
+        const count = loc.count || 1;
+        totalLocationsCount += count;
+        totalLat += loc.latitude * count;
+        totalLng += loc.longitude * count;
+
+        allLocations.push({
+          latitude: loc.latitude,
+          longitude: loc.longitude,
+          city: loc.city,
+          country: loc.country,
+          region: loc.region,
+          count
+        });
+
+        const key = loc.city && loc.country ? `${loc.city}, ${loc.country}` : loc.city || loc.country || "Unknown";
+        if (!cityMap[key]) {
+          cityMap[key] = { lat: loc.latitude, lng: loc.longitude, count: 0, region: loc.region, country: loc.country };
+        }
+        cityMap[key].count += count;
+
+        if (loc.country) {
+          countryMap[loc.country] = (countryMap[loc.country] || 0) + count;
+        }
+      });
+
+      const heatmapData: [number, number, number][] = allLocations.map(
+        (loc) => [loc.latitude, loc.longitude, Math.min(1, (loc.count || 1) / 5)]
+      );
+
+      const markerData: LocationData[] = Object.entries(cityMap).map(([name, data]) => ({
+        latitude: data.lat,
+        longitude: data.lng,
+        city: name.split(",")[0],
+        country: data.country,
+        region: data.region,
+        count: data.count,
+      }));
+
+      const topCities = Object.entries(cityMap)
+        .map(([name, data]) => ({ city: name, count: data.count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 5);
+
+      const topCountries = Object.entries(countryMap)
+        .map(([country, count]) => ({ country, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 5);
+
+      const stats: LocationStats = {
+        totalLocations: totalLocationsCount,
+        topCities,
+        topCountries,
+        avgLatitude: totalLocationsCount > 0 ? totalLat / totalLocationsCount : 0,
+        avgLongitude: totalLocationsCount > 0 ? totalLng / totalLocationsCount : 0,
+      };
+
+      return { heatmapData, locationStats: stats, markerLocations: markerData };
+    }
+
     const allLocations: LocationData[] = [];
     const cityMap: Record<string, { lat: number; lng: number; count: number; region?: string; country?: string }> = {};
     const countryMap: Record<string, number> = {};
@@ -302,7 +379,7 @@ export default function LocationHeatmap({
     };
 
     return { heatmapData, locationStats, markerLocations: markerData };
-  }, [responses]);
+  }, [responses, locations]);
 
    const mapCenter: [number, number] =
     locationStats.totalLocations > 0

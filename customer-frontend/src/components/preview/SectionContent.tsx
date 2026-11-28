@@ -2,8 +2,7 @@ import React from "react";
 import type { Section } from "../../types";
 import QuestionRenderer from "../QuestionRenderer";
 import { useQuestionLogic } from "../../hooks/useQuestionLogic";
-import { useTheme } from "../../context/ThemeContext";
-import { TranslatedText } from "../../context/LanguageContext";
+import { useLanguage } from "../../context/LanguageContext";
 
 interface SectionContentProps {
   section: Section;
@@ -18,6 +17,7 @@ interface SectionContentProps {
   lastSuggestionSource?: string | null;
   onApplyFullSuggestion?: () => void;
   fetchingSuggestionsForId?: string | null;
+  vehicleType?: string; // 👈 ADD — drives getLevelXOptions(...)
 }
 
 export default function SectionContent({
@@ -33,56 +33,43 @@ export default function SectionContent({
   lastSuggestionSource,
   onApplyFullSuggestion,
   fetchingSuggestionsForId = null,
+  vehicleType, // 👈 ADD — drives getLevelXOptions(...)
 }: SectionContentProps) {
-  const { darkMode } = useTheme();
+  const { t } = useLanguage();
   const { getOrderedVisibleQuestions } = useQuestionLogic();
   const visibleQuestions = getOrderedVisibleQuestions(
-    section.questions,
+    section.questions || [],
     answers
   );
 
-  const getFollowUpQuestionsForOption = (questionId: string, option: string) => {
-    const question = section.questions.find((q) => q.id === questionId);
-    if (!question) return [];
-    
-    return (
-      question.followUpQuestions?.filter(
-        (fq) => fq.showWhen?.questionId === questionId && fq.showWhen?.value === option
-      ) || []
-    );
-  };
+  const visibleSubsections = (section.subsections || []).filter((sub: any) => {
+    const subQuestions = getOrderedVisibleQuestions(sub.questions || [], answers);
+    return subQuestions.length > 0;
+  });
 
   return (
-    <div className="w-full space-y-6 sm:space-y-8">
-      {section.title && section.title !== formTitle && (
-        <div className="mb-4 pb-3 border-b border-slate-200 dark:border-slate-800">
-          <div className="flex items-center gap-2 mb-1">
-            <div className="h-4 w-1 bg-blue-600 rounded-full" />
-            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-              <TranslatedText text={section.title} />
-            </h3>
-          </div>
+    <div className="w-full space-y-8">
+      {section.title && section.title !== formTitle && !section.isVirtual && (
+        <div className="mb-8">
+          <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-2">
+            {t(section.title)}
+          </h2>
           {section.description && (
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl pl-3">
-              <TranslatedText text={section.description} />
+            <p className="text-base text-gray-600 dark:text-gray-400">
+              {t(section.description)}
             </p>
           )}
         </div>
       )}
 
-      <div className="space-y-6 sm:space-y-8">
-        {visibleQuestions.map((q, idx) => (
+      <div className="space-y-8">
+        {visibleQuestions.map((q) => (
           <div
-            key={q.id}
-            className={`p-4 sm:p-6 rounded-2xl border transition-all duration-300 ${
-              validationErrors?.has(q.id)
-                ? "border-red-400/80 bg-red-50/20 dark:border-red-900/60 dark:bg-red-950/10 shadow-sm shadow-red-500/5"
-                : darkMode
-                  ? "bg-slate-900/40 border-slate-800/80 hover:border-slate-700/80"
-                  : "bg-slate-50/60 border-slate-200/80 hover:border-slate-300"
-            } ${
-              q.showWhen ? "ml-2 sm:ml-6 pl-4 border-l-4 border-l-blue-500" : ""
-            }`}
+            key={q.id || q._id}
+            className={`${q.showWhen
+              ? "mt-3 ml-4 p-3 border-l-4 border-l-blue-400 bg-blue-100 dark:bg-blue-900/30 rounded-r"
+              : ""
+              }`}
           >
             <QuestionRenderer
               question={q}
@@ -91,66 +78,63 @@ export default function SectionContent({
               readOnly={readOnly}
               formId={formId}
               tenantSlug={tenantSlug}
-              error={validationErrors?.has(q.id) ? "This field is required" : undefined}
+              error={validationErrors?.has(q.id) ? t("This field is required") : undefined}
               suggestedAnswers={suggestedAnswers}
               lastSuggestionSource={lastSuggestionSource}
               onApplyFullSuggestion={onApplyFullSuggestion}
               fetchingSuggestionsForId={fetchingSuggestionsForId}
+              vehicleType={vehicleType} // 👈 ADD
             />
+          </div>
+        ))}
+      </div>
 
-            {(q.type === "radio" || q.type === "yesNoNA") && answers[q.id] && (
-              <div className="mt-4 sm:mt-6 space-y-4 animate-fade-in">
-                {getFollowUpQuestionsForOption(q.id, answers[q.id]).map((fq) => (
+      {/* Render Subsections */}
+      {visibleSubsections.length > 0 && (
+        <div className="mt-12 space-y-12 border-t pt-10">
+          {visibleSubsections.map((sub: any) => (
+            <div key={sub.id || sub._id} className="space-y-8">
+              <div className="border-l-4 border-primary pl-4 py-1">
+                <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100">
+                  {t(sub.title)}
+                </h3>
+                {sub.description && (
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                    {t(sub.description)}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-8">
+                {getOrderedVisibleQuestions(sub.questions || [], answers).map((q: any) => (
                   <div
-                    key={fq.id}
-                    className="p-4 sm:p-5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 transition-colors"
+                    key={q.id || q._id}
+                    className={`${q.showWhen
+                      ? "mt-3 ml-4 p-3 border-l-4 border-l-blue-400 bg-blue-100 dark:bg-blue-900/30 rounded-r"
+                      : ""
+                      }`}
                   >
                     <QuestionRenderer
-                      question={fq}
-                      value={answers[fq.id]}
-                      onChange={(value) => onAnswerChange(fq.id, value)}
+                      question={q}
+                      value={answers[q.id || q._id]}
+                      onChange={(value) => onAnswerChange(q.id || q._id, value)}
                       readOnly={readOnly}
+                      isFollowUp={!!q.showWhen}
                       formId={formId}
                       tenantSlug={tenantSlug}
-                      error={validationErrors?.has(fq.id) ? "This field is required" : undefined}
                       suggestedAnswers={suggestedAnswers}
                       lastSuggestionSource={lastSuggestionSource}
                       onApplyFullSuggestion={onApplyFullSuggestion}
                       fetchingSuggestionsForId={fetchingSuggestionsForId}
+                      vehicleType={vehicleType}
                     />
                   </div>
                 ))}
               </div>
-            )}
-
-            {q.type === "checkbox" && Array.isArray(answers[q.id]) && (
-              <div className="mt-4 sm:mt-6 space-y-4 animate-fade-in">
-                {answers[q.id].map((selectedOption: string) =>
-                  getFollowUpQuestionsForOption(q.id, selectedOption).map((fq) => (
-                    <div
-                      key={fq.id}
-                      className="p-4 sm:p-5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 transition-colors"
-                    >
-                      <QuestionRenderer
-                        question={fq}
-                        value={answers[fq.id]}
-                        onChange={(value) => onAnswerChange(fq.id, value)}
-                        readOnly={readOnly}
-                        formId={formId}
-                        tenantSlug={tenantSlug}
-                        suggestedAnswers={suggestedAnswers}
-                        lastSuggestionSource={lastSuggestionSource}
-                        onApplyFullSuggestion={onApplyFullSuggestion}
-                        fetchingSuggestionsForId={fetchingSuggestionsForId}
-                      />
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
