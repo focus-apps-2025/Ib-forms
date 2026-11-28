@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Deploy Backend to EC2
+      - name: Deploy Backend
         uses: appleboy/ssh-action@v1.2.2
         with:
           host: ${{ secrets.EC2_HOST }}
@@ -28,20 +28,23 @@ jobs:
           script: |
             set -e
 
-            echo "Starting deployment..."
+            echo "Starting Ib-forms deployment..."
 
             cd /var/www/Ib-forms
 
-            echo "Pulling latest code..."
+            echo "Fetching latest code..."
             git pull --ff-only origin main
 
-            echo "Installing backend dependencies..."
+            echo "Installing production dependencies..."
             cd /var/www/Ib-forms/backend
             npm ci --omit=dev
 
-            echo "Restarting PM2 application..."
-            pm2 restart ib-forms-backend --update-env
+            echo "Restarting PM2..."
+            pm2 restart ib-forms-backend
+
+            echo "Checking PM2 status..."
+            pm2 list
 
             pm2 save
 
-            echo "Deployment completed successfully!"
+            echo "Deployment completed!"
