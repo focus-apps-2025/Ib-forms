@@ -21,7 +21,7 @@ const API_BASE_URL = (() => {
     return "https://focusforms-1.onrender.com/api";
   }
 
-  return "https://formsapi.focusengineeringapp.com/api";
+  return "https://ibformsbackend.focusengineeringapp.com/api";
 })();
 
 interface ApiResponse<T> {
@@ -46,7 +46,7 @@ class ApiError extends Error {
 class ApiClient {
   private baseUrl: string;
   private token: string | null = null;
-  
+
   // Cache Engine Properties
   private pendingRequests = new Map<string, Promise<any>>();
   private cache = new Map<string, { data: any; timestamp: number }>();
@@ -142,7 +142,7 @@ class ApiClient {
         if (cacheKey) {
           this.cache.set(cacheKey, { data: data.data, timestamp: Date.now() });
         }
-        
+
         return (data.data !== undefined ? data.data : data) as T;
       } catch (error) {
         if (
@@ -335,16 +335,16 @@ class ApiClient {
                     this.formDefinitionCache.set(id, fresh);
                     try {
                       sessionStorage.setItem(sessionKey, JSON.stringify(fresh));
-                    } catch (e) {}
+                    } catch (e) { }
                     options.onRevalidate!(res.form);
                   }
                 })
-                .catch(() => {});
+                .catch(() => { });
             }
             return { form: parsed.form };
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     const res = await this.request<{ form: any }>(`/forms/${id}`, { signal: options?.signal });
@@ -353,7 +353,7 @@ class ApiClient {
       this.formDefinitionCache.set(id, entry);
       try {
         sessionStorage.setItem(sessionKey, JSON.stringify(entry));
-      } catch (e) {}
+      } catch (e) { }
     }
     return res;
   }
@@ -576,17 +576,17 @@ class ApiClient {
   async submitResponse(formId: string, tenantSlugOrData: any, responseData?: any) {
     let tenantSlug = '';
     let data = responseData;
-    
+
     if (typeof responseData !== 'undefined') {
       tenantSlug = tenantSlugOrData;
     } else {
       data = tenantSlugOrData;
     }
 
-    const url = tenantSlug 
+    const url = tenantSlug
       ? `/responses/${tenantSlug}/forms/${formId}/responses`
       : `/responses`;
-    
+
     const body = tenantSlug ? data : { ...data, questionId: formId };
 
     return this.request<{ response: any }>(url, {
@@ -1188,9 +1188,8 @@ class ApiClient {
       query.set("formId", params.formId);
     }
 
-    const endpoint = `/parameters${
-      query.toString() ? `?${query.toString()}` : ""
-    }`;
+    const endpoint = `/parameters${query.toString() ? `?${query.toString()}` : ""
+      }`;
 
     return this.request<{ parameters: any[] }>(endpoint);
   }
@@ -1274,8 +1273,8 @@ class ApiClient {
         console.error("API Error Response:", errorData);
         throw new Error(
           errorData.details ||
-            errorData.error ||
-            `PDF generation failed: ${response.statusText}`,
+          errorData.error ||
+          `PDF generation failed: ${response.statusText}`,
         );
       }
 
@@ -1378,9 +1377,8 @@ class ApiClient {
       });
     }
 
-    const endpoint = `/forms/${formId}/invites${
-      query.toString() ? `?${query.toString()}` : ""
-    }`;
+    const endpoint = `/forms/${formId}/invites${query.toString() ? `?${query.toString()}` : ""
+      }`;
     const url = `${this.baseUrl}${endpoint}`;
 
     const headers: Record<string, string> = {
