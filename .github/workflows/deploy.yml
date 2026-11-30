@@ -37,7 +37,7 @@ jobs:
 
             echo "Installing production dependencies..."
             cd /var/www/Ib-forms/backend
-            npm ci --omit=dev
+            npm ci --omit=dev --no-audit --no-fund
 
             echo "Restarting PM2..."
             pm2 restart ib-forms-backend
