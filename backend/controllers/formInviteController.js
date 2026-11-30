@@ -175,7 +175,7 @@ const sendInviteEmail = async ({ email, inviteId, formId, formTitle, tenantSlug 
     const result = await mailService.sendFormInvite(email, formTitle, inviteLink, tenantSlug);
 
     if (result.success) {
-      console.log(`✅ Email sent to ${email}`);
+      console.log(`✅ Email sent to mail ${email}`);
       return {
         success: true,
         links: {
@@ -482,11 +482,11 @@ export const sendInvites = async (req, res) => {
         });
 
         if (existingInvite) {
-          console.log(`  Found existing invite with status: ${existingInvite.status}`);          
+          console.log(`  Found existing invite with status: ${existingInvite.status}`);
           if (existingInvite.status === 'responded') {
             // ✅ CREATE A NEW INVITE instead of blocking
             console.log(`  ✨ Creating NEW invite for ${email} (previous was responded)`);
-            
+
             const newInviteId = uuidv4();
             console.log(`  New inviteId: ${newInviteId}`);
 
@@ -533,7 +533,7 @@ export const sendInvites = async (req, res) => {
               inviteId: newInviteId,
               previousInviteId: existingInvite.inviteId
             });
-            
+
           } else {
             // Existing invite is NOT responded - can resend normally
             console.log(`  📤 Resending to ${email}`);
@@ -706,7 +706,7 @@ export const sendSMSInvites = async (req, res) => {
       try {
         const phone = phoneData.phone.trim();
         const email = phoneData.email?.toLowerCase().trim() || '';
-        
+
         console.log(`🔍 [SMS] Processing phone: ${phone}, email: ${email}`);
 
         // Check existing invite by phone or email
@@ -800,7 +800,7 @@ export const sendSMSInvites = async (req, res) => {
     });
 
     const allResults = await Promise.all(invitePromises);
-    
+
     const results = allResults.filter(r => r.success);
     const failed = allResults.filter(r => !r.success);
 
@@ -877,9 +877,9 @@ export const getInviteStats = async (req, res) => {
 
     // Get response count for this form (from Response model)
     const Response = mongoose.model('Response');
-    const totalResponses = await Response.countDocuments({ 
-      formId, 
-      isSectionSubmit: { $ne: true } 
+    const totalResponses = await Response.countDocuments({
+      formId,
+      isSectionSubmit: { $ne: true }
     });
     const invitedResponses = await Response.countDocuments({
       formId,
