@@ -57,7 +57,13 @@ jobs:
 
           echo "Starting Ib-forms deployment..."
 
-          COMMAND='sudo -iu ubuntu bash -lc '"'"'set -e
+          
+          COMMAND=$(cat <<'REMOTE_SCRIPT'
+          sudo -iu ubuntu /bin/bash -l <<'DEPLOY_SCRIPT'
+          set -euo pipefail
+
+          echo "Starting deployment as ubuntu..."
+
           echo "Pulling latest code..."
           cd /var/www/Ib-forms
           git pull --ff-only origin main
@@ -73,8 +79,11 @@ jobs:
           pm2 list
           pm2 save
 
-          echo "Deployment completed!!!"
-          '"'"''
+          echo "Deployment completed!"
+          DEPLOY_SCRIPT
+          REMOTE_SCRIPT
+          )
+
 
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids "$INSTANCE_ID" \
