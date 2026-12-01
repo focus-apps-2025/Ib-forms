@@ -73,7 +73,7 @@ jobs:
           pm2 list
           pm2 save
 
-          echo "Deployment completed!"
+          echo "Deployment completed!!!"
           '"'"''
 
           COMMAND_ID=$(aws ssm send-command \
