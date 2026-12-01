@@ -107,4 +107,4 @@ jobs:
             exit 1
           fi
 
-          echo "Deployment successfull!"
+          echo "Deployment successful!"
