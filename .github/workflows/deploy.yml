@@ -21,6 +21,28 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+
+      - name: Debug GitHub OIDC Claims
+        shell: bash
+        run: |
+          TOKEN=$(curl -sS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
+            | jq -r '.value')
+
+          echo "$TOKEN" | cut -d '.' -f2 | tr '_-' '/+' | \
+            awk '{ print $0 substr("===", 1, (4 - length($0) % 4) % 4) }' | \
+            base64 -d | jq '{
+              iss,
+              aud,
+              sub,
+              repository,
+              repository_id,
+              repository_owner_id,
+              ref,
+              environment
+            }'
+
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
