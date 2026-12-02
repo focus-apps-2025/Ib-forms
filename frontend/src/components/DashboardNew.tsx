@@ -35,7 +35,7 @@ export default function DashboardNew() {
   const { data: responsesData, loading: responsesLoading, error: responsesError } = useResponses();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  
+
   // New states for tenant management
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [tenantsLoading, setTenantsLoading] = useState(false);
@@ -51,7 +51,7 @@ export default function DashboardNew() {
   const getTrialDaysLeft = () => {
     if (!currentTenant?.subscription || currentTenant.subscription.plan !== 'free') return null;
     if (!currentTenant.subscription.endDate) return null;
-    
+
     const end = new Date(currentTenant.subscription.endDate);
     const now = new Date();
     const diffTime = end.getTime() - now.getTime();
@@ -60,13 +60,13 @@ export default function DashboardNew() {
   };
 
   const trialDaysLeft = getTrialDaysLeft();
-  
-  console.log("Auth Data:", { 
-    user, 
-    currentTenant, 
+
+  console.log("Auth Data:", {
+    user,
+    currentTenant,
     isSuperAdmin,
     currentTenantId: currentTenant?._id,
-    currentTenantSlug: currentTenant?.slug 
+    currentTenantSlug: currentTenant?.slug
   });
   console.log("Forms Data:", formsData);
   console.log("Responses Data:", responsesData);
@@ -75,7 +75,7 @@ export default function DashboardNew() {
   useEffect(() => {
     if (user && currentTenant) {
       console.log("Setting up tenant view for user:", user.role);
-      
+
       // Create tenant object from currentTenant
       const tenantObj: Tenant = {
         _id: (currentTenant as any)._id || (currentTenant as any).id,
@@ -85,12 +85,12 @@ export default function DashboardNew() {
         isActive: currentTenant.isActive !== false,
         createdAt: (currentTenant as any).createdAt || new Date().toISOString()
       };
-      
+
       console.log("Created tenant object:", tenantObj);
-      
+
       // Always set selected tenant for admin users
       setSelectedTenant(tenantObj);
-      
+
       if (isSuperAdmin) {
         // Superadmin sees tenants first
         setViewMode("tenants");
@@ -98,7 +98,7 @@ export default function DashboardNew() {
         // Admin and other users see forms directly for their tenant
         setViewMode("forms");
       }
-      
+
       // For all users, set current tenant in tenants array
       setTenants([tenantObj]);
     }
@@ -119,10 +119,10 @@ export default function DashboardNew() {
         console.log("Fetching tenants for superadmin...");
         const response = await apiClient.getTenants();
         console.log("Tenants API response:", response);
-        
+
         if (response && response.tenants) {
           setTenants(response.tenants);
-          
+
           // If current tenant is not in the list, add it
           if (currentTenant && !response.tenants.some((t: any) => t._id === currentTenant._id)) {
             const currentTenantObj: Tenant = {
@@ -142,7 +142,7 @@ export default function DashboardNew() {
       } catch (error: any) {
         console.error("Error fetching tenants:", error);
         setTenantsError(error.message || "Failed to fetch tenants");
-        
+
         // Fallback to current tenant if fetch fails
         if (currentTenant) {
           const tenantObj: Tenant = {
@@ -170,33 +170,33 @@ export default function DashboardNew() {
     if (formsData?.forms && responsesData?.responses && tenants.length > 0) {
       console.log("Calculating tenant stats...");
       const stats: Record<string, TenantStats> = {};
-      
+
       tenants.forEach(tenant => {
         // Filter forms by tenant - check multiple possible tenant ID fields
         const tenantForms = formsData.forms.filter((form: any) => {
           const formTenantId = form.tenantId || form.tenant?._id || form.tenant?.slug;
           console.log(`Form ${form.title} - tenantId: ${form.tenantId}, tenant._id: ${form.tenant?._id}, tenant.slug: ${form.tenant?.slug}`);
           console.log(`Comparing with tenant: ${tenant.companyName} (id: ${tenant._id}, slug: ${tenant.slug})`);
-          
+
           const matches = formTenantId === tenant._id || formTenantId === tenant.slug;
           if (matches) {
             console.log(`✓ Form ${form.title} matches tenant ${tenant.companyName}`);
           }
           return matches;
         });
-        
+
         console.log(`Tenant ${tenant.companyName} has ${tenantForms.length} forms`);
-        
+
         // Get all responses for this tenant's forms
         const tenantFormIds = tenantForms.map((form: any) => form.id || form._id);
         const tenantResponses = responsesData.responses.filter((response: any) =>
           tenantFormIds.includes(response.formId || response.questionId)
         );
-        
+
         // Calculate promoter percentage
         let yesCount = 0;
         let totalResponses = 0;
-        
+
         tenantResponses.forEach((response: any) => {
           if (response.answers) {
             Object.values(response.answers).forEach((answer: any) => {
@@ -210,20 +210,20 @@ export default function DashboardNew() {
             });
           }
         });
-        
-        const promoterPercentage = totalResponses > 0 
+
+        const promoterPercentage = totalResponses > 0
           ? parseFloat(((yesCount / totalResponses) * 100).toFixed(1))
           : 0;
-        
+
         stats[tenant._id] = {
           totalForms: tenantForms.length,
           totalResponses: tenantResponses.length,
           promoterPercentage
         };
-        
+
         console.log(`Stats for ${tenant.companyName}:`, stats[tenant._id]);
       });
-      
+
       setTenantStats(stats);
     }
   }, [formsData, responsesData, tenants]);
@@ -234,14 +234,14 @@ export default function DashboardNew() {
       console.log("No forms data available");
       return [];
     }
-    
+
     console.log("Total forms in system:", formsData.forms.length);
-    console.log("All forms:", formsData.forms.map((f: any) => ({ 
-      title: f.title, 
+    console.log("All forms:", formsData.forms.map((f: any) => ({
+      title: f.title,
       tenantId: f.tenantId,
-      tenant: f.tenant 
+      tenant: f.tenant
     })));
-    
+
     // If in forms view and tenant is selected, filter by tenant
     if (viewMode === "forms" && selectedTenant) {
       console.log("Filtering forms for tenant:", {
@@ -249,11 +249,11 @@ export default function DashboardNew() {
         tenantId: selectedTenant._id,
         tenantSlug: selectedTenant.slug
       });
-      
+
       const tenantForms = formsData.forms.filter((form: any) => {
         const formTenantId = form.tenantId || form.tenant?._id || form.tenant?.slug;
         const sharedWithTenants = Array.isArray(form.sharedWithTenants) ? form.sharedWithTenants : [];
-        
+
         console.log(`Checking form "${form.title}":`);
         console.log(`  Form tenantId: ${form.tenantId}`);
         console.log(`  Form tenant._id: ${form.tenant?._id}`);
@@ -261,30 +261,30 @@ export default function DashboardNew() {
         console.log(`  Shared with tenants:`, sharedWithTenants);
         console.log(`  Selected tenant._id: ${selectedTenant._id}`);
         console.log(`  Selected tenant.slug: ${selectedTenant.slug}`);
-        
+
         const isDirectMatch = formTenantId === selectedTenant._id || formTenantId === selectedTenant.slug;
-        const isSharedMatch = sharedWithTenants.some((t: any) => 
+        const isSharedMatch = sharedWithTenants.some((t: any) =>
           (t._id || t) === selectedTenant._id || t === selectedTenant.slug
         );
-        
+
         const matches = isDirectMatch || isSharedMatch;
         console.log(`  Matches: ${matches} (Direct: ${isDirectMatch}, Shared: ${isSharedMatch})`);
         return matches;
       });
-      
+
       console.log(`Forms for tenant ${selectedTenant.companyName}:`, tenantForms.length);
       console.log("Matched forms:", tenantForms.map((f: any) => f.title));
-      
+
       // Apply search filter on top of tenant filter
       const filtered = tenantForms.filter((form: any) =>
         form.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (form.description && form.description.toLowerCase().includes(searchQuery.toLowerCase()))
       );
-      
+
       console.log(`After search filter:`, filtered.length);
       return filtered;
     }
-    
+
     // In tenants view or no tenant selected, return empty
     return [];
   }, [formsData?.forms, selectedTenant, viewMode, searchQuery]);
@@ -375,7 +375,7 @@ export default function DashboardNew() {
             {tenantList.length}
           </span>
         </div>
-        
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {tenantList.length === 0 ? (
             <div className="col-span-full py-12 text-center text-gray-400 bg-gray-50/50 dark:bg-gray-800/30 rounded-2xl border-2 border-dashed border-gray-200 dark:border-gray-700">
@@ -386,7 +386,7 @@ export default function DashboardNew() {
             tenantList.map((tenant) => {
               const stats = tenantStats[tenant._id] || { totalForms: 0, totalResponses: 0, promoterPercentage: 0 };
               const isFree = (tenant as any).subscription?.plan === 'free';
-              
+
               return (
                 <div
                   key={tenant._id}
@@ -398,16 +398,15 @@ export default function DashboardNew() {
                       Free Trial
                     </div>
                   )}
-                  
+
                   <div className="flex items-start justify-between mb-6">
                     <div className={`p-4 rounded-2xl ${isFree ? 'bg-blue-50 dark:bg-blue-900/20' : 'bg-primary-50 dark:bg-primary-900/20'} group-hover:scale-110 transition-transform duration-300`}>
                       <Building className={`w-8 h-8 ${isFree ? 'text-blue-600' : 'text-primary-600'}`} />
                     </div>
-                    <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                      tenant.isActive 
-                        ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' 
+                    <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${tenant.isActive
+                        ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
                         : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
-                    }`}>
+                      }`}>
                       {tenant.isActive ? 'Active' : 'Inactive'}
                     </span>
                   </div>
@@ -522,9 +521,9 @@ export default function DashboardNew() {
             No forms found
           </h3>
           <p className="text-gray-600 dark:text-gray-400">
-            {searchQuery ? "No forms match your search criteria" : 
-             selectedTenant ? `No forms found for ${selectedTenant.companyName}` : 
-             "No forms available"}
+            {searchQuery ? "No forms match your search criteria" :
+              selectedTenant ? `No forms found for ${selectedTenant.companyName}` :
+                "No forms available"}
           </p>
           {!searchQuery && selectedTenant && (
             <div className="mt-4 text-sm text-gray-500">
@@ -571,11 +570,10 @@ export default function DashboardNew() {
                     </span>
                   )}
                   <span
-                    className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${
-                      form.isVisible
+                    className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${form.isVisible
                         ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300"
                         : "bg-gray-200 dark:bg-gray-500 text-gray-700 dark:text-gray-300"
-                    }`}
+                      }`}
                   >
                     {form.isVisible ? "Published" : "Draft"}
                   </span>
@@ -684,7 +682,7 @@ export default function DashboardNew() {
               </button>
             </div>
           );
-        })} 
+        })}
       </div>
     );
   };
@@ -762,12 +760,12 @@ export default function DashboardNew() {
                   Customer Portal URL:
                 </p>
                 <a
-                  href={`https://forms.focusengineeringapp.com/${currentTenant.slug}`}
+                  href={`https://customeribforms.focusengineeringapp.com/${currentTenant.slug}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-300 hover:text-blue-800 dark:hover:text-blue-200 hover:underline break-all"
                 >
-                  {`https://forms.focusengineeringapp.com/${currentTenant.slug}`}
+                  {`https://customeribforms.focusengineeringapp.com/${currentTenant.slug}`}
                 </a>
               </div>
             )}
@@ -794,7 +792,7 @@ export default function DashboardNew() {
                 {getPageTitle()}
               </h2>
             </div>
-            
+
             {/* Search Bar - Only show in forms view */}
             {showSearchBar() && (
               <div className="relative w-full sm:w-72 md:w-96">

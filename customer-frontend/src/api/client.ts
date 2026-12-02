@@ -833,7 +833,6 @@ class ApiClient {
       `/roles/${roleId}/users`,
     );
   }
-
   // Files
   async uploadFile(
     file: File,
@@ -845,7 +844,7 @@ class ApiClient {
       total: number;
       timeRemaining?: number;
       speed?: number;
-    }) => void,
+    }) => void
   ) {
     // Validate file size (10MB limit)
     const maxSize = 10 * 1024 * 1024; // 10MB
@@ -853,146 +852,89 @@ class ApiClient {
       throw new ApiError(
         400,
         null,
-        `File size (${(file.size / 1024 / 1024).toFixed(2)}MB) exceeds maximum limit of 10MB`,
+        `File size (${(file.size / 1024 / 1024).toFixed(
+          2
+        )}MB) exceeds maximum limit of 10MB`
       );
     }
 
-    try {
-      // STEP 1: Get presigned URL from your backend
-      console.log("Requesting presigned URL for:", file.name);
+    return new Promise((resolve, reject) => {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("upload_preset", "focus_forms_unsigned");
+      formData.append("folder", `focus_forms/${category}`);
 
-      // Normalize category (fix for 'form' vs 'forms' issue)
-      const normalizedCategory = category === "form" ? "forms" : category;
-
-      console.log("Original category:", category);
-      console.log("Normalized category:", normalizedCategory);
-
-      // Use the baseUrl from ApiClient
-      const presignedEndpoint = "/upload/presigned-url";
-
-      // ✅ FIX: Define uploadApiUrl here where it's accessible
-      const uploadApiUrl = `${this.baseUrl}${presignedEndpoint}`;
-      console.log("Upload API URL:", uploadApiUrl);
-
-      // Prepare headers
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-      };
-
-      if (this.token) {
-        headers["Authorization"] = `Bearer ${this.token}`;
+      if (associatedId) {
+        formData.append("tags", `associatedId_${associatedId}`);
       }
 
-      const presignedResponse = await fetch(uploadApiUrl, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          filename: file.name,
-          fileType: file.type,
-          category: normalizedCategory,
-          ...(associatedId && { associatedId }),
-        }),
+      const xhr = new XMLHttpRequest();
+      const startTime = Date.now();
+
+      xhr.upload.addEventListener("progress", (event) => {
+        if (event.lengthComputable && onProgress) {
+          const percentage = Math.round((event.loaded / event.total) * 100);
+          const elapsed = Date.now() - startTime;
+          const speed = event.loaded / (elapsed / 1000); // bytes per second
+          const remaining = (event.total - event.loaded) / speed;
+          const timeRemaining = isFinite(remaining)
+            ? Math.round(remaining)
+            : undefined;
+
+          onProgress({
+            percentage,
+            loaded: event.loaded,
+            total: event.total,
+            timeRemaining,
+            speed,
+          });
+        }
       });
 
-      if (!presignedResponse.ok) {
-        const errorText = await presignedResponse.text();
-        console.error(
-          "Presigned URL request failed:",
-          presignedResponse.status,
-          errorText,
-        );
-        throw new ApiError(
-          presignedResponse.status,
-          null,
-          "Failed to get upload URL",
-        );
-      }
+      xhr.addEventListener("load", () => {
+        try {
+          const data = JSON.parse(xhr.responseText);
 
-      const presignedData = await presignedResponse.json();
-
-      if (!presignedData.success) {
-        throw new ApiError(
-          500,
-          presignedData,
-          presignedData.error || "Invalid response from server",
-        );
-      }
-
-      const { uploadUrl, key, publicUrl } = presignedData;
-      console.log("Received presigned URL for S3 upload");
-
-      // STEP 2: Upload directly to S3 using XMLHttpRequest
-      return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        const startTime = Date.now();
-
-        xhr.upload.addEventListener("progress", (event) => {
-          if (event.lengthComputable && onProgress) {
-            const percentage = Math.round((event.loaded / event.total) * 100);
-            const elapsed = Date.now() - startTime;
-            const speed = event.loaded / (elapsed / 1000);
-            const remaining = (event.total - event.loaded) / speed;
-            const timeRemaining = isFinite(remaining)
-              ? Math.round(remaining)
-              : undefined;
-
-            onProgress({
-              percentage,
-              loaded: event.loaded,
-              total: event.total,
-              timeRemaining,
-              speed,
-            });
-          }
-        });
-
-        xhr.addEventListener("load", () => {
-          console.log("S3 upload response status:", xhr.status);
-
-          if (xhr.status === 200) {
-            // Success! Return the CloudFront URL
+          if (xhr.status >= 200 && xhr.status < 300) {
             resolve({
-              url: publicUrl,
+              url: data.secure_url,
               file: {
-                url: publicUrl,
-                filename: key,
+                url: data.secure_url,
+                filename: data.public_id,
                 originalName: file.name,
                 size: file.size,
-                s3Key: key,
-                uploadedAt: new Date().toISOString(),
               },
             });
           } else {
-            console.error("S3 upload failed:", xhr.status, xhr.responseText);
             reject(
               new ApiError(
                 xhr.status,
-                null,
-                `S3 upload failed with status ${xhr.status}`,
-              ),
+                data,
+                data.error?.message || "Upload failed"
+              )
             );
           }
-        });
-
-        xhr.addEventListener("error", () => {
-          reject(new ApiError(0, null, "Network error during S3 upload"));
-        });
-
-        xhr.addEventListener("abort", () => {
-          reject(new ApiError(0, null, "Upload was cancelled"));
-        });
-
-        // Upload directly to S3
-        xhr.open("PUT", uploadUrl);
-        xhr.setRequestHeader("Content-Type", file.type);
-        xhr.send(file);
+        } catch (error) {
+          reject(
+            new ApiError(xhr.status, null, "Invalid response from server")
+          );
+        }
       });
-    } catch (error) {
-      if (error instanceof ApiError) {
-        throw error;
-      }
-      throw new ApiError(500, null, `Upload failed: ${error.message}`);
-    }
+
+      xhr.addEventListener("error", () => {
+        reject(new ApiError(0, null, "Network error during upload"));
+      });
+
+      xhr.addEventListener("abort", () => {
+        reject(new ApiError(0, null, "Upload was cancelled"));
+      });
+
+      xhr.open(
+        "POST",
+        "https://api.cloudinary.com/v1_1/dc5gup0x4/image/upload"
+      );
+      xhr.send(formData);
+    });
   }
 
   resolveUploadedFileUrl(uploadResult: any) {
