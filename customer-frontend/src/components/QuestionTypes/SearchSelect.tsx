@@ -102,21 +102,22 @@ export default function SearchSelect({
   }, [isOpen, isMobile]);
 
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      const isDropdownClick = (event.target as HTMLElement)?.closest?.('.search-select-dropdown');
+    if (!isOpen || isMobile) return;
 
+    const handleClickOutside = (event: PointerEvent) => {
+      const target = event.target as HTMLElement;
       if (
         dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node) &&
-        !isDropdownClick
+        !dropdownRef.current.contains(target) &&
+        !target.closest?.(".search-select-dropdown")
       ) {
         setIsOpen(false);
       }
     };
 
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    document.addEventListener("pointerdown", handleClickOutside);
+    return () => document.removeEventListener("pointerdown", handleClickOutside);
+  }, [isOpen, isMobile]);
 
   // Lock body scroll when mobile modal is open
   useEffect(() => {
@@ -263,8 +264,8 @@ export default function SearchSelect({
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Search..."
                     className={`w-full text-xs font-semibold pl-9 pr-8 py-2 rounded-lg border transition-all ${darkMode
-                        ? 'bg-slate-950 border-slate-800 text-white focus:border-blue-500 focus:outline-none'
-                        : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-500 focus:outline-none'
+                      ? 'bg-slate-950 border-slate-800 text-white focus:border-blue-500 focus:outline-none'
+                      : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-500 focus:outline-none'
                       }`}
                     onClick={(e) => e.stopPropagation()}
                     autoFocus
@@ -293,10 +294,10 @@ export default function SearchSelect({
                       <div
                         key={option.value}
                         className={`text-[13px] font-semibold cursor-pointer transition-all duration-150 flex items-center justify-between px-3 py-2.5 rounded-lg active:scale-[0.98] ${isSelected
-                            ? 'bg-blue-600 text-white shadow-sm'
-                            : darkMode
-                              ? 'text-slate-300 hover:bg-slate-800'
-                              : 'text-slate-700 hover:bg-slate-100'
+                          ? 'bg-blue-600 text-white shadow-sm'
+                          : darkMode
+                            ? 'text-slate-300 hover:bg-slate-800'
+                            : 'text-slate-700 hover:bg-slate-100'
                           }`}
                         onClick={() => handleSelect(option)}
                       >
@@ -320,8 +321,8 @@ export default function SearchSelect({
           /* DESKTOP DROPDOWN */
           <div
             className={`search-select-dropdown fixed bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden animate-in fade-in duration-150 ${openUpward
-                ? `${isSmall ? "rounded-lg mb-1" : "rounded-xl mb-2"}`
-                : `${isSmall ? "rounded-lg mt-1" : "rounded-xl mt-2"}`
+              ? `${isSmall ? "rounded-lg mb-1" : "rounded-xl mb-2"}`
+              : `${isSmall ? "rounded-lg mt-1" : "rounded-xl mt-2"}`
               }`}
             style={dropdownStyles}
           >
@@ -333,13 +334,11 @@ export default function SearchSelect({
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Search..."
-                  className={`w-full text-xs font-medium transition-all border ${isSmall ? "pl-8 pr-7 py-1.5 rounded-md" : "pl-9 pr-8 py-2 rounded-lg"
-                    } ${darkMode
-                      ? 'bg-slate-900 border-slate-700 text-white focus:border-blue-500 focus:outline-none'
-                      : 'bg-white border-slate-200 text-slate-900 focus:border-blue-500 focus:outline-none'
+                  className={`w-full text-base font-semibold pl-9 pr-8 py-2 rounded-lg border transition-all ${darkMode
+                    ? 'bg-slate-950 border-slate-800 text-white focus:border-blue-500 focus:outline-none'
+                    : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-500 focus:outline-none'
                     }`}
                   onClick={(e) => e.stopPropagation()}
-                  autoFocus
                 />
                 {searchTerm && (
                   <button
