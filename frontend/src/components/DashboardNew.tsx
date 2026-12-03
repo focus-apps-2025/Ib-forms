@@ -2,7 +2,8 @@ import React, { useRef, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useForms, useResponses } from "../hooks/useApi";
-import { FileText, ChevronLeft, ChevronRight, Smile, Frown, Meh, Search, Users, Building, ArrowLeft, Eye } from "lucide-react";
+import { FileText, ChevronLeft, ChevronRight, Smile, Frown, Meh, Search, Users, Building, ArrowLeft, Eye, QrCode, Copy, X } from "lucide-react";
+import QRCode from "qrcode.react";
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from "chart.js";
 import { Doughnut } from "react-chartjs-2";
 import { apiClient } from "../api/client";
@@ -35,6 +36,7 @@ export default function DashboardNew() {
   const { data: responsesData, loading: responsesLoading, error: responsesError } = useResponses();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [qrModalOpen, setQrModalOpen] = useState(false);
 
   // New states for tenant management
   const [tenants, setTenants] = useState<Tenant[]>([]);
@@ -343,6 +345,16 @@ export default function DashboardNew() {
     setSelectedTenant(null);
     setViewMode("tenants");
     setSearchQuery(""); // Reset search when going back
+  };
+
+  // Copy URL to clipboard
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      // Temporary visual feedback could be added here if needed
+    } catch (err) {
+      console.error("Failed to copy text: ", err);
+    }
   };
 
   // Render tenant cards - only for superadmin
@@ -759,14 +771,23 @@ export default function DashboardNew() {
                 <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">
                   Customer Portal URL:
                 </p>
-                <a
-                  href={`https://customeribforms.focusengineeringapp.com/${currentTenant.slug}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-300 hover:text-blue-800 dark:hover:text-blue-200 hover:underline break-all"
-                >
-                  {`https://customeribforms.focusengineeringapp.com/${currentTenant.slug}`}
-                </a>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={`https://customeribforms.focusengineeringapp.com/${currentTenant.slug}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-300 hover:text-blue-800 dark:hover:text-blue-200 hover:underline break-all"
+                  >
+                    {`https://customeribforms.focusengineeringapp.com/${currentTenant.slug}`}
+                  </a>
+                  <button
+                    onClick={() => setQrModalOpen(true)}
+                    className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors cursor-pointer"
+                    title="View QR Code"
+                  >
+                    <QrCode className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -845,6 +866,76 @@ export default function DashboardNew() {
         {/* Content Area */}
         {viewMode === "tenants" ? renderTenantCards() : renderFormCards()}
       </div>
+
+      {/* QR Code Full Popup Modal */}
+      {qrModalOpen && currentTenant?.slug && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setQrModalOpen(false);
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Customer Portal QR Code"
+        >
+          <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 sm:p-8 max-w-md w-full mx-4 sm:mx-0 shadow-2xl border border-gray-200 dark:border-gray-700 transform transition-all scale-100">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                Customer Portal QR Code
+              </h3>
+              <button
+                onClick={() => setQrModalOpen(false)}
+                className="p-2 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                aria-label="Close QR Code modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex flex-col items-center justify-center mb-6">
+              <div className="p-4 bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-200 dark:border-gray-600">
+                <QRCode
+                  value={`https://customeribforms.focusengineeringapp.com/${currentTenant.slug}`}
+                  size={200}
+                  level="H"
+                  includeMargin
+                  style={{ backgroundColor: "#ffffff" }}
+                />
+              </div>
+              <p className="mt-4 text-sm text-gray-600 dark:text-gray-400 text-center">
+                Scan to open Customer Portal
+              </p>
+            </div>
+
+            <div className="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-4 mb-6 border border-gray-100 dark:border-gray-700">
+              <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
+                Portal URL
+              </p>
+              <div className="flex items-center gap-2">
+                <span
+                  className="flex-1 text-sm text-gray-900 dark:text-white break-all font-mono"
+                >
+                  https://customeribforms.focusengineeringapp.com/{currentTenant.slug}
+                </span>
+                <button
+                  onClick={() => copyToClipboard(`https://customeribforms.focusengineeringapp.com/${currentTenant.slug}`)}
+                  className="p-2 rounded-lg text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors"
+                  title="Copy URL to clipboard"
+                >
+                  <Copy className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setQrModalOpen(false)}
+              className="w-full py-3 px-4 rounded-lg font-bold text-white bg-blue-600 dark:bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-700 transition-colors shadow-lg hover:shadow-xl"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
