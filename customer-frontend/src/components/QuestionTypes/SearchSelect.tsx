@@ -263,12 +263,11 @@ export default function SearchSelect({
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Search..."
-                    className={`w-full text-xs font-semibold pl-9 pr-8 py-2 rounded-lg border transition-all ${darkMode
-                      ? 'bg-slate-950 border-slate-800 text-white focus:border-blue-500 focus:outline-none'
+                    className={`w-full text-base font-semibold pl-9 pr-8 py-2 rounded-lg border transition-all ${darkMode ? 'bg-slate-950 border-slate-800 text-white focus:border-blue-500 focus:outline-none'
                       : 'bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-500 focus:outline-none'
                       }`}
                     onClick={(e) => e.stopPropagation()}
-                    autoFocus
+
                   />
                   {searchTerm && (
                     <button
